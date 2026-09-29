@@ -310,6 +310,20 @@ async function seedNotifications(users) {
         createdAt: new Date('2026-09-02'),
       });
     }
+    if (u.role === 'coordinator') {
+      docs.push({
+        user: u._id, title: 'Advising students without an advisor', type: 'advising', link: '/advisors',
+        message: '2 advising students have no advisor assigned yet.',
+        createdAt: new Date('2026-09-03'),
+      });
+    }
+    if (u.role === 'admin') {
+      docs.push({
+        user: u._id, title: 'Winter 2026/2027 offerings published', type: 'offering', link: '/offerings',
+        message: '49 course offerings are published for Winter 2026/2027.',
+        createdAt: new Date('2026-09-03'),
+      });
+    }
     if (u.role === 'advisor' && u.inAdvisingSystem) {
       docs.push({
         user: u._id, title: 'Advising season is open', type: 'schedule', link: '/advising',

@@ -1,16 +1,20 @@
 // notificationRoutes.js — /api/notifications — list & mark read
 // Owner: Member 1 — Scrum & Integration
+//
+// Req 5. Every role has notifications, so these only need `protect`
+// (logged in), not requireRole.
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
-import { protect, requireRole } from '../middleware/auth.js';
+import { protect } from '../middleware/auth.js';
+import { getMyNotifications, markAsRead, markAllAsRead } from '../controllers/notificationController.js';
 
 const router = Router();
 
-// TODO (see docs/SPRINT1.md):
-//   Req 5  GET /api/notifications/me,  PATCH /api/notifications/:id/read,  PATCH /api/notifications/read-all
-//
-// Example:
-//   router.get('/', protect, requireRole('admin'), asyncHandler(listThings));
+router.use(protect);
+
+router.get('/me', asyncHandler(getMyNotifications));
+router.patch('/read-all', asyncHandler(markAllAsRead));
+router.patch('/:id/read', asyncHandler(markAsRead));
 
 export default router;
