@@ -1,4 +1,4 @@
-// api.js — base setup: server URL + attaches the login token to every call
+// api.js — base setup: server URL, sends the login cookie with every call
 // Owner: Whole team (shared)
 //
 // Every service file uses this instead of calling axios directly:
@@ -6,27 +6,22 @@
 //   export const getCourses = (params) => api.get('/courses', { params }).then((r) => r.data);
 //
 // Show errors to the user with getErrorMessage(err).
+//
+// Login works with an httpOnly cookie set by the server (Member 2), so there
+// is no token to store or attach here: the browser sends the cookie itself.
 
 import axios from 'axios';
 
-export const TOKEN_KEY = 'token';
-
-const api = axios.create({ baseURL: '/api' });
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
+const api = axios.create({ baseURL: '/api', withCredentials: true });
 
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Token expired or account deactivated: log the user out everywhere
-    const status = error.response?.status;
-    const onLoginCall = error.config?.url?.startsWith('/auth/login');
-    if (!onLoginCall && (status === 401 || (status === 403 && /deactivated/i.test(error.response?.data?.message)))) {
-      localStorage.removeItem(TOKEN_KEY);
+    // Session expired, logged out elsewhere, or account deactivated:
+    // tell AuthContext so the app shows the login page again.
+    const url = error.config?.url || '';
+    const isAuthCheck = url.startsWith('/auth/login') || url.startsWith('/auth/me');
+    if (error.response?.status === 401 && !isAuthCheck) {
       window.dispatchEvent(new Event('auth:logout'));
     }
     return Promise.reject(error);

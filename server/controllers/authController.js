@@ -116,7 +116,8 @@ export const resetPassword = async (req, res, next) => {
     }
 
     await user.setPassword(newPassword);
-    user.clearResetOtp(); // code can't be reused; all old sessions stop working
+    user.clearResetOtp(); // code can't be reused
+    user.invalidateTokens(); // every session from before the reset stops working
     await user.save({ validateBeforeSave: false });
 
     clearAuthCookie(res);
