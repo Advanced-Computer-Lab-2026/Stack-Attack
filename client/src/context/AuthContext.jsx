@@ -1,58 +1,70 @@
-// AuthContext.jsx — who is logged in and their token, readable by any page
-// Owner: Member 2 — Login & Accounts (base version written with the foundation)
+// AuthContext.jsx — who is logged in, readable by any page
+// Owner: Member 2 — Login & Accounts
 //
 // In any component:
-//   const { user, isLoggedIn, logout } = useAuth();
+//   const { user, isLoggedIn, login, logout } = useAuth();
 //   user.role  ->  'student' | 'advisor' | 'coordinator' | 'admin'
 //
-// Member 2 TODO:
-//   - LoginPage calls POST /api/auth/login, then saveSession(token, user)
-//   - GET /api/auth/me must return the logged-in user (used below on page reload)
-//   - logout(): also call POST /api/auth/logout once that route exists (Req 3)
+// The login itself lives in an httpOnly cookie the server sets, so on every
+// page load we simply ask the server "who am I?" (GET /api/auth/me).
+//
+// LoginPage usage:
+//   const { login } = useAuth();
+//   const user = await login(email, password);   // throws on wrong password etc.
+//   navigate(homePathFor(user));
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import api, { TOKEN_KEY } from '../services/api';
+import * as authApi from '../services/authApi';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true); // true until we know if a saved token is valid
+  const [loading, setLoading] = useState(true); // true until we know if the cookie is still valid
 
-  const saveSession = useCallback((token, loggedInUser) => {
-    localStorage.setItem(TOKEN_KEY, token);
-    setUser(loggedInUser);
-  }, []);
-
-  const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    setUser(null);
-  }, []);
-
-  // On page load / refresh: if a token is saved, ask the server who it belongs to
+  // On page load / refresh: is there a valid login cookie?
   useEffect(() => {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    api
-      .get('/auth/me')
-      .then((res) => setUser(res.data.user ?? res.data))
-      .catch(() => logout())
+    authApi
+      .getMe()
+      .then((data) => setUser(data.user))
+      .catch(() => setUser(null))
       .finally(() => setLoading(false));
-  }, [logout]);
+  }, []);
 
-  // api.js fires this when the server says the token is no longer valid
+  // api.js fires this when the server says the session is no longer valid
   useEffect(() => {
     const onForcedLogout = () => setUser(null);
     window.addEventListener('auth:logout', onForcedLogout);
     return () => window.removeEventListener('auth:logout', onForcedLogout);
   }, []);
 
+  // Req 1. Returns the user so the caller can redirect; throws on failure.
+  const login = useCallback(async (email, password) => {
+    const data = await authApi.login(email, password);
+    setUser(data.user);
+    return data.user;
+  }, []);
+
+  // Req 3. Clears the user even if the server call fails (e.g. server down).
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      /* already logged out on the server, or unreachable: still log out locally */
+    }
+    setUser(null);
+  }, []);
+
+  // Re-read the profile, e.g. after something on it changed
+  const refreshUser = useCallback(async () => {
+    const data = await authApi.getMe();
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   const value = useMemo(
-    () => ({ user, loading, isLoggedIn: Boolean(user), saveSession, setUser, logout }),
-    [user, loading, saveSession, logout]
+    () => ({ user, loading, isLoggedIn: Boolean(user), login, logout, refreshUser }),
+    [user, loading, login, logout, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
