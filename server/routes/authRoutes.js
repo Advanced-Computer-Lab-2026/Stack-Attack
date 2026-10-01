@@ -4,17 +4,31 @@
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { protect, requireRole } from '../middleware/auth.js';
+import {
+  login,
+  forgotPassword,
+  resetPassword,
+  logout,
+  getMe,
+} from '../controllers/authController.js';
 
 const router = Router();
 
-// TODO (see docs/SPRINT1.md):
-//   Req 1  POST /api/auth/login
-//   Req 2  POST /api/auth/forgot-password  and  POST /api/auth/reset-password
-//   Req 3  POST /api/auth/logout
-//   Req 4  GET  /api/auth/me   (my profile)
-//   Req 10 PATCH /api/auth/users/:id/active  { isActive }  (admin only)
-//
-// Example:
-//   router.get('/', protect, requireRole('admin'), asyncHandler(listThings));
+// Req 1: Login
+router.post('/login', asyncHandler(login));
+
+// Req 2: Password Reset
+router.post('/forgot-password', asyncHandler(forgotPassword));
+router.post('/reset-password', asyncHandler(resetPassword));
+
+// Req 3: Logout
+router.post('/logout', protect, asyncHandler(logout));
+
+// Req 4: Own Profile
+router.get('/me', protect, asyncHandler(getMe));
+
+// Req 10: Account Activation (Admin Only)
+// This would call a controller like updateAccountStatus
+// router.patch('/users/:id/active', protect, requireRole('admin'), asyncHandler(updateAccountStatus));
 
 export default router;

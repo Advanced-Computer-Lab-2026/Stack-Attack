@@ -1,55 +1,71 @@
-// auth.js — verifies the login token; requireRole() for staff-only routes
-// Owner: Member 2 — Login & Accounts (base version written with the foundation)
+// auth.js — login check + role check, and the token/cookie helpers
+// Owner: Member 2 — Login & Accounts
 //
-// Usage in any route file:
-//   import { protect, requireRole } from '../middleware/auth.js';
-//   router.get('/', protect, requireRole('coordinator', 'admin'), asyncHandler(listStudents));
-//
-// After protect runs, req.user is the logged-in User document (no password).
+// The JWT carries { id, tv }. `tv` is the user's tokenVersion: logout and
+// password reset bump it, so every older token stops working (Req 3).
+// Deactivating an account (Req 10) also cuts existing sessions immediately,
+// because protect() re-checks isActive on every request.
 
 import jwt from 'jsonwebtoken';
-import User, { ROLES } from '../models/User.js';
-import { AppError } from './errorHandler.js';
+import User from '../models/User.js';
 
-export function signToken(user) {
-  return jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || '1d',
-  });
-}
+const COOKIE_NAME = 'token';
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-export async function protect(req, res, next) {
+const secret = () => {
+  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is not set in .env');
+  return process.env.JWT_SECRET;
+};
+
+const baseCookieOptions = () => ({
+  httpOnly: true, // JavaScript in the browser cannot read it
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production',
+});
+
+// user must have been loaded with .select('+tokenVersion')
+export const signToken = (user) =>
+  jwt.sign({ id: user._id, tv: user.tokenVersion }, secret(), { expiresIn: '1d' });
+
+export const setAuthCookie = (res, token) =>
+  res.cookie(COOKIE_NAME, token, { ...baseCookieOptions(), maxAge: ONE_DAY_MS });
+
+export const clearAuthCookie = (res) => res.clearCookie(COOKIE_NAME, baseCookieOptions());
+
+// Use on any route that needs a logged-in user. Sets req.user.
+export const protect = async (req, res, next) => {
   try {
-    const header = req.headers.authorization || '';
-    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-    if (!token) throw new AppError('You are not logged in', 401);
+    const header = req.headers.authorization;
+    const token =
+      req.cookies?.[COOKIE_NAME] || (header?.startsWith('Bearer ') ? header.slice(7) : null);
+    if (!token) return res.status(401).json({ message: 'Please log in first' });
 
     let payload;
     try {
-      payload = jwt.verify(token, process.env.JWT_SECRET);
+      payload = jwt.verify(token, secret());
     } catch {
-      throw new AppError('Your session has expired, please log in again', 401);
+      return res.status(401).json({ message: 'Session expired, please log in again' });
     }
 
-    const user = await User.findById(payload.id);
-    if (!user) throw new AppError('This account no longer exists', 401);
-    // Req 10: a deactivated account is logged out on its next request
-    if (!user.isActive) throw new AppError('This account has been deactivated', 403);
+    const user = await User.findById(payload.id).select('+tokenVersion');
+    if (!user || !user.isActive || user.tokenVersion !== payload.tv) {
+      return res.status(401).json({ message: 'Session expired, please log in again' });
+    }
 
     req.user = user;
     next();
   } catch (err) {
     next(err);
   }
-}
+};
 
-export function requireRole(...allowed) {
-  for (const role of allowed) {
-    if (!Object.values(ROLES).includes(role)) throw new Error(`requireRole: unknown role "${role}"`);
+// Use after protect:  router.get('/x', protect, restrictTo(ROLES.COORDINATOR, ROLES.ADMIN), handler)
+export const restrictTo = (...roles) => (req, res, next) => {
+  if (!roles.includes(req.user.role)) {
+    return res.status(403).json({ message: 'You do not have permission to do this' });
   }
-  return (req, res, next) => {
-    if (!req.user || !allowed.includes(req.user.role)) {
-      return next(new AppError('You do not have permission to do this', 403));
-    }
-    next();
-  };
-}
+  next();
+};
+
+// Alias for backward compatibility with existing routes
+export { restrictTo as requireRole };
