@@ -1,20 +1,35 @@
-// courseRoutes.js — /api/terms, /api/courses, /api/offerings
-// Owner: Member 4 — Terms, Courses & Offerings
+import express from 'express';
+const router = express.Router();
+import * as courseController from '../controllers/courseController.js';
+import * as offeringController from '../controllers/offeringController.js';
+import * as importController from '../controllers/importController.js';
 
-import { Router } from 'express';
-import asyncHandler from '../utils/asyncHandler.js';
-import { protect, requireRole } from '../middleware/auth.js';
+/**
+ * Course and Term Routes
+ * These routes provide the API endpoints for the Course Catalogue.
+ */
 
-const router = Router();
+// ================= TERM ROUTES =================
+router.post('/terms', courseController.createTerm);
+router.get('/terms', courseController.getAllTerms);
+router.put('/terms/:id', courseController.updateTerm);
 
-// TODO (see docs/SPRINT1.md):
-//   Req 16-17  /api/terms        POST, GET, PATCH /:id
-//   Req 18-21  /api/courses      POST, GET, GET /:id, PATCH /:id, DELETE /:id
-//   Req 128    POST /api/courses/import  (CSV)  -> Member 7
-//   Req 22-27  /api/offerings    POST, GET ?term=, GET /:id, PATCH /:id, DELETE /:id,
-//              slots: POST/PATCH/DELETE /api/offerings/:id/slots/:slotId, PATCH /api/offerings/publish
-//
-// Example:
-//   router.get('/', protect, requireRole('admin'), asyncHandler(listThings));
+// ================= COURSE ROUTES =================
+router.post('/courses', courseController.createCourse);
+router.get('/courses', courseController.getAllCourses);
+router.get('/courses/:id', courseController.getCourseById);
+router.put('/courses/:id', courseController.updateCourse);
+router.delete('/courses/:id', courseController.deleteCourse);
+
+// ================= OFFERING ROUTES =================
+router.post('/offerings', offeringController.createOffering);
+router.get('/offerings/term/:termId', offeringController.getOfferingsByTerm);
+router.put('/offerings/:id/publish', offeringController.publishOffering);
+
+// ================= SLOT ROUTES =================
+router.post('/slots', offeringController.createSlot);
+
+// ================= IMPORT ROUTES =================
+router.post('/import/courses', importController.bulkImportCourses);
 
 export default router;
