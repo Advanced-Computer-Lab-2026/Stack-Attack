@@ -1,20 +1,42 @@
-// courseRoutes.js — /api/terms, /api/courses, /api/offerings
-// Owner: Member 4 — Terms, Courses & Offerings
-
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { protect, requireRole } from '../middleware/auth.js';
+import * as courseController from '../controllers/courseController.js';
+import * as offeringController from '../controllers/offeringController.js';
+import { bulkImportCourses as importCourses } from '../controllers/importController.js';
 
 const router = Router();
 
-// TODO (see docs/SPRINT1.md):
-//   Req 16-17  /api/terms        POST, GET, PATCH /:id
-//   Req 18-21  /api/courses      POST, GET, GET /:id, PATCH /:id, DELETE /:id
-//   Req 128    POST /api/courses/import  (CSV)  -> Member 7
-//   Req 22-27  /api/offerings    POST, GET ?term=, GET /:id, PATCH /:id, DELETE /:id,
-//              slots: POST/PATCH/DELETE /api/offerings/:id/slots/:slotId, PATCH /api/offerings/publish
-//
-// Example:
-//   router.get('/', protect, requireRole('admin'), asyncHandler(listThings));
+// Permissions
+const admin = [protect, requireRole('admin')];
+const staff = [protect, requireRole('admin', 'coordinator', 'advisor')];
+
+// ================= TERM ROUTES =================
+router.get('/terms', ...staff, asyncHandler(courseController.getAllTerms));
+router.post('/terms', ...admin, asyncHandler(courseController.createTerm));
+router.patch('/terms/:id', ...admin, asyncHandler(courseController.updateTerm));
+
+// ================= COURSE ROUTES =================
+// Import must come BEFORE /:id
+router.post('/courses/import', ...admin, asyncHandler(importCourses));
+router.get('/courses', ...staff, asyncHandler(courseController.getAllCourses));
+router.post('/courses', ...admin, asyncHandler(courseController.createCourse));
+router.get('/courses/:id', ...staff, asyncHandler(courseController.getCourseById));
+router.patch('/courses/:id', ...admin, asyncHandler(courseController.updateCourse));
+router.delete('/courses/:id', ...admin, asyncHandler(courseController.deleteCourse));
+
+// ================= OFFERING ROUTES =================
+// Publish must come BEFORE /:id
+router.patch('/offerings/publish', ...admin, asyncHandler(offeringController.publishOffering));
+router.get('/offerings', ...staff, asyncHandler(offeringController.listOfferings));
+router.post('/offerings', ...admin, asyncHandler(offeringController.createOffering));
+router.get('/offerings/:id', ...staff, asyncHandler(offeringController.getOfferingById));
+router.patch('/offerings/:id', ...admin, asyncHandler(offeringController.updateOffering));
+router.delete('/offerings/:id', ...admin, asyncHandler(offeringController.deleteOffering));
+
+// ================= SLOT ROUTES =================
+router.post('/offerings/:id/slots', ...admin, asyncHandler(offeringController.addSlot));
+router.patch('/offerings/:id/slots/:slotId', ...admin, asyncHandler(offeringController.updateSlot));
+router.delete('/offerings/:id/slots/:slotId', ...admin, asyncHandler(offeringController.deleteSlot));
 
 export default router;
