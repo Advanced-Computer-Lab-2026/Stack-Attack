@@ -96,9 +96,9 @@ export const getAllStudents = async (req, res) => {
   .sort({ fullName: 1 });
 
   res.status(200).json({
-    count: students.length,
-    students,
-  });
+  items: students,
+  total: students.length,
+});
 };
 
 
@@ -116,7 +116,8 @@ export const getStudentById = async (req, res) => {
   }
 
   res.status(200).json({
-  items: students,
-  total: students.length,
-});
+    student,
+  });
+
+ 
 };
