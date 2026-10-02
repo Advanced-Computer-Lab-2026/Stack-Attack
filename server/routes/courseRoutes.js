@@ -10,13 +10,13 @@ import * as importController from '../controllers/importController.js';
  */
 
 // ================= TERM ROUTES =================
-router.post('/terms', courseController.createTerm);
 router.get('/terms', courseController.getAllTerms);
+router.post('/terms', courseController.createTerm);
 router.put('/terms/:id', courseController.updateTerm);
 
 // ================= COURSE ROUTES =================
-router.post('/courses', courseController.createCourse);
 router.get('/courses', courseController.getAllCourses);
+router.post('/courses', courseController.createCourse);
 router.get('/courses/:id', courseController.getCourseById);
 router.put('/courses/:id', courseController.updateCourse);
 router.delete('/courses/:id', courseController.deleteCourse);

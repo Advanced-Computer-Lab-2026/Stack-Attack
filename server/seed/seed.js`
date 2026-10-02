@@ -1,13 +1,5 @@
 // seed.js — wipes the database and fills it with the evaluation data
-// Owner: Member 1 — Scrum & Integration
-//
-// Run from the server folder:   npm run seed
-//
-// WARNING: this DELETES everything in the database named in MONGO_URI
-// first, so the data is identical every time (evaluations do not allow
-// editing the database, so we must be able to rebuild it exactly).
-//
-// Every account's password is SEED_PASSWORD below.
+console.log('>>> DEBUG: Seed script is starting execution...');
 
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
@@ -37,8 +29,6 @@ const ALL_MODELS = [
   User, Term, Course, Offering, ScheduleTemplate, Schedule,
   AcademicRecord, Preferences, WalletTransaction, Notification, ActivityLog,
 ];
-
-// ---------- small helpers ----------
 
 function rng(seed) {
   let a = seed;
@@ -73,8 +63,6 @@ function semesterOf(course, major) {
   if (course.courseType === 'huma' && humaSemesters[course.code]) return humaSemesters[course.code];
   return course.semesterByMajor?.[major] ?? null;
 }
-
-// ---------- seed steps ----------
 
 async function seedCourses() {
   const docs = curriculum.map(({ semesterByMajor, ...c }) => ({
@@ -375,31 +363,51 @@ async function seedNotifications(users) {
 }
 
 async function main() {
-  if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed a production database');
-  if (!process.env.MONGO_URI) throw new Error('MONGO_URI is missing: copy .env.example to .env first');
+  console.log('>>> DEBUG: MAIN START');
+  try {
+    if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed a production database');
+    if (!process.env.MONGO_URI) throw new Error('MONGO_URI is missing: copy .env.example to .env first');
 
-  await mongoose.connect(process.env.MONGO_URI);
-  console.log(`Seeding database "${mongoose.connection.name}"...`);
+    console.log('Attempting to connect to MongoDB...');
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log(`Connected! Seeding database "${mongoose.connection.name}"...`);
 
-  for (const Model of ALL_MODELS) {
-    await Model.deleteMany({});
-    await Model.syncIndexes();
-  }
+    console.log('Step 1: Wiping old data...');
+    for (const Model of ALL_MODELS) {
+      await Model.deleteMany({});
+      await Model.syncIndexes();
+    }
 
-  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
-  const coursesByCode = await seedCourses();
-  const terms = await seedTerms();
-  const offerings = await seedOfferings(terms.current, coursesByCode);
-  const { staffDocs, advisingDocs, normalDocs } = await seedUsers(passwordHash);
-  const allStudents = [...advisingDocs, ...normalDocs];
-  const recordCount = await seedAcademicRecords(
-    allStudents, [...advisingStudents, ...normalStudents], coursesByCode, terms.current
-  );
-  await seedWallets(advisingDocs);
-  await seedPreferences(advisingDocs, terms.current);
-  const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
+    const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
 
-  console.log(`
+    console.log('Step 2: Seeding courses...');
+    const coursesByCode = await seedCourses();
+
+    console.log('Step 3: Seeding terms...');
+    const terms = await seedTerms();
+
+    console.log('Step 4: Seeding offerings...');
+    const offerings = await seedOfferings(terms.current, coursesByCode);
+
+    console.log('Step 5: Seeding users...');
+    const { staffDocs, advisingDocs, normalDocs } = await seedUsers(passwordHash);
+    const allStudents = [...advisingDocs, ...normalDocs];
+
+    console.log('Step 6: Seeding academic records...');
+    const recordCount = await seedAcademicRecords(
+      allStudents, [...advisingStudents, ...normalStudents], coursesByCode, terms.current
+    );
+
+    console.log('Step 7: Seeding wallets...');
+    await seedWallets(advisingDocs);
+
+    console.log('Step 8: Seeding preferences...');
+    await seedPreferences(advisingDocs, terms.current);
+
+    console.log('Step 9: Seeding notifications...');
+    const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
+
+    console.log(`
 Done.
   Courses:         ${coursesByCode.size} (incl. ${electives.length} electives)
   Terms:           3 (current: Winter 2026/2027)
@@ -410,18 +418,20 @@ Done.
   Notifications:   ${notificationCount}
 
 Log in with any of these (password for all: ${SEED_PASSWORD})`);
-  console.table([
-    ...staffDocs.map((u) => ({ role: u.role, email: u.email, note: u.role === 'advisor' && !u.inAdvisingSystem ? 'not in advising system' : '' })),
-    ...allStudents.map((u) => ({
-      role: `${u.studentType} student`, email: u.email,
-      note: [u.studentId, `${u.major} sem ${u.currentSemester}`, u.academicStanding, u.isActive ? '' : 'INACTIVE'].filter(Boolean).join(', '),
-    })),
-  ]);
+    console.table([
+      ...staffDocs.map((u) => ({ role: u.role, email: u.email, note: u.role === 'advisor' && !u.inAdvisingSystem ? 'not in advising system' : '' })),
+      ...allStudents.map((u) => ({
+        role: `${u.studentType} student`, email: u.email,
+        note: [u.studentId, `${u.major} sem ${u.currentSemester}`, u.academicStanding, u.isActive ? '' : 'INACTIVE'].filter(Boolean).join(', '),
+      })),
+    ]);
+  } catch (err) {
+    console.error('CRITICAL SEED ERROR:', err.message);
+    console.error('Full Error Stack:', err.stack);
+  } finally {
+    await mongoose.disconnect();
+    console.log('Disconnected from MongoDB.');
+  }
 }
 
-main()
-  .catch((err) => {
-    console.error('Seed failed:', err.message);
-    process.exitCode = 1;
-  })
-  .finally(() => mongoose.disconnect());
+main();

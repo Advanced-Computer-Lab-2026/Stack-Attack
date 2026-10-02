@@ -40,7 +40,7 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/advisors', advisorRoutes);
-app.use('/api', courseRoutes); // defines /api/terms, /api/courses, /api/offerings
+app.use('/api/courses', courseRoutes); // defines /api/courses/terms, /api/courses/courses, /api/courses/offerings
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/swaps', swapRoutes);
 app.use('/api/advising', advisingRoutes);

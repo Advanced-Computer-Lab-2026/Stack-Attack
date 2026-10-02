@@ -11,6 +11,16 @@ const termSchema = new mongoose.Schema({
     unique: true,
     trim: true
   },
+  academicYear: {
+    type: String,
+    required: [true, 'Academic year is required (e.g., 2025/2026)'],
+    match: /^\d{4}\/\d{4}$/
+  },
+  season: {
+    type: String,
+    required: [true, 'Season is required'],
+    enum: ['Winter', 'Spring', 'Summer']
+  },
   startDate: {
     type: Date,
     required: [true, 'Start date is required']
