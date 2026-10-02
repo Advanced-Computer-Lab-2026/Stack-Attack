@@ -11,6 +11,10 @@ export const getAllStudents = async (req, res) => {
     major,
     currentSemester,
     academicStanding,
+    advisor,
+    workflowStatus,
+    blockingStep,
+    isActive,
   } = req.query;
 
   const filter = {
@@ -41,7 +45,7 @@ export const getAllStudents = async (req, res) => {
     filter.major = major;
   }
 
-  // Filter by semester
+  // Filter by current semester
   if (currentSemester) {
     const semester = Number(currentSemester);
 
@@ -57,6 +61,32 @@ export const getAllStudents = async (req, res) => {
   // Filter by academic standing
   if (academicStanding) {
     filter.academicStanding = academicStanding;
+  }
+
+  // Filter by assigned advisor
+  if (advisor) {
+    filter.advisor = advisor;
+  }
+
+  // Filter by workflow status
+  if (workflowStatus) {
+    filter.workflowStatus = workflowStatus;
+  }
+
+  // Filter by blocking step
+  if (blockingStep) {
+    filter.blockingStep = blockingStep;
+  }
+
+  // Filter by account status
+  if (isActive !== undefined) {
+    if (isActive !== 'true' && isActive !== 'false') {
+      return res.status(400).json({
+        message: 'isActive must be true or false',
+      });
+    }
+
+    filter.isActive = isActive === 'true';
   }
 
   const students = await User.find(filter)
