@@ -54,7 +54,6 @@ export async function updateOffering(req, res) {
 export async function deleteOffering(req, res) {
   const offering = await findOffering(req.params.id);
 
-  // Req 26: Block delete if any slot has assigned students
   const hasAssigned = offering.slots.some(s => s.assignedCount > 0);
   if (hasAssigned) {
     throw new AppError('Some slots have students assigned. Move them first.', 409);

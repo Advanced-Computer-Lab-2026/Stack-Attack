@@ -24,25 +24,21 @@ export async function bulkImportCourses(req, res) {
     headers.forEach((header, index) => {
       let value = line[index]?.trim();
 
-      // Handle array fields separated by |
       if (header === 'majors' || header === 'prerequisites') {
         value = value ? value.split('|').map(v => v.trim()) : [];
       }
       row[header] = value;
     });
 
-    // Clean up Course Code (e.g., "csen 101" -> "CSEN 101")
     if (row.code) {
       row.code = row.code.toUpperCase().replace(/([a-z]+)\s*(\d+)/i, '$1 $2');
     }
 
-    // Check for duplicate codes within the same file
     if (seenCodes.has(row.code)) {
       errors.push(`Row ${i + 1}: Duplicate course code ${row.code}`);
     }
     seenCodes.add(row.code);
 
-    // Validate using the Mongoose schema without saving
     const doc = new Course(row);
     const validationErr = doc.validateSync();
     if (validationErr) {
@@ -57,7 +53,6 @@ export async function bulkImportCourses(req, res) {
     throw new AppError(`Import failed:\n${errors.join('\n')}`, 400);
   }
 
-  // Perform bulkWrite (Upsert: Update if exists, otherwise Insert)
   const ops = rowsToUpsert.map(r => ({
     updateOne: {
       filter: { code: r.code },
