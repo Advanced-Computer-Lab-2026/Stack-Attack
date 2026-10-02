@@ -1,70 +1,76 @@
 import Course from '../models/Course.js';
+import { AppError } from '../middleware/errorHandler.js';
 
-/**
- * ImportController
- * Handles bulk CSV importing of courses.
- */
-export const bulkImportCourses = async (req, res) => {
-  try {
-    const csvData = req.body.csvString;
-    if (!csvData) {
-      return res.status(400).json({ success: false, error: 'No CSV data provided' });
+export async function bulkImportCourses(req, res) {
+  const { csvString } = req.body;
+  if (!csvString) throw new AppError('CSV string is required', 400);
+
+  const lines = csvString.split(/\r?\n/).filter(line => line.trim() !== '');
+  if (lines.length < 2) throw new AppError('CSV must contain a header and at least one data row', 400);
+
+  const headers = lines[0].split(',').map(h => h.trim());
+  const errors = [];
+  const rowsToUpsert = [];
+  const seenCodes = new Set();
+
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i].split(',');
+    if (line.length !== headers.length) {
+      errors.push(`Row ${i + 1}: Column count mismatch`);
+      continue;
     }
 
-    const lines = csvData.split('\\n').filter(line => line.trim() !== '');
-    const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
-    const rows = lines.slice(1);
+    const row = {};
+    headers.forEach((header, index) => {
+      let value = line[index]?.trim();
 
-    const coursesToImport = [];
-    const errors = [];
-
-    rows.forEach((line, index) => {
-      const values = line.split(',');
-      if (values.length !== headers.length) {
-        errors.push(`Row ${index + 2}: Column count mismatch`);
-        return;
+      // Handle array fields separated by |
+      if (header === 'majors' || header === 'prerequisites') {
+        value = value ? value.split('|').map(v => v.trim()) : [];
       }
-
-      const rowData = {};
-      headers.forEach((header, i) => {
-        rowData[header] = values[i]?.trim();
-      });
-
-      if (!rowData.code || !rowData.name || !rowData.creditHours || !rowData.type || !rowData.major) {
-        errors.push(`Row ${index + 2}: Missing required fields`);
-        return;
-      }
-
-      if (isNaN(rowData.creditHours)) {
-        errors.push(`Row ${index + 2}: Credit hours must be a number`);
-        return;
-      }
-
-      const validTypes = ['Core', 'Elective', 'General'];
-      if (!validTypes.includes(rowData.type)) {
-        errors.push(`Row ${index + 2}: Invalid type '${rowData.type}'. Must be Core, Elective, or General`);
-        return;
-      }
-
-      coursesToImport.push(rowData);
+      row[header] = value;
     });
 
-    if (errors.length > 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'CSV import failed. Please fix the following errors:',
-        errors: errors
-      });
+    // Clean up Course Code (e.g., "csen 101" -> "CSEN 101")
+    if (row.code) {
+      row.code = row.code.toUpperCase().replace(/([a-z]+)\s*(\d+)/i, '$1 $2');
     }
 
-    await Course.insertMany(coursesToImport);
+    // Check for duplicate codes within the same file
+    if (seenCodes.has(row.code)) {
+      errors.push(`Row ${i + 1}: Duplicate course code ${row.code}`);
+    }
+    seenCodes.add(row.code);
 
-    res.status(201).json({
-      success: true,
-      message: `Successfully imported ${coursesToImport.length} courses!`
-    });
-
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    // Validate using the Mongoose schema without saving
+    const doc = new Course(row);
+    const validationErr = doc.validateSync();
+    if (validationErr) {
+      const msg = Object.values(validationErr.errors).map(e => e.message).join(', ');
+      errors.push(`Row ${i + 1}: ${msg}`);
+    } else {
+      rowsToUpsert.push(row);
+    }
   }
-};
+
+  if (errors.length > 0) {
+    throw new AppError(`Import failed:\n${errors.join('\n')}`, 400);
+  }
+
+  // Perform bulkWrite (Upsert: Update if exists, otherwise Insert)
+  const ops = rowsToUpsert.map(r => ({
+    updateOne: {
+      filter: { code: r.code },
+      update: { $set: r },
+      upsert: true,
+    },
+  }));
+
+  const result = await Course.bulkWrite(ops);
+
+  res.status(201).json({
+    message: `Successfully imported ${rowsToUpsert.length} courses`,
+    upsertedCount: result.upsertedCount,
+    modifiedCount: result.modifiedCount,
+  });
+}

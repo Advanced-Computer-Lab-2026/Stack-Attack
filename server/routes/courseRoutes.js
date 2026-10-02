@@ -1,35 +1,43 @@
 import express from 'express';
-const router = express.Router();
+import { Router } from 'express';
+import asyncHandler from '../utils/asyncHandler.js';
+import { protect, requireRole } from '../middleware/auth.js';
 import * as courseController from '../controllers/courseController.js';
 import * as offeringController from '../controllers/offeringController.js';
-import * as importController from '../controllers/importController.js';
+import { bulkImportCourses as importCourses } from '../controllers/importController.js';
 
-/**
- * Course and Term Routes
- * These routes provide the API endpoints for the Course Catalogue.
- */
+const router = Router();
+
+// Permissions
+const admin = [protect, requireRole('admin')];
+const staff = [protect, requireRole('admin', 'coordinator', 'advisor')];
 
 // ================= TERM ROUTES =================
-router.get('/terms', courseController.getAllTerms);
-router.post('/terms', courseController.createTerm);
-router.put('/terms/:id', courseController.updateTerm);
+router.get('/terms', ...staff, asyncHandler(courseController.getAllTerms));
+router.post('/terms', ...admin, asyncHandler(courseController.createTerm));
+router.patch('/terms/:id', ...admin, asyncHandler(courseController.updateTerm));
 
 // ================= COURSE ROUTES =================
-router.get('/courses', courseController.getAllCourses);
-router.post('/courses', courseController.createCourse);
-router.get('/courses/:id', courseController.getCourseById);
-router.put('/courses/:id', courseController.updateCourse);
-router.delete('/courses/:id', courseController.deleteCourse);
+// Import must come BEFORE /:id
+router.post('/courses/import', ...admin, asyncHandler(importCourses));
+router.get('/courses', ...staff, asyncHandler(courseController.getAllCourses));
+router.post('/courses', ...admin, asyncHandler(courseController.createCourse));
+router.get('/courses/:id', ...staff, asyncHandler(courseController.getCourseById));
+router.patch('/courses/:id', ...admin, asyncHandler(courseController.updateCourse));
+router.delete('/courses/:id', ...admin, asyncHandler(courseController.deleteCourse));
 
 // ================= OFFERING ROUTES =================
-router.post('/offerings', offeringController.createOffering);
-router.get('/offerings/term/:termId', offeringController.getOfferingsByTerm);
-router.put('/offerings/:id/publish', offeringController.publishOffering);
+// Publish must come BEFORE /:id
+router.patch('/offerings/publish', ...admin, asyncHandler(offeringController.publishOffering));
+router.get('/offerings', ...staff, asyncHandler(offeringController.getOfferings));
+router.post('/offerings', ...admin, asyncHandler(offeringController.createOffering));
+router.get('/offerings/:id', ...staff, asyncHandler(offeringController.getOfferingById));
+router.patch('/offerings/:id', ...admin, asyncHandler(offeringController.updateOffering));
+router.delete('/offerings/:id', ...admin, asyncHandler(offeringController.deleteOffering));
 
 // ================= SLOT ROUTES =================
-router.post('/slots', offeringController.createSlot);
-
-// ================= IMPORT ROUTES =================
-router.post('/import/courses', importController.bulkImportCourses);
+router.post('/offerings/:id/slots', ...admin, asyncHandler(offeringController.addSlot));
+router.patch('/offerings/:id/slots/:slotId', ...admin, asyncHandler(offeringController.updateSlot));
+router.delete('/offerings/:id/slots/:slotId', ...admin, asyncHandler(offeringController.deleteSlot));
 
 export default router;

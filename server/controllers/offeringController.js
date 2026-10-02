@@ -1,82 +1,116 @@
 import Offering from '../models/Offering.js';
-import Slot from '../models/Slot.js';
+import Schedule from '../models/Schedule.js';
+import { slotsClash } from '../models/Slot.js';
+import { AppError } from '../middleware/errorHandler.js';
 
-/**
- * OfferingController
- * Handles logic for Course Offerings and Time Slots
- */
-
-export const createOffering = async (req, res) => {
-  try {
-    const offering = new Offering(req.body);
-    await offering.save();
-
-    if (req.body.slots && Array.isArray(req.body.slots)) {
-      const slotPromises = req.body.slots.map(slotData => {
-        return new Slot({
-          ...slotData,
-          offering: offering._id
-        }).save();
-      });
-      await Promise.all(slotPromises);
+async function checkRoomClash(termId, slot, ignoreSlotId) {
+  const others = await Offering.find({ term: termId, 'slots.room': slot.room });
+  for (const off of others) {
+    for (const s of off.slots) {
+      if (String(s._id) !== String(ignoreSlotId) && s.room === slot.room && slotsClash(s, slot)) {
+        throw new AppError(`Room ${slot.room} is already used on ${s.day} ${s.startTime}-${s.endTime}`, 409);
+      }
     }
-
-    res.status(201).json({ success: true, data: offering });
-  } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
   }
-};
+}
 
-export const publishOffering = async (req, res) => {
-  try {
-    const offering = await Offering.findByIdAndUpdate(
-      req.params.id,
-      { isPublished: true },
-      { new: true }
-    );
-    if (!offering) return res.status(404).json({ success: false, error: 'Offering not found' });
-    res.status(200).json({ success: true, data: offering });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-};
+async function findOffering(id) {
+  const offering = await Offering.findById(id);
+  if (!offering) throw new AppError('Offering not found', 404);
+  return offering;
+}
 
-export const createSlot = async (req, res) => {
-  try {
-    const { day, startTime, endTime, room, offering } = req.body;
+export async function listOfferings(req, res) {
+  const filter = req.query.term ? { term: req.query.term } : {};
+  const items = await Offering.find(filter).populate('course', 'code name creditHours').sort({ createdAt: 1 });
+  res.json({ items, total: items.length });
+}
 
-    const overlap = await Slot.findOne({
-      day: day,
-      room: room,
-      $or: [
-        {
-          startTime: { $lt: endTime },
-          endTime: { $gt: startTime }
-        }
-      ]
-    });
+export async function getOfferingById(req, res) {
+  const offering = await findOffering(req.params.id);
+  res.json(offering);
+}
 
-    if (overlap) {
-      return res.status(400).json({
-        success: false,
-        error: `Room ${room} is already occupied on ${day} from ${overlap.startTime} to ${overlap.endTime}`
-      });
+export async function createOffering(req, res) {
+  const offering = await Offering.create(req.body);
+  res.status(201).json(offering);
+}
+
+export async function updateOffering(req, res) {
+  const offering = await findOffering(req.params.id);
+
+  if (req.body.isPublished === false) {
+    const ids = await Offering.find({ term: offering.term }).distinct('_id');
+    if (await Schedule.exists({ 'entries.offering': { $in: ids } })) {
+      throw new AppError('Some offerings are used in student schedules, so they cannot be unpublished', 409);
     }
-
-    const slot = new Slot(req.body);
-    await slot.save();
-    res.status(201).json({ success: true, data: slot });
-  } catch (error) {
-    res.status(400).json({ success: false, error: error.message });
   }
-};
 
-export const getOfferingsByTerm = async (req, res) => {
-  try {
-    const { termId } = req.params;
-    const offerings = await Offering.find({ term: termId }).populate('course');
-    res.status(200).json({ success: true, data: offerings });
-  } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+  offering.set(req.body);
+  await offering.save();
+  res.json(offering);
+}
+
+export async function deleteOffering(req, res) {
+  const offering = await findOffering(req.params.id);
+
+  // Req 26: Block delete if any slot has assigned students
+  const hasAssigned = offering.slots.some(s => s.assignedCount > 0);
+  if (hasAssigned) {
+    throw new AppError('Some slots have students assigned. Move them first.', 409);
   }
-};
+
+  await offering.deleteOne();
+  res.json({ message: 'Offering deleted' });
+}
+
+export async function publishOffering(req, res) {
+  const { termId, isPublished } = req.body;
+  if (!termId || typeof isPublished !== 'boolean') {
+    throw new AppError('termId and isPublished are required', 400);
+  }
+
+  if (!isPublished) {
+    const ids = await Offering.find({ term: termId }).distinct('_id');
+    if (await Schedule.exists({ 'entries.offering': { $in: ids } })) {
+      throw new AppError('Some offerings are used in student schedules, so they cannot be unpublished', 409);
+    }
+  }
+
+  const result = await Offering.updateMany({ term: termId }, { isPublished });
+  res.json({ updated: result.modifiedCount });
+}
+
+export async function addSlot(req, res) {
+  const offering = await findOffering(req.params.id);
+  await checkRoomClash(offering.term, req.body);
+
+  offering.slots.push(req.body);
+  await offering.save();
+  res.status(201).json(offering);
+}
+
+export async function updateSlot(req, res) {
+  const offering = await findOffering(req.params.id);
+  const slot = offering.slots.id(req.params.slotId);
+  if (!slot) throw new AppError('Slot not found', 404);
+
+  slot.set(req.body);
+  await checkRoomClash(offering.term, slot, slot._id);
+  await offering.save();
+  res.json(offering);
+}
+
+export async function deleteSlot(req, res) {
+  const offering = await findOffering(req.params.id);
+  const slot = offering.slots.id(req.params.slotId);
+  if (!slot) throw new AppError('Slot not found', 404);
+
+  if (slot.assignedCount > 0) {
+    throw new AppError('Students are assigned to this slot. Move them first.', 409);
+  }
+
+  slot.deleteOne();
+  await offering.save();
+  res.json(offering);
+}
