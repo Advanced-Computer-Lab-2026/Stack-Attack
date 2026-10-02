@@ -17,7 +17,7 @@ const router = Router();
 router.get(
   '/',
   protect,
-  requireRole(ROLES.ADMIN),
+  requireRole(ROLES.ADMIN, ROLES.COORDINATOR),
   asyncHandler(getAllStudents)
 );
 
@@ -25,7 +25,7 @@ router.get(
 router.get(
   '/:id',
   protect,
-  requireRole(ROLES.ADMIN),
+  requireRole(ROLES.ADMIN, ROLES.COORDINATOR),
   asyncHandler(getStudentById)
 );
 

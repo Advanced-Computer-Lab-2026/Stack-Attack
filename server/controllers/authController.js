@@ -167,6 +167,12 @@ export const updateAccountStatus = async (req, res) => {
     });
   }
 
+  if (!isActive && String(user._id) === String(req.user._id)) {
+  return res.status(400).json({
+    message: 'You cannot deactivate your own account',
+  });
+}
+
   // If the account is being deactivated, invalidate existing sessions
   if (user.isActive && !isActive) {
     user.invalidateTokens();

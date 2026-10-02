@@ -23,12 +23,14 @@ export const getAllStudents = async (req, res) => {
 
   // Search by name, email, or student ID
   if (search) {
-    filter.$or = [
-      { fullName: { $regex: search, $options: 'i' } },
-      { email: { $regex: search, $options: 'i' } },
-      { studentId: { $regex: search, $options: 'i' } },
-    ];
-  }
+  const safe = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  filter.$or = [
+    { fullName: { $regex: safe, $options: 'i' } },
+    { email: { $regex: safe, $options: 'i' } },
+    { studentId: { $regex: safe, $options: 'i' } },
+  ];
+}
 
   // Filter by student type
   if (studentType) {
@@ -90,7 +92,8 @@ export const getAllStudents = async (req, res) => {
   }
 
   const students = await User.find(filter)
-    .sort({ fullName: 1 });
+  .populate('advisor', 'fullName email')
+  .sort({ fullName: 1 });
 
   res.status(200).json({
     count: students.length,
@@ -113,6 +116,7 @@ export const getStudentById = async (req, res) => {
   }
 
   res.status(200).json({
-    student,
-  });
+  items: students,
+  total: students.length,
+});
 };
