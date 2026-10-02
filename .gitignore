@@ -141,3 +141,10 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Postman (VS Code extension) local workspace files - each person keeps their own
+.postman/
+postman/
+
+# There is no package.json at the root, so no root lock file either
+/package-lock.json
