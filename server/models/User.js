@@ -45,6 +45,7 @@ const userSchema = new Schema(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: Object.values(ROLES), required: true },
     isActive: { type: Boolean, default: true }, // Req 1, 10: inactive accounts cannot log in
+    tokenVersion: { type: Number, default: 0 }, // Req 3: used to invalidate all tokens on logout/password reset
 
     // Req 2: one-time password for resetting the password (stored hashed)
     resetOtpHash: { type: String },
@@ -115,6 +116,34 @@ userSchema.methods.setPassword = async function setPassword(plain) {
 userSchema.methods.checkPassword = function checkPassword(plain) {
   return bcrypt.compare(plain, this.passwordHash);
 };
+
+// Req 3: bump token version to invalidate all existing JWTs (logout/password change)
+userSchema.methods.invalidateTokens = function invalidateTokens() {
+  this.tokenVersion++;
+};
+
+// Req 2: Generate a 6-digit OTP for password reset
+userSchema.methods.createResetOtp = async function createResetOtp() {
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  this.resetOtpHash = await bcrypt.hash(otp, 10);
+  this.resetOtpExpires = Date.now() + 10 * 60 * 1000; // 10 mins
+  return otp;
+};
+
+// Req 2: Verify the provided OTP
+userSchema.methods.checkResetOtp = async function checkResetOtp(otp) {
+  if (!this.resetOtpHash || !this.resetOtpExpires || Date.now() > this.resetOtpExpires) {
+    return false;
+  }
+  return await bcrypt.compare(otp, this.resetOtpHash);
+};
+
+// Req 2: Clear OTP after successful reset
+userSchema.methods.clearResetOtp = function clearResetOtp() {
+  this.resetOtpHash = undefined;
+  this.resetOtpExpires = undefined;
+};
+
 
 userSchema.set('toJSON', {
   transform(doc, ret) {
