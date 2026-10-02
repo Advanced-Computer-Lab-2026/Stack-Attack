@@ -10,6 +10,7 @@ import {
   resetPassword,
   logout,
   getMe,
+  updateAccountStatus,
 } from '../controllers/authController.js';
 
 const router = Router();
@@ -30,5 +31,10 @@ router.get('/me', protect, asyncHandler(getMe));
 // Req 10: Account Activation (Admin Only)
 // This would call a controller like updateAccountStatus
 // router.patch('/users/:id/active', protect, requireRole('admin'), asyncHandler(updateAccountStatus));
-
+router.patch(
+  '/users/:id/active',
+  protect,
+  requireRole('admin'),
+  asyncHandler(updateAccountStatus)
+);
 export default router;
