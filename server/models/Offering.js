@@ -1,42 +1,36 @@
+// Offering.js — a course offered in one specific term
+// Owner: Member 4 — Terms, Courses & Offerings
+//
+// Req 22-27. A course can only be scheduled in a term if it has a
+// PUBLISHED offering there (Req 27).
+
 import mongoose from 'mongoose';
+import { MAJORS } from '../utils/constants.js';
+import { slotSchema } from './Slot.js';
 
-/**
- * Offering Schema
- * Represents a specific instance of a Course being taught in a specific Term.
- */
-const offeringSchema = new mongoose.Schema({
-  course: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Course',
-    required: [true, 'An offering must be linked to a course in the catalogue']
+const { Schema } = mongoose;
+
+const offeringSchema = new Schema(
+  {
+    course: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
+    term: { type: Schema.Types.ObjectId, ref: 'Term', required: true },
+    instructors: { type: [String], default: [] },
+    // which major/semester groups may take it, e.g. [{ major: 'CSEN', semester: 7 }]
+    eligibleGroups: {
+      type: [{ _id: false, major: { type: String, enum: MAJORS }, semester: Number }],
+      default: [],
+    },
+    isPublished: { type: Boolean, default: false },
+    slots: { type: [slotSchema], default: [] },
   },
-  term: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Term',
-    required: [true, 'An offering must be linked to an academic term']
-  },
-  section: {
-    type: String,
-    required: [true, 'Section identifier is required (e.g., Sec 1, Sec A)'],
-    trim: true
-  },
-  isPublished: {
-    type: Boolean,
-    default: false
-  },
-  totalCapacity: {
-    type: Number,
-    required: [true, 'Total seat capacity is required'],
-    min: [1, 'Capacity must be at least 1']
-  },
-  instructor: {
-    type: String,
-    trim: true
-  }
-}, {
-  timestamps: true
+  { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
+);
+
+// one offering per course per term
+offeringSchema.index({ course: 1, term: 1 }, { unique: true });
+
+offeringSchema.virtual('assignedStudents').get(function total() {
+  return this.slots.reduce((sum, s) => sum + s.assignedCount, 0);
 });
-
-offeringSchema.index({ course: 1, term: 1, section: 1 }, { unique: true });
 
 export default mongoose.model('Offering', offeringSchema);

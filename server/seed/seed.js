@@ -1,4 +1,14 @@
 // seed.js — wipes the database and fills it with the evaluation data
+// Owner: Member 1 — Scrum & Integration
+//
+// Run from the server folder:   npm run seed
+//
+// WARNING: this DELETES everything in the database named in MONGO_URI
+// first, so the data is identical every time (evaluations do not allow
+// editing the database, so we must be able to rebuild it exactly).
+//
+// Every account's password is SEED_PASSWORD below.
+
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import mongoose from 'mongoose';
@@ -28,6 +38,9 @@ const ALL_MODELS = [
   AcademicRecord, Preferences, WalletTransaction, Notification, ActivityLog,
 ];
 
+// ---------- small helpers ----------
+
+// Seeded random numbers, so every run produces the same grades
 function rng(seed) {
   let a = seed;
   return () => {
@@ -40,6 +53,7 @@ function rng(seed) {
 
 const pick = (rand, arr) => arr[Math.floor(rand() * arr.length)];
 
+// German grading scale used at the GUC
 const GRADE_POINTS = {
   'A+': 0.7, A: 1.0, 'A-': 1.3, 'B+': 1.7, B: 2.0, 'B-': 2.3,
   'C+': 2.7, C: 3.0, 'C-': 3.3, 'D+': 3.7, D: 4.0, F: 5.0, FA: 5.0,
@@ -52,6 +66,8 @@ const emailFor = (fullName) => {
   return `${first}.${last}@student.guc.edu.eg`;
 };
 
+// The current term is Winter 2026/2027. A course taken k semesters ago
+// was in Spring (k odd) or Winter (k even) of an earlier year.
 function termOfPastSemester(k) {
   const startYear = 2026 - Math.ceil(k / 2);
   return { academicYear: `${startYear}/${startYear + 1}`, term: k % 2 === 1 ? 'Spring' : 'Winter' };
@@ -62,61 +78,35 @@ function semesterOf(course, major) {
   return course.semesterByMajor?.[major] ?? null;
 }
 
+// ---------- seed steps ----------
+
 async function seedCourses() {
-  const docs = curriculum.map(({ semesterByMajor, ...c }) => ({
-    code: c.code,
-    name: c.name,
-    creditHours: c.creditHours,
-    type: c.courseType === 'huma' ? 'General' : (c.courseType === 'elective' ? 'Elective' : 'Core'),
-    major: c.majors?.[0] || 'General',
-    semester: c.recommendedSemester?.toString() || '1',
-    prerequisites: [],
-  }));
+  const docs = curriculum.map(({ semesterByMajor, ...c }) => c);
   for (const e of electives) {
     docs.push({
-      code: e.code,
-      name: e.name,
-      creditHours: 4,
-      type: 'Elective',
-      major: e.majors?.[0] || 'General',
-      semester: '9',
-      prerequisites: [],
+      ...e,
+      creditHours: 4, lectureHours: 2, tutorialHours: 2, labHours: 0,
+      courseType: 'elective', recommendedSemester: 9, offeringSeason: 'Any',
     });
   }
   const created = await Course.insertMany(docs);
   const byCode = new Map(created.map((c) => [c.code, c]));
-
-  const updatePromises = [];
-  const allRawCourses = [...curriculum, ...electives];
-  for (const raw of allRawCourses) {
-    const courseDoc = byCode.get(raw.code);
-    if (courseDoc && raw.prerequisites && raw.prerequisites.length > 0) {
-      const prereqIds = raw.prerequisites
-        .map(code => byCode.get(code)?._id)
-        .filter(id => id !== undefined);
-      updatePromises.push(Course.findByIdAndUpdate(courseDoc._id, { prerequisites: prereqIds }));
-    }
-  }
-  await Promise.all(updatePromises);
   return byCode;
 }
 
 async function seedTerms() {
   const [previousWinter, previousSpring, current] = await Term.insertMany([
     {
-      name: 'Winter 2025',
       academicYear: '2025/2026', season: 'Winter',
       startDate: '2025-09-13', endDate: '2026-01-24', teachingStart: '2025-09-20', teachingEnd: '2026-01-01',
       advisingDeadline: '2025-10-31', swapDeadline: '2025-10-15',
     },
     {
-      name: 'Spring 2026',
       academicYear: '2025/2026', season: 'Spring',
       startDate: '2026-02-07', endDate: '2026-06-27', teachingStart: '2026-02-14', teachingEnd: '2026-05-28',
       advisingDeadline: '2026-03-15', swapDeadline: '2026-03-01',
     },
     {
-      name: 'Winter 2026',
       academicYear: '2026/2027', season: 'Winter', isCurrent: true,
       startDate: '2026-09-12', endDate: '2027-01-23', teachingStart: '2026-09-19', teachingEnd: '2026-12-31',
       registrationStart: '2026-08-30', registrationEnd: '2026-09-17',
@@ -126,6 +116,9 @@ async function seedTerms() {
   return { previousWinter, previousSpring, current };
 }
 
+// Published offerings for every Winter course in the current term, with
+// 2 lecture groups, 4 tutorial groups and 4 lab groups (when the course has
+// tutorials/labs). A group with 4 hours meets twice a week (2 hours = 1 slot).
 async function seedOfferings(term, coursesByCode) {
   const rooms = { lecture: ['H1', 'H2', 'H3', 'H12', 'H13', 'H14'], tutorial: ['C7.201', 'C7.203', 'C6.204', 'C5.110'], lab: ['C7.02', 'C6.03', 'C3.101', 'C3.102'] };
   const plans = [
@@ -135,7 +128,7 @@ async function seedOfferings(term, coursesByCode) {
   ];
 
   const offerings = [];
-  let cursor = 0;
+  let cursor = 0; // walks through day x time so offerings spread across the week
   for (const course of coursesByCode.values()) {
     if (!['Winter', 'Any'].includes(course.offeringSeason)) continue;
     const slots = [];
@@ -184,7 +177,7 @@ async function seedUsers(passwordHash) {
     faculty: 'MET',
     major: s.major,
     currentSemester: s.currentSemester,
-    academicStanding: 'Good Standing',
+    academicStanding: 'Good Standing', // recalculated from grades below
     workflowStatus: initialWorkflowStatus(studentType),
     workflowUpdatedAt: now,
   });
@@ -205,6 +198,9 @@ async function seedUsers(passwordHash) {
   return { staffDocs, advisingDocs, normalDocs };
 }
 
+// Transcript lines for every past semester, plus 'current' lines for this
+// semester. Weak students fail more, so they show mandatory courses (Req 61)
+// and end up on probation.
 async function seedAcademicRecords(students, specs, coursesByCode, currentTerm) {
   const records = [];
   for (let i = 0; i < students.length; i += 1) {
@@ -224,47 +220,27 @@ async function seedAcademicRecords(students, specs, coursesByCode, currentTerm) 
       const course = coursesByCode.get(raw.code);
       const sem = semesterOf(raw, student.major);
       if (!sem) continue;
-      if (sem < student.currentSemester) {
-        pastCourses.push({ course, sem });
-      } else if (sem === student.currentSemester) {
+      if (sem < student.currentSemester) pastCourses.push({ course, sem });
+      else if (sem === student.currentSemester) {
         records.push({
-          student: student._id,
-          course: course._id,
-          academicYear: currentTerm.academicYear,
-          term: currentTerm.season,
-          grade: null,
-          status: 'current',
+          student: student._id, course: course._id, academicYear: currentTerm.academicYear,
+          term: currentTerm.season, grade: null, status: 'current',
         });
       }
     }
 
     pastCourses.forEach(({ course, sem }, idx) => {
+      // "Failed courses" students always have at least one failed course
       const forceFail = spec.advisingReason === 'Failed courses' && !failedAny && idx === pastCourses.length - 3;
       let grade;
       let status;
       const r = rand();
-      if (forceFail || r < failChance) {
-        grade = 'F';
-        status = 'failed';
-        failedAny = true;
-      } else if (r < failChance + 0.015) {
-        grade = 'FA';
-        status = 'unattended';
-        failedAny = true;
-      } else {
-        grade = pick(rand, pool);
-        status = 'passed';
-      }
+      if (forceFail || r < failChance) { grade = 'F'; status = 'failed'; failedAny = true; }
+      else if (r < failChance + 0.015) { grade = 'FA'; status = 'unattended'; failedAny = true; }
+      else { grade = pick(rand, pool); status = 'passed'; }
 
       const { academicYear, term } = termOfPastSemester(student.currentSemester - sem);
-      records.push({
-        student: student._id,
-        course: course._id,
-        academicYear: academicYear,
-        term: term,
-        grade: grade,
-        status: status
-      });
+      records.push({ student: student._id, course: course._id, academicYear, term, grade, status });
 
       points += GRADE_POINTS[grade] * course.creditHours;
       hoursForGpa += course.creditHours;
@@ -287,7 +263,7 @@ async function seedWallets(advisingDocs) {
   const [omar, salma] = advisingDocs;
   const tx = [
     { student: omar._id, type: 'credit', amount: 1500, description: 'Refund: cancelled extra-hours request', balanceAfter: 1500, createdAt: new Date('2026-06-02') },
-    { student: omar._id, type: 'debit', amount: 800, description: 'Payment: 2 extra credit hours', balanceAfter: 700, createdAt: '2026-06-20' },
+    { student: omar._id, type: 'debit', amount: 800, description: 'Payment: 2 extra credit hours', balanceAfter: 700, createdAt: new Date('2026-06-20') },
     { student: salma._id, type: 'credit', amount: 2000, description: 'Refund: cancelled extra-hours request', balanceAfter: 2000, createdAt: new Date('2026-02-25') },
   ];
   await WalletTransaction.insertMany(tx);
@@ -360,52 +336,34 @@ async function seedNotifications(users) {
   return docs.length;
 }
 
+// ---------- main ----------
+
 async function main() {
-  console.log('>>> DEBUG: MAIN START');
-  try {
-    if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed a production database');
-    if (!process.env.MONGO_URI) throw new Error('MONGO_URI is missing: copy .env.example to .env first');
+  if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed a production database');
+  if (!process.env.MONGO_URI) throw new Error('MONGO_URI is missing: copy .env.example to .env first');
 
-    console.log('Attempting to connect to MongoDB...');
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log(`Connected! Seeding database "${mongoose.connection.name}"...`);
+  await mongoose.connect(process.env.MONGO_URI);
+  console.log(`Seeding database "${mongoose.connection.name}"...`);
 
-    console.log('Step 1: Wiping old data...');
-    for (const Model of ALL_MODELS) {
-      await Model.deleteMany({});
-      await Model.syncIndexes();
-    }
+  for (const Model of ALL_MODELS) {
+    await Model.deleteMany({});
+    await Model.syncIndexes();
+  }
 
-    const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+  const coursesByCode = await seedCourses();
+  const terms = await seedTerms();
+  const offerings = await seedOfferings(terms.current, coursesByCode);
+  const { staffDocs, advisingDocs, normalDocs } = await seedUsers(passwordHash);
+  const allStudents = [...advisingDocs, ...normalDocs];
+  const recordCount = await seedAcademicRecords(
+    allStudents, [...advisingStudents, ...normalStudents], coursesByCode, terms.current
+  );
+  await seedWallets(advisingDocs);
+  await seedPreferences(advisingDocs, terms.current);
+  const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
 
-    console.log('Step 2: Seeding courses...');
-    const coursesByCode = await seedCourses();
-
-    console.log('Step 3: Seeding terms...');
-    const terms = await seedTerms();
-
-    console.log('Step 4: Seeding offerings...');
-    const offerings = await seedOfferings(terms.current, coursesByCode);
-
-    console.log('Step 5: Seeding users...');
-    const { staffDocs, advisingDocs, normalDocs } = await seedUsers(passwordHash);
-    const allStudents = [...advisingDocs, ...normalDocs];
-
-    console.log('Step 6: Seeding academic records...');
-    const recordCount = await seedAcademicRecords(
-      allStudents, [...advisingStudents, ...normalStudents], coursesByCode, terms.current
-    );
-
-    console.log('Step 7: Seeding wallets...');
-    await seedWallets(advisingDocs);
-
-    console.log('Step 8: Seeding preferences...');
-    await seedPreferences(advisingDocs, terms.current);
-
-    console.log('Step 9: Seeding notifications...');
-    const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
-
-    console.log(`
+  console.log(`
 Done.
   Courses:         ${coursesByCode.size} (incl. ${electives.length} electives)
   Terms:           3 (current: Winter 2026/2027)
@@ -416,20 +374,18 @@ Done.
   Notifications:   ${notificationCount}
 
 Log in with any of these (password for all: ${SEED_PASSWORD})`);
-    console.table([
-      ...staffDocs.map((u) => ({ role: u.role, email: u.email, note: u.role === 'advisor' && !u.inAdvisingSystem ? 'not in advising system' : '' })),
-      ...allStudents.map((u) => ({
-        role: `${u.studentType} student`, email: u.email,
-        note: [u.studentId, `${u.major} sem ${u.currentSemester}`, u.academicStanding, u.isActive ? '' : 'INACTIVE'].filter(Boolean).join(', '),
-      })),
-    ]);
-  } catch (err) {
-    console.error('CRITICAL SEED ERROR:', err.message);
-    console.error('Full Error Stack:', err.stack);
-  } finally {
-    await mongoose.disconnect();
-    console.log('Disconnected from MongoDB.');
-  }
+  console.table([
+    ...staffDocs.map((u) => ({ role: u.role, email: u.email, note: u.role === 'advisor' && !u.inAdvisingSystem ? 'not in advising system' : '' })),
+    ...allStudents.map((u) => ({
+      role: `${u.studentType} student`, email: u.email,
+      note: [u.studentId, `${u.major} sem ${u.currentSemester}`, u.academicStanding, u.isActive ? '' : 'INACTIVE'].filter(Boolean).join(', '),
+    })),
+  ]);
 }
 
-main();
+main()
+  .catch((err) => {
+    console.error('Seed failed:', err.message);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());
