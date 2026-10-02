@@ -148,3 +148,44 @@ export const getMe = async (req, res, next) => {
     next(err);
   }
 };
+
+// Req 10: Activate or deactivate a user account
+export const updateAccountStatus = async (req, res) => {
+  const { isActive } = req.body;
+
+  if (typeof isActive !== 'boolean') {
+    return res.status(400).json({
+      message: 'isActive must be true or false',
+    });
+  }
+
+  const user = await User.findById(req.params.id);
+
+  if (!user) {
+    return res.status(404).json({
+      message: 'User not found',
+    });
+  }
+
+  // If the account is being deactivated, invalidate existing sessions
+  if (user.isActive && !isActive) {
+    user.invalidateTokens();
+  }
+
+  user.isActive = isActive;
+
+  await user.save();
+
+  res.status(200).json({
+    message: isActive
+      ? 'Account activated successfully'
+      : 'Account deactivated successfully',
+    user: {
+      _id: user._id,
+      fullName: user.fullName,
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+    },
+  });
+};
