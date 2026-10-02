@@ -1,4 +1,3 @@
-import express from 'express';
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { protect, requireRole } from '../middleware/auth.js';
@@ -29,7 +28,7 @@ router.delete('/courses/:id', ...admin, asyncHandler(courseController.deleteCour
 // ================= OFFERING ROUTES =================
 // Publish must come BEFORE /:id
 router.patch('/offerings/publish', ...admin, asyncHandler(offeringController.publishOffering));
-router.get('/offerings', ...staff, asyncHandler(offeringController.getOfferings));
+router.get('/offerings', ...staff, asyncHandler(offeringController.listOfferings));
 router.post('/offerings', ...admin, asyncHandler(offeringController.createOffering));
 router.get('/offerings/:id', ...staff, asyncHandler(offeringController.getOfferingById));
 router.patch('/offerings/:id', ...admin, asyncHandler(offeringController.updateOffering));

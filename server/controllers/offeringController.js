@@ -28,7 +28,8 @@ export async function listOfferings(req, res) {
 
 export async function getOfferingById(req, res) {
   const offering = await findOffering(req.params.id);
-  res.json(offering);
+  const populatedOffering = await Offering.findById(offering._id).populate('course', 'code name creditHours');
+  res.json(populatedOffering);
 }
 
 export async function createOffering(req, res) {
