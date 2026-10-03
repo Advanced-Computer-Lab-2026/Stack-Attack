@@ -24,6 +24,7 @@ import advisingRoutes from './routes/advisingRoutes.js';
 import requestRoutes from './routes/requestRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import graduationRoutes from './routes/graduationRoutes.js';
+import academicRoutes from './routes/academicRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
 
@@ -47,6 +48,7 @@ app.use('/api/advising', advisingRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/graduation', graduationRoutes);
+app.use('/api/academic', academicRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/activity', activityRoutes);
 
