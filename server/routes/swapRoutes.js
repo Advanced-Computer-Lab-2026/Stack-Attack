@@ -1,16 +1,19 @@
-// swapRoutes.js — /api/swaps — request, accept, withdraw
+// swapRoutes.js — routes for schedule swapping
 // Owner: Member 5 — Schedules & Swaps
 
-import { Router } from 'express';
-import asyncHandler from '../utils/asyncHandler.js';
+import express from 'express';
 import { protect, requireRole } from '../middleware/auth.js';
+import { ROLES } from '../utils/constants.js';
+import * as ctrl from '../controllers/swapController.js';
 
-const router = Router();
+const router = express.Router();
 
-// TODO (see docs/SPRINT1.md):
-//   Sprint 2 (Req 35-39)
-//
-// Example:
-//   router.get('/', protect, requireRole('admin'), asyncHandler(listThings));
+const studentOnly = [
+  protect,
+  requireRole(ROLES.STUDENT)
+];
+
+router.get('/eligible-groups', studentOnly, ctrl.getEligibleGroups);
+router.get('/open', studentOnly, ctrl.getOpenRequests);
 
 export default router;
