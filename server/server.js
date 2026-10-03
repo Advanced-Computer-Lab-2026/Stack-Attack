@@ -18,14 +18,12 @@ import studentRoutes from './routes/studentRoutes.js';
 import advisorRoutes from './routes/advisorRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
 import scheduleRoutes from './routes/scheduleRoutes.js';
-import swapRoutes from './routes/swapRoutes.js';
 import advisingRoutes from './routes/advisingRoutes.js';
 import requestRoutes from './routes/requestRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import graduationRoutes from './routes/graduationRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
-import calendarRoutes from './routes/calendarRoutes.js';
 
 const app = express();
 
@@ -41,14 +39,12 @@ app.use('/api/students', studentRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api', courseRoutes); // defines /api/terms, /api/courses, /api/offerings
 app.use('/api/schedules', scheduleRoutes);
-app.use('/api/swaps', swapRoutes);
 app.use('/api/advising', advisingRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/graduation', graduationRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/activity', activityRoutes);
-app.use('/api/calendar', calendarRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

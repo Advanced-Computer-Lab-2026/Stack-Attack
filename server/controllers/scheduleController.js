@@ -130,6 +130,27 @@ export const assignTemplate = asyncHandler(async (req, res) => {
 
 // --- STUDENT FUNCTIONS ---
 
+// @desc    Get a printable version of the logged-in student's schedule
+// @route   GET /api/schedules/me/print
+export const printSchedule = asyncHandler(async (req, res) => {
+  const currentTerm = await Term.findOne({ isCurrent: true });
+  if (!currentTerm) throw new AppError('No active academic term found', 404);
+
+  const schedule = await Schedule.findOne({
+    student: req.user._id,
+    term: currentTerm._id
+  });
+
+  if (!schedule) throw new AppError('No schedule found for printing', 404);
+
+  res.json({
+    term: currentTerm,
+    groupNumber: schedule.groupNumber,
+    slots: schedule.slots,
+    student: req.user,
+  });
+});
+
 // @desc    Get logged-in student's schedule for current term
 // @route   GET /api/schedules/me
 export const getMySchedule = asyncHandler(async (req, res) => {

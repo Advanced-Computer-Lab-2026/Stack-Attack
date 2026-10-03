@@ -81,13 +81,6 @@ const userSchema = new Schema(
 
     // ---------- advisors only ----------
     inAdvisingSystem: { type: Boolean, default: function advisorDefault() { return this.role === ROLES.ADVISOR ? false : undefined; } },
-
-    // Google Calendar Sync (Req 116)
-    googleRefreshToken: { type: String },
-    googleCalendarEvents: [{
-      eventId: String,
-      term: { type: Schema.Types.ObjectId, ref: 'Term' }
-    }],
   },
   { timestamps: true }
 );
