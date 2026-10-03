@@ -19,6 +19,7 @@ import studentRoutes from './routes/studentRoutes.js';
 import advisorRoutes from './routes/advisorRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
 import scheduleRoutes from './routes/scheduleRoutes.js';
+import swapRoutes from './routes/swapRoutes.js';
 import advisingRoutes from './routes/advisingRoutes.js';
 import requestRoutes from './routes/requestRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
@@ -42,6 +43,7 @@ app.use('/api/students', studentRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api', courseRoutes); // defines /api/terms, /api/courses, /api/offerings
 app.use('/api/schedules', scheduleRoutes);
+app.use('/api/swaps', swapRoutes);
 app.use('/api/advising', advisingRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/payments', paymentRoutes);
