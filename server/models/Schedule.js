@@ -1,36 +1,44 @@
-// Schedule.js — a student's assigned slots for a term
+// Schedule.js — a student's actual schedule for a term
 // Owner: Member 5 — Schedules & Swaps
 //
-// ONE schedule per student per term, for both kinds of student:
-//  - kind 'standard': a normal student, copied from their group's template (Req 30)
-//  - kind 'advising': built slot by slot by an advisor (Sprint 2, Member 6)
-//
-// Req 31 visibility rules (enforce in the controller):
-//  - normal student: only their own processed schedule
-//  - advising student: only once status is 'Ready for Student Review' or later;
-//    incomplete drafts stay hidden
-//  - advisor / coordinator: any advising student's schedule; admin: read-only
+// Req 31-33. A student's schedule is a snapshot of the template they were assigned.
+// It contains a copy of the slot references to allow for individual modifications
+// (though normally it mirrors the template).
 
 import mongoose from 'mongoose';
-import { scheduleEntrySchema } from './ScheduleTemplate.js';
 
 const { Schema } = mongoose;
-
-export const SCHEDULE_STATUSES = Object.freeze(['Draft', 'Ready for Student Review', 'Processed', 'Reopened']);
 
 const scheduleSchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     term: { type: Schema.Types.ObjectId, ref: 'Term', required: true },
-    kind: { type: String, enum: ['standard', 'advising'], required: true },
-    template: { type: Schema.Types.ObjectId, ref: 'ScheduleTemplate', default: null }, // standard only
-    entries: { type: [scheduleEntrySchema], default: [] },
-    status: { type: String, enum: SCHEDULE_STATUSES, default: 'Draft' },
-    processedAt: { type: Date, default: null },
+    groupNumber: { type: Number, required: true, min: 1 },
+    templateGroup: { type: Schema.Types.ObjectId, ref: 'ScheduleTemplate', required: true },
+
+    // References to the specific slots assigned to this student.
+    // Format: [{ offering: offeringId, slotId: slotId }]
+    slots: [
+      {
+        offering: { type: Schema.Types.ObjectId, ref: 'Offering', required: true },
+        slotId: { type: Schema.Types.ObjectId, required: true },
+      }
+    ],
+
+    // List of course codes in this schedule, sorted alphabetically
+    courseCodes: { type: [String], default: [] },
+
+    status: {
+      type: String,
+      enum: ['Processed'],
+      default: 'Processed',
+      required: true
+    },
   },
   { timestamps: true }
 );
 
+// Unique index: A student can only have one schedule per term
 scheduleSchema.index({ student: 1, term: 1 }, { unique: true });
 
 export default mongoose.model('Schedule', scheduleSchema);
