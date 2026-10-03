@@ -8,7 +8,12 @@ import * as ctrl from '../controllers/scheduleController.js';
 
 const router = express.Router();
 
-// All schedule routes are for students only
+// Coordinator routes
+router.post('/templates', [protect, requireRole(ROLES.COORDINATOR)], ctrl.createTemplate);
+router.put('/templates/:id', [protect, requireRole(ROLES.COORDINATOR)], ctrl.updateTemplate);
+router.post('/assign', [protect, requireRole(ROLES.COORDINATOR)], ctrl.assignTemplate);
+
+// Student routes
 const studentOnly = [
   protect,
   requireRole(ROLES.STUDENT)
