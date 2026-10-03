@@ -15,5 +15,7 @@ const studentOnly = [
 
 router.get('/eligible-groups', studentOnly, ctrl.getEligibleGroups);
 router.get('/open', studentOnly, ctrl.getOpenRequests);
+router.patch('/:id/complete', studentOnly, ctrl.completeSwap);
+router.post('/withdraw/:requestId', studentOnly, ctrl.withdrawRequest);
 
 export default router;

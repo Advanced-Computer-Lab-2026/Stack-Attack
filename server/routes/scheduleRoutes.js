@@ -20,6 +20,7 @@ const studentOnly = [
 ];
 
 router.get('/me', studentOnly, ctrl.getMySchedule);
+router.get('/me/print', studentOnly, ctrl.printSchedule);
 router.get('/me/courses', studentOnly, ctrl.getMyCourses);
 router.get('/me/courses/:courseId', studentOnly, ctrl.getCourseDetails);
 
