@@ -18,7 +18,7 @@ export default function LoginPage() {
         requirements={[
           "Req 1: log in with GUC email + password (inactive accounts rejected)",
         "Req 2: \"Forgot password\" → one-time code by email → set new password",
-        "After login: saveSession(token, user) from useAuth(), then navigate(homePathFor(user))",
+        "After login: const user = await login(email, password) from useAuth(), then navigate(homePathFor(user))",
         ]}
       />
     </main>

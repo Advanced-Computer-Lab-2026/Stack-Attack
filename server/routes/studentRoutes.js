@@ -4,14 +4,29 @@
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { protect, requireRole } from '../middleware/auth.js';
+import { ROLES } from '../utils/constants.js';
+
+import {
+  getAllStudents,
+  getStudentById,
+} from '../controllers/studentController.js';
 
 const router = Router();
 
-// TODO (see docs/SPRINT1.md):
-//   Req 6-9  GET /api/students  (list + ?search= + filters), GET /api/students/:id
-//   (Req 10 activate/deactivate lives in authRoutes.js, Member 2; the button can sit on StudentDetailPage)
-//
-// Example:
-//   router.get('/', protect, requireRole('admin'), asyncHandler(listThings));
+// Req 6-9: List/search/filter students
+router.get(
+  '/',
+  protect,
+  requireRole(ROLES.ADMIN, ROLES.COORDINATOR),
+  asyncHandler(getAllStudents)
+);
+
+// Req 6-9: View one student's details
+router.get(
+  '/:id',
+  protect,
+  requireRole(ROLES.ADMIN, ROLES.COORDINATOR),
+  asyncHandler(getStudentById)
+);
 
 export default router;
