@@ -80,14 +80,21 @@ const userSchema = new Schema(
     walletBalance: { type: Number, default: forStudents(0), min: 0 },
 
     // ---------- advisors only ----------
-    inAdvisingSystem: { type: Boolean, default: function advisorDefault() { return this.role === ROLES.ADVISOR ? false : undefined; } }, // Req 11, 12
+    inAdvisingSystem: { type: Boolean, default: function advisorDefault() { return this.role === ROLES.ADVISOR ? false : undefined; } },
+
+    // Google Calendar Sync (Req 116)
+    googleRefreshToken: { type: String },
+    googleCalendarEvents: [{
+      eventId: String,
+      term: { type: Schema.Types.ObjectId, ref: 'Term' }
+    }],
   },
   { timestamps: true }
 );
 
 userSchema.index({ role: 1, studentType: 1 });
 
-// Req 1: staff emails end in @guc.edu.eg, student emails in @student.guc.edu.eg
+// Req 1: staff emails end in @guc.edu.eg, student emails end in @student.guc.edu.eg
 userSchema.pre('validate', function checkEmailDomain(next) {
   if (this.email) {
     const isStudent = this.role === ROLES.STUDENT;

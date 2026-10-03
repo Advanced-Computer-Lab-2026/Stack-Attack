@@ -25,6 +25,7 @@ import paymentRoutes from './routes/paymentRoutes.js';
 import graduationRoutes from './routes/graduationRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
+import calendarRoutes from './routes/calendarRoutes.js';
 
 const app = express();
 
@@ -47,6 +48,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/graduation', graduationRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/activity', activityRoutes);
+app.use('/api/calendar', calendarRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
