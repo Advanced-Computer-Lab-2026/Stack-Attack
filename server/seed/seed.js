@@ -203,6 +203,7 @@ async function seedUsers(passwordHash) {
 // and end up on probation.
 async function seedAcademicRecords(students, specs, coursesByCode, currentTerm) {
   const records = [];
+  let makeupPattern = 0;
   for (let i = 0; i < students.length; i += 1) {
     const student = students[i];
     const spec = specs[i];
@@ -246,6 +247,28 @@ async function seedAcademicRecords(students, specs, coursesByCode, currentTerm) 
       hoursForGpa += course.creditHours;
       if (status === 'passed') completedHours += course.creditHours;
     });
+
+    // Req 55: give some advising students Summer and makeup results, so the
+    // transcript shows every term type. Only students with 2+ failed courses,
+    // so each still keeps at least one mandatory course for Req 61.
+    const studentFails = records.filter((r) => r.student === student._id && r.status === 'failed');
+    if (student.studentType === 'advising' && studentFails.length >= 2) {
+      const { course: courseId, academicYear } = studentFails[0];
+      const course = [...coursesByCode.values()].find((c) => c._id.equals(courseId));
+      const retakes = [
+        [{ term: 'First Makeup', grade: 'C', status: 'passed' }],
+        [{ term: 'First Makeup', grade: 'F', status: 'failed' }, { term: 'Second Makeup', grade: 'C-', status: 'passed' }],
+        [{ term: 'Summer', grade: 'B-', status: 'passed' }],
+        [{ term: 'First Makeup', grade: 'F', status: 'failed' }],
+      ][makeupPattern % 4];
+      makeupPattern += 1;
+      for (const attempt of retakes) {
+        records.push({ student: student._id, course: courseId, academicYear, ...attempt });
+        points += GRADE_POINTS[attempt.grade] * course.creditHours;
+        hoursForGpa += course.creditHours;
+        if (attempt.status === 'passed') completedHours += course.creditHours;
+      }
+    }
 
     if (hoursForGpa > 0) {
       student.gpa = Math.round((points / hoursForGpa) * 100) / 100;
