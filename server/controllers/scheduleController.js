@@ -94,13 +94,16 @@ export const getTemplateById = async (req, res) => {
 // @desc    Create a standard group schedule template
 // @route   POST /api/schedules/templates
 export const createTemplate = async (req, res) => {
-  const { major, semester, groupNumber, term, slots } = req.body;
+  const { major, semester, groupNumber, term, entries } = req.body;
 
-  if (!slots || slots.length === 0) throw new AppError('At least one slot is required', 400);
+  if (!major || !semester || !groupNumber || !term) {
+    throw new AppError('major, semester, groupNumber and term are required', 400);
+  }
+  if (!entries || entries.length === 0) throw new AppError('At least one slot is required', 400);
 
-  const resolvedSlots = [];
+  const resolvedEntries = [];
 
-  for (const s of slots) {
+  for (const s of entries) {
     const offering = await Offering.findById(s.offering);
     if (!offering) throw new AppError(`Offering ${s.offering} not found`, 404);
     if (!offering.isPublished) throw new AppError(`Offering ${offering.course} must be published`, 400);
@@ -110,7 +113,7 @@ export const createTemplate = async (req, res) => {
     if (!slot) throw new AppError(`Slot ${s.slotId} not found in offering`, 404);
 
     // Check for time overlaps with slots already added to this template
-    for (const existing of resolvedSlots) {
+    for (const existing of resolvedEntries) {
       const existingOff = await Offering.findById(existing.offering);
       const existingSlot = existingOff.slots.id(existing.slotId);
 
@@ -119,10 +122,8 @@ export const createTemplate = async (req, res) => {
       }
     }
 
-    resolvedSlots.push({ offering: s.offering, slotId: s.slotId });
-
-    const course = await Course.findById(offering.course);
-  }
+    // The course comes from the offering, never from the client
+    resolvedEntries.push({ offering: offering._id, course: offering.course, slotId: slot._id });
   }
 
   const template = await ScheduleTemplate.create({
@@ -130,13 +131,12 @@ export const createTemplate = async (req, res) => {
     semester,
     groupNumber,
     term,
-    slots: resolvedSlots,
-    status: 'Draft'
+    entries: resolvedEntries,
+    isPublished: false
   });
 
   res.status(201).json(template);
 };
-
 // @desc    Update a standard group schedule template
 // @route   PUT /api/schedules/templates/:id
 export const updateTemplate = async (req, res) => {
@@ -167,46 +167,49 @@ export const updateTemplate = async (req, res) => {
 export const assignTemplate = async (req, res) => {
   const { studentId, templateId } = req.body;
 
+  if (!mongoose.isValidObjectId(studentId) || !mongoose.isValidObjectId(templateId)) {
+    throw new AppError('A valid studentId and templateId are required', 400);
+  }
+
   const student = await User.findById(studentId);
   if (!student) throw new AppError('Student not found', 404);
-  if (student.role !== 'student') throw new AppError('Only students can be assigned schedules', 400);
 
-  // 1. Student must be 'normal' and match template major/semester
   const template = await ScheduleTemplate.findById(templateId);
   if (!template) throw new AppError('Template not found', 404);
 
-  if (student.studentType !== 'normal') {
+  // Only normal students get a standard schedule
+  if (student.role !== ROLES.STUDENT || student.studentType !== STUDENT_TYPES.NORMAL) {
     throw new AppError('Only normal students can be assigned standard templates', 400);
   }
+  // Major and semester must match the template
   if (student.major !== template.major || student.currentSemester !== template.semester) {
     throw new AppError('Student major or semester does not match the template', 400);
   }
-
-  // 2. Template must be published
+  // Template must be published
   if (!template.isPublished) throw new AppError('Cannot assign an unpublished template', 400);
 
   const oldSchedule = await Schedule.findOne({ student: studentId, term: template.term });
+
+  // Already in this group: nothing to change
+  if (oldSchedule && oldSchedule.template && String(oldSchedule.template) === String(template._id)) {
+    return res.json({ message: 'Student is already in this group', schedule: oldSchedule });
+  }
+
+  // A slot is identified by offering + slotId
+  const key = (e) => `${e.offering}:${e.slotId}`;
+  const oldEntries = oldSchedule && oldSchedule.kind === 'standard' ? oldSchedule.entries : [];
+  const oldKeys = new Set(oldEntries.map(key));
+  const newKeys = new Set(template.entries.map(key));
+
   const increments = [];
+  let schedule;
 
   try {
-    // 3. If student had a standard schedule, release the seats (decrement assignedCount)
-    // We decrement because the student is moving from one group/template to another
-    if (oldSchedule && oldSchedule.kind === 'standard') {
-      for (const entry of oldSchedule.entries) {
-        const offering = await Offering.findById(entry.offering);
-        if (offering) {
-          const slot = offering.slots.id(entry.slotId);
-          if (slot) {
-            slot.assignedCount = Math.max(0, slot.assignedCount - 1);
-            await offering.save();
-          }
-        }
-      }
-    }
-
-    // 4. Occupy new seats. If any slot is full, roll back all increments and throw 409.
-    // We increment assignedCount to track current occupancy against the slot's capacity.
+    // A. Take the NEW seats first. Slots the student already holds are skipped.
+    //    If one is full we throw 409 and nothing about the old schedule has changed yet.
     for (const entry of template.entries) {
+      if (oldKeys.has(key(entry))) continue;
+
       const offering = await Offering.findById(entry.offering);
       if (!offering) throw new AppError(`Offering ${entry.offering} not found`, 404);
 
@@ -222,41 +225,51 @@ export const assignTemplate = async (req, res) => {
       increments.push({ offeringId: offering._id, slotId: slot._id });
     }
 
-    // 5. Upsert the Schedule
-    const schedule = await Schedule.findOneAndUpdate(
+    // B. Save the schedule (create it, or replace the old one)
+    schedule = await Schedule.findOneAndUpdate(
       { student: studentId, term: template.term },
       {
         kind: 'standard',
         template: templateId,
-        entries: template.entries,
+        entries: template.entries.map((e) => ({
+          offering: e.offering,
+          course: e.course,
+          slotId: e.slotId,
+        })),
         status: 'Processed',
-        processedAt: new Date()
+        processedAt: new Date(),
       },
       { upsert: true, new: true }
     );
-
-    // 6. Update workflow status
-    await setWorkflowStatus(student, 'Schedule Assigned');
-
-    res.json({
-      message: 'Schedule assigned successfully',
-      schedule
-    });
-
   } catch (error) {
-    // Roll back increments if a capacity error or other failure occurred
+    // Anything failed: give the new seats back. The old schedule is untouched.
     for (const inc of increments) {
       const off = await Offering.findById(inc.offeringId);
-      if (off) {
-        const s = off.slots.id(inc.slotId);
-        if (s) {
-          s.assignedCount = Math.max(0, s.assignedCount - 1);
-          await off.save();
-        }
+      const s = off && off.slots.id(inc.slotId);
+      if (s) {
+        s.assignedCount = Math.max(0, s.assignedCount - 1);
+        await off.save();
       }
     }
     throw error;
   }
+
+  // C. Only now release the OLD seats (skipping slots the new group also uses)
+  for (const entry of oldEntries) {
+    if (newKeys.has(key(entry))) continue;
+
+    const offering = await Offering.findById(entry.offering);
+    const slot = offering && offering.slots.id(entry.slotId);
+    if (slot) {
+      slot.assignedCount = Math.max(0, slot.assignedCount - 1);
+      await offering.save();
+    }
+  }
+
+  // D. Workflow status
+  await setWorkflowStatus(student, 'Schedule Assigned');
+
+  res.json({ message: 'Schedule assigned successfully', schedule });
 };
 
 // --- STUDENT FUNCTIONS ---
@@ -270,14 +283,14 @@ export const printSchedule = async (req, res) => {
   const schedule = await Schedule.findOne({
     student: req.user._id,
     term: currentTerm._id
-  });
+  }).populate('template', 'groupNumber major semester');
 
   if (!schedule) throw new AppError('No schedule found for printing', 404);
 
   res.json({
     term: currentTerm,
-    groupNumber: schedule.groupNumber,
-    slots: schedule.slots,
+    groupNumber: schedule.template ? schedule.template.groupNumber : null,
+    slots: schedule.entries,
     student: req.user,
   });
 };
@@ -291,7 +304,7 @@ export const getMySchedule = async (req, res) => {
   const schedule = await Schedule.findOne({
     student: req.user._id,
     term: currentTerm._id
-  });
+  }).populate('template', 'groupNumber major semester');
 
   if (!schedule) throw new AppError('You have not been assigned a schedule for this term', 404);
 
@@ -299,7 +312,7 @@ export const getMySchedule = async (req, res) => {
 
   res.json({
     term: currentTerm,
-    groupNumber: schedule.groupNumber,
+    groupNumber: schedule.template ? schedule.template.groupNumber : null,
     calendar,
     daysOff,
   });
@@ -308,13 +321,16 @@ export const getMySchedule = async (req, res) => {
 // @desc    Get a specific student's schedule (for staff)
 // @route   GET /api/schedules/student/:studentId
 export const getStudentSchedule = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.studentId)) {
+    throw new AppError('Invalid student id', 400);
+  }
   const currentTerm = await Term.findOne({ isCurrent: true });
   if (!currentTerm) throw new AppError('No active academic term found', 404);
 
   const schedule = await Schedule.findOne({
     student: req.params.studentId,
     term: currentTerm._id
-  });
+  }).populate('template', 'groupNumber major semester');
 
   if (!schedule) throw new AppError('No schedule found for this student', 404);
 
@@ -322,7 +338,7 @@ export const getStudentSchedule = async (req, res) => {
 
   res.json({
     term: currentTerm,
-    groupNumber: schedule.groupNumber,
+    groupNumber: schedule.template ? schedule.template.groupNumber : null,
     calendar,
     daysOff,
   });
@@ -388,32 +404,42 @@ export const getMyCourses = async (req, res) => {
     student: req.user._id,
     term: currentTerm._id
   });
-
   if (!schedule) throw new AppError('No schedule found for current term', 404);
 
-  const offeringIds = [...new Set(schedule.slots.map(s => s.offering))];
+  // One offering can appear several times (lecture + tutorial + lab), so de-duplicate
+  const offeringIds = [...new Set(schedule.entries.map(s => String(s.offering)))];
   const offerings = await Offering.find({ _id: { $in: offeringIds } }).populate('course');
 
   let totalCredits = 0;
-  const courses = offerings.map(off => {
+  const courses = [];
+
+  for (const off of offerings) {
+    if (!off.course) continue; // course was deleted, skip it instead of crashing
     totalCredits += off.course.creditHours;
-    return {
+    courses.push({
       courseId: off.course._id,
       code: off.course.code,
       name: off.course.name,
       creditHours: off.course.creditHours,
-    };
-  });
+    });
+  }
 
   res.json({
     items: courses,
+    total: courses.length,
     totalCreditHours: totalCredits,
   });
 };
-
 // @desc    Get detailed slots for a specific registered course
 // @route   GET /api/schedules/me/courses/:courseId
 export const getCourseDetails = async (req, res) => {
+  const { courseId } = req.params;
+
+  // 400 for an invalid id instead of a Mongoose cast error (500)
+  if (!mongoose.isValidObjectId(courseId)) {
+    throw new AppError('Invalid course id', 400);
+  }
+
   const currentTerm = await Term.findOne({ isCurrent: true });
   if (!currentTerm) throw new AppError('No active academic term found', 404);
 
@@ -421,26 +447,21 @@ export const getCourseDetails = async (req, res) => {
     student: req.user._id,
     term: currentTerm._id
   });
-
   if (!schedule) throw new AppError('No schedule found for current term', 404);
 
-  const hasCourse = await Course.findOne({
-    _id: req.params.courseId
-  });
+  // Only the entries of THIS course in THIS student's schedule
+  const myEntries = schedule.entries.filter(e => String(e.course) === courseId);
+  if (myEntries.length === 0) {
+    throw new AppError('This course is not part of your registered schedule', 404);
+  }
 
-  if (!hasCourse) throw new AppError('This course is not part of your registered schedule', 404);
-
-  const offering = await Offering.findOne({
-    course: req.params.courseId,
-    term: currentTerm._id
-  }).populate('course');
-
+  // Use the offering the student is actually registered in
+  const offering = await Offering.findById(myEntries[0].offering).populate('course');
   if (!offering) throw new AppError('Offering details not found', 404);
 
+  // Keep only the slots (lecture / tutorial / lab) assigned to this student
   const myCourseSlots = offering.slots.filter(slot =>
-    schedule.slots.some(s =>
-      s.offering.equals(offering._id) && s.slotId.equals(slot._id)
-    )
+    myEntries.some(e => e.slotId.equals(slot._id))
   );
 
   res.json({
