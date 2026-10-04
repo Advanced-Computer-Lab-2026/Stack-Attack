@@ -120,7 +120,26 @@ async function seedTerms() {
 // 2 lecture groups, 4 tutorial groups and 4 lab groups (when the course has
 // tutorials/labs). A group with 4 hours meets twice a week (2 hours = 1 slot).
 async function seedOfferings(term, coursesByCode) {
-  const rooms = { lecture: ['H1', 'H2', 'H3', 'H12', 'H13', 'H14'], tutorial: ['C7.201', 'C7.203', 'C6.204', 'C5.110'], lab: ['C7.02', 'C6.03', 'C3.101', 'C3.102'] };
+  const rooms = {
+    lecture: ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H10', 'H12', 'H13', 'H14', 'H15'],
+    tutorial: ['C7.201', 'C7.203', 'C7.205', 'C6.204', 'C6.206', 'C5.110', 'C5.112', 'C3.201', 'C3.203', 'C2.101'],
+    lab: ['C7.02', 'C7.04', 'C6.03', 'C6.05', 'C3.101', 'C3.102', 'C3.104', 'C4.01'],
+  };
+  // A room can only host one slot per day + time (Req 25 room-clash rule), so
+  // each slot takes the first room of its type that is still free at that time.
+  const booked = new Map(); // "Sunday 08:15" -> Set of rooms
+  const freeRoom = (type, day, startTime) => {
+    const key = `${day} ${startTime}`;
+    if (!booked.has(key)) booked.set(key, new Set());
+    const taken = booked.get(key);
+    let room = rooms[type].find((r) => !taken.has(r));
+    for (let n = 1; !room; n += 1) {
+      const extra = `${type === 'lecture' ? 'H' : 'C1.'}${100 + n}`;
+      if (!taken.has(extra)) room = extra;
+    }
+    taken.add(room);
+    return room;
+  };
   const plans = [
     { type: 'lecture', hoursField: 'lectureHours', groups: 2, capacity: 150 },
     { type: 'tutorial', hoursField: 'tutorialHours', groups: 4, capacity: 30 },
@@ -141,7 +160,7 @@ async function seedOfferings(term, coursesByCode) {
           cursor += 1;
           slots.push({
             type: plan.type, groupNumber: g, day, startTime: time.startTime, endTime: time.endTime,
-            room: rooms[plan.type][(g + s) % rooms[plan.type].length], capacity: plan.capacity,
+            room: freeRoom(plan.type, day, time.startTime), capacity: plan.capacity,
           });
         }
       }
