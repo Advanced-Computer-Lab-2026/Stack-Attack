@@ -5,5 +5,6 @@
 
 import api from './api';
 
-// Req 50: every advising student
-export const listAdvisingStudents = () => api.get('/advising/students').then((r) => r.data);
+// Req 50-51: every advising student, optionally filtered by search text
+// params: { search }
+export const listAdvisingStudents = (params) => api.get('/advising/students', { params }).then((r) => r.data);

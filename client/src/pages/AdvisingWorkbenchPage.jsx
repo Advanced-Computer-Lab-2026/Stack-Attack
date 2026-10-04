@@ -2,9 +2,11 @@
 // Owner: Member 6 — Advising Builder
 //
 // Req 50: every advising student with advisor, workflow status, blocking step, last update
-// Coming: Req 51 (search), Req 52 (filters), Req 53 (open details), Sprint 2 (draft schedules)
+// Req 51: search by student ID, full name or GUC email
+// Coming: Req 52 (filters), Req 53 (open details), Sprint 2 (draft schedules)
 
 import { useEffect, useState } from 'react';
+import FormInput from '../components/FormInput';
 import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import { listAdvisingStudents } from '../services/advisingApi';
@@ -30,26 +32,35 @@ const columns = [
 ];
 
 export default function AdvisingWorkbenchPage() {
+  const [search, setSearch] = useState('');
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Load the list at the start, and again whenever the search text changes
   useEffect(() => {
     let cancelled = false;
-    listAdvisingStudents()
-      .then((data) => {
-        if (!cancelled) setStudents(data.items);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    setLoading(true);
+    // wait a moment after the last key press, so we do not call the server on every letter
+    const timer = setTimeout(() => {
+      listAdvisingStudents(search ? { search } : {})
+        .then((data) => {
+          if (cancelled) return;
+          setStudents(data.items);
+          setError('');
+        })
+        .catch((err) => {
+          if (!cancelled) setError(getErrorMessage(err));
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }, 250);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [search]);
 
   return (
     <>
@@ -63,7 +74,24 @@ export default function AdvisingWorkbenchPage() {
       {error && <div className="alert alert-error">{error}</div>}
 
       <div className="card">
-        <Table columns={columns} rows={students} loading={loading} emptyMessage="There are no advising students yet" />
+        <FormInput
+          label="Search"
+          name="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Student ID, full name or GUC email"
+          hint="Part of the text is enough"
+        />
+        <p className="muted">{loading ? 'Loading…' : `${students.length} student${students.length === 1 ? '' : 's'}`}</p>
+      </div>
+
+      <div className="card">
+        <Table
+          columns={columns}
+          rows={students}
+          loading={loading}
+          emptyMessage={search ? 'No advising students match your search' : 'There are no advising students yet'}
+        />
       </div>
     </>
   );
