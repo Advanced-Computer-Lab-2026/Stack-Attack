@@ -5,13 +5,19 @@ import express from 'express';
 import { protect, requireRole } from '../middleware/auth.js';
 import { ROLES } from '../utils/constants.js';
 import * as ctrl from '../controllers/scheduleController.js';
+import asyncHandler from '../utils/asyncHandler.js';
 
 const router = express.Router();
 
 // Coordinator routes
-router.post('/templates', [protect, requireRole(ROLES.COORDINATOR)], ctrl.createTemplate);
-router.put('/templates/:id', [protect, requireRole(ROLES.COORDINATOR)], ctrl.updateTemplate);
-router.post('/assign', [protect, requireRole(ROLES.COORDINATOR)], ctrl.assignTemplate);
+router.get('/templates', [protect, requireRole(ROLES.COORDINATOR)], asyncHandler(ctrl.getTemplates));
+router.get('/templates/:id', [protect, requireRole(ROLES.COORDINATOR)], asyncHandler(ctrl.getTemplateById));
+router.post('/templates', [protect, requireRole(ROLES.COORDINATOR)], asyncHandler(ctrl.createTemplate));
+router.patch('/templates/:id', [protect, requireRole(ROLES.COORDINATOR)], asyncHandler(ctrl.updateTemplate));
+router.post('/assign', [protect, requireRole(ROLES.COORDINATOR)], asyncHandler(ctrl.assignTemplate));
+
+// Staff routes
+router.get('/student/:studentId', [protect, requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN)], asyncHandler(ctrl.getStudentSchedule));
 
 // Student routes
 const studentOnly = [
@@ -19,9 +25,10 @@ const studentOnly = [
   requireRole(ROLES.STUDENT)
 ];
 
-router.get('/me', studentOnly, ctrl.getMySchedule);
-router.get('/me/print', studentOnly, ctrl.printSchedule);
-router.get('/me/courses', studentOnly, ctrl.getMyCourses);
-router.get('/me/courses/:courseId', studentOnly, ctrl.getCourseDetails);
+router.get('/me', studentOnly, asyncHandler(ctrl.getMySchedule));
+router.get('/me/print', studentOnly, asyncHandler(ctrl.printSchedule));
+router.get('/me/courses', studentOnly, asyncHandler(ctrl.getMyCourses));
+router.get('/me/courses/:courseId', studentOnly, asyncHandler(ctrl.getCourseDetails));
+router.get('/swap-groups', studentOnly, asyncHandler(ctrl.getSwapGroups));
 
 export default router;
