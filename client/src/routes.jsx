@@ -17,6 +17,7 @@ import StudentDirectoryPage from './pages/StudentDirectoryPage';
 import StudentDetailPage from './pages/StudentDetailPage';
 import AdvisorsPage from './pages/AdvisorsPage';
 import AdvisingWorkbenchPage from './pages/AdvisingWorkbenchPage';
+import AdvisingStudentDetailPage from './pages/AdvisingStudentDetailPage';
 import ScheduleTemplatesPage from './pages/ScheduleTemplatesPage';
 import CourseCataloguePage from './pages/CourseCataloguePage';
 import OfferingManagerPage from './pages/OfferingManagerPage';
@@ -36,6 +37,7 @@ export const appRoutes = [
 
   // ----- advisors & coordinators -----
   { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students' },
+  { path: '/advising/students/:studentId', element: <AdvisingStudentDetailPage />, roles: STAFF_ADVISING },
   { path: '/advising/students/:studentId/history', element: <AcademicHistoryPage />, roles: STAFF_ADVISING },
   { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Dashboard', sprint: 2 },
   { path: '/requests', element: <RequestsPage />, roles: STAFF_ADVISING, nav: 'Requests', sprint: 2 },

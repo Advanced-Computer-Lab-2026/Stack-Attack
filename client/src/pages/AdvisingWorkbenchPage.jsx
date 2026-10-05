@@ -4,9 +4,11 @@
 // Req 50: every advising student with advisor, workflow status, blocking step, last update
 // Req 51: search by student ID, full name or GUC email
 // Req 52: combinable filters; choosing yourself as Advisor shows "My assigned students"
-// Coming: Req 53 (open details), Sprint 2 (draft schedules)
+// Req 53: click a row to open the student's advising details
+// Coming: Sprint 2 (draft schedules)
 
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
@@ -47,6 +49,7 @@ const columns = [
 
 export default function AdvisingWorkbenchPage() {
   const { user } = useAuth();
+    const navigate = useNavigate();
   const [filters, setFilters] = useState(NO_FILTERS);
   const [options, setOptions] = useState(null);
   const [students, setStudents] = useState([]);
@@ -147,6 +150,7 @@ export default function AdvisingWorkbenchPage() {
           rows={students}
           loading={loading}
           emptyMessage={hasFilters ? 'No advising students match these filters' : 'There are no advising students yet'}
+          onRowClick={(s) => navigate(`/advising/students/${s._id}`)}
         />
       </div>
     </>

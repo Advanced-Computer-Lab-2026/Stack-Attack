@@ -11,3 +11,6 @@ export const listAdvisingStudents = (params) => api.get('/advising/students', { 
 
 // Req 52: the choices for the filter drop-downs
 export const getFilterOptions = () => api.get('/advising/filters').then((r) => r.data);
+
+// Req 53: one advising student's details (studentId is the student's _id)
+export const getAdvisingStudent = (studentId) => api.get(`/advising/students/${studentId}`).then((r) => r.data);

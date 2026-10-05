@@ -4,6 +4,7 @@
 // Req 50  list of advising students
 // Req 51  search by student ID, full name or GUC email
 // Req 52  combinable filters (advisor, major, advising reason, schedule status, pending request)
+// Req 53  one student's advising details
 
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -91,9 +92,8 @@ export const listStudents = async (req, res) => {
   }
 
   const students = await User.find(filter)
-    .select('studentId fullName email major currentSemester advisingReason advisor workflowStatus blockingStep workflowUpdatedAt isActive')
-    .populate('advisor', 'fullName email')
-    .sort({ fullName: 1 });
+    .select('studentId fullName email major currentSemester advisor workflowStatus blockingStep workflowUpdatedAt isActive')
+    .populate('advisor', 'fullName email -_id')    .sort({ fullName: 1 });
 
   res.json({ items: students, total: students.length });
 };
@@ -115,5 +115,41 @@ export const getFilterOptions = async (req, res) => {
     advisingReasons: [...advisingReasons].sort(),
     scheduleStatuses: ADVISING_WORKFLOW,
     pendingRequestTypes: Object.keys(PENDING_REQUEST_STATUS),
+  });
+};
+
+
+// GET /api/advising/students/:studentId
+// The student is already loaded and checked by loadAdvisingStudent
+// (middleware/advisingAccess.js): any advising student, for an advisor who is
+// still in the advising system or for a coordinator.
+export const getStudentDetails = async (req, res) => {
+  const student = req.targetStudent;
+  await student.populate('advisor', 'fullName email');
+  await student.populate('advisorHistory.advisor', 'fullName email');
+
+  // Only the fields the details page needs (no passwords, wallet or tokens)
+  res.json({
+    _id: student._id,
+    studentId: student.studentId,
+    fullName: student.fullName,
+    email: student.email,
+    isActive: student.isActive,
+    faculty: student.faculty,
+    major: student.major,
+    currentSemester: student.currentSemester,
+    gpa: student.gpa ?? null,
+    completedHours: student.completedHours ?? 0,
+    academicStanding: student.academicStanding,
+    advisingReason: student.advisingReason ?? null,
+       advisor: student.advisor ? { fullName: student.advisor.fullName, email: student.advisor.email } : null,
+    advisorHistory: student.advisorHistory.map((h) => ({
+      advisor: h.advisor ? { fullName: h.advisor.fullName, email: h.advisor.email } : null,
+      assignedAt: h.assignedAt,
+      unassignedAt: h.unassignedAt,
+    })),
+    workflowStatus: student.workflowStatus,
+    blockingStep: student.blockingStep ?? null,
+    workflowUpdatedAt: student.workflowUpdatedAt ?? null,
   });
 };
