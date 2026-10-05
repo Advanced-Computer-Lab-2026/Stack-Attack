@@ -1,0 +1,141 @@
+// AdvisingStudentDetailPage.jsx — one advising student, as an advisor sees them
+// Owner: Member 6 — Advising Builder
+//
+// Req 53: the advising details of the student chosen in the advising list
+// Coming: Req 58 (the student's scheduling preferences)
+// Academic history, transcript and mandatory courses (Req 54-56, 61) are Member 1's
+// pages; the "Academic history" button opens them.
+
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import Button from '../components/Button';
+import { getErrorMessage } from '../services/api';
+import { getAdvisingStudent } from '../services/advisingApi';
+
+const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
+const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
+
+function Detail({ label, children }) {
+  return (
+    <div className="row">
+      <span className="muted">{label}:</span>
+      <span>{children ?? '—'}</span>
+    </div>
+  );
+}
+
+export default function AdvisingStudentDetailPage() {
+  const { studentId } = useParams();
+  const navigate = useNavigate();
+
+  const [student, setStudent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    getAdvisingStudent(studentId)
+      .then((data) => {
+        if (!cancelled) setStudent(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId]);
+
+  const backButton = (
+    <Button variant="secondary" onClick={() => navigate('/advising')}>
+      Back to advising students
+    </Button>
+  );
+
+  if (loading) {
+    return (
+      <div className="center-screen">
+        <span className="spinner" aria-label="Loading" />
+      </div>
+    );
+  }
+
+  if (!student) {
+    return (
+      <>
+        <div className="page-header">
+          <h1>Student details</h1>
+          <div className="actions">{backButton}</div>
+        </div>
+        <div className="alert alert-error">{error || 'Student not found'}</div>
+      </>
+    );
+  }
+
+  const onProbation = student.academicStanding?.toLowerCase().includes('probation');
+
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1>{student.fullName}</h1>
+          <p className="subtitle">
+            {student.studentId} — {student.email}
+          </p>
+        </div>
+        <div className="actions">
+          {backButton}
+          <Button onClick={() => navigate(`/advising/students/${student._id}/history`)}>Academic history</Button>
+        </div>
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <h2>Student</h2>
+          <Detail label="Faculty">{student.faculty}</Detail>
+          <Detail label="Major">{student.major}</Detail>
+          <Detail label="Current semester">{student.currentSemester}</Detail>
+          <Detail label="GPA">{student.gpa}</Detail>
+          <Detail label="Completed hours">{student.completedHours}</Detail>
+          <Detail label="Academic standing">
+            <span className={`badge ${onProbation ? 'badge-warning' : 'badge-success'}`}>{student.academicStanding}</span>
+          </Detail>
+          <Detail label="Account">
+            <span className={`badge ${student.isActive ? 'badge-success' : 'badge-danger'}`}>
+              {student.isActive ? 'Active' : 'Inactive'}
+            </span>
+          </Detail>
+        </div>
+
+        <div className="card">
+          <h2>Advising</h2>
+          <Detail label="Advisor">{student.advisor?.fullName ?? 'Not assigned'}</Detail>
+          <Detail label="Advising reason">{student.advisingReason}</Detail>
+          <Detail label="Schedule status">
+            <span className="badge badge-primary">{student.workflowStatus}</span>
+          </Detail>
+          <Detail label="Blocking step">{student.blockingStep}</Detail>
+          <Detail label="Last update">{formatDateTime(student.workflowUpdatedAt)}</Detail>
+
+          {student.advisorHistory.length > 0 && (
+            <>
+              <h3>Advisor history</h3>
+              <ul>
+                {student.advisorHistory.map((h, i) => (
+                  <li key={`${i}-${h.assignedAt}`}>
+                    {h.advisor?.fullName ?? 'Unknown advisor'}: {formatDate(h.assignedAt)} to{' '}
+                    {h.unassignedAt ? formatDate(h.unassignedAt) : 'now'}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
