@@ -91,9 +91,10 @@ export const listStudents = async (req, res) => {
     filter.workflowStatus = status;
   }
 
-  const students = await User.find(filter)
-    .select('studentId fullName email major currentSemester advisor workflowStatus blockingStep workflowUpdatedAt isActive')
-    .populate('advisor', 'fullName email -_id')    .sort({ fullName: 1 });
+    const students = await User.find(filter)
+    .select('studentId fullName email major currentSemester advisor advisingReason workflowStatus blockingStep workflowUpdatedAt isActive')
+    .populate('advisor', 'fullName email -_id')
+    .sort({ fullName: 1 });
 
   res.json({ items: students, total: students.length });
 };
