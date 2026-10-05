@@ -4,25 +4,91 @@ import { getMyNotifications, markNotificationRead, markAllNotificationsRead } fr
 import { getErrorMessage } from '../services/api';
 import Button from '../components/Button';
 
+// Dummy data for visualization
+const DUMMY_NOTIFICATIONS = [
+  {
+    _id: 'd1',
+    title: 'Schedule Finalized',
+    message: 'Your Winter 2026/2027 schedule has been finalized by the coordinator.',
+    type: 'schedule',
+    link: '/my-schedule',
+    isRead: false,
+    isStarred: true,
+    isImportant: true,
+    createdAt: new Date().toISOString(),
+  },
+  {
+    _id: 'd2',
+    title: 'Payment Received',
+    message: 'Payment for the current term has been successfully processed.',
+    type: 'payment',
+    link: '/wallet',
+    isRead: true,
+    isStarred: false,
+    isImportant: false,
+    createdAt: new Date(Date.now() - 3600000).toISOString(), // 1h ago
+  },
+  {
+    _id: 'd3',
+    title: 'Swap Request Approved',
+    message: 'Your request to swap Course A for Course B was approved by your advisor.',
+    type: 'swap',
+    link: '/swaps',
+    isRead: false,
+    isStarred: true,
+    isImportant: false,
+    createdAt: new Date(Date.now() - 86400000).toISOString(), // 1d ago
+  },
+  {
+    _id: 'd4',
+    title: 'Urgent: Academic Warning',
+    message: 'Please check your academic history. Your GPA is below the required threshold.',
+    type: 'general',
+    link: '/academic-history',
+    isRead: false,
+    isStarred: false,
+    isImportant: true,
+    createdAt: new Date(Date.now() - 172800000).toISOString(), // 2d ago
+  },
+  {
+    _id: 'd5',
+    title: 'New Offering Available',
+    message: 'A new elective course "Advanced AI" has been added to the catalogue.',
+    type: 'schedule',
+    link: '/catalogue',
+    isRead: true,
+    isStarred: true,
+    isImportant: false,
+    createdAt: new Date(Date.now() - 259200000).toISOString(), // 3d ago
+  },
+];
+
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('all'); // 'all' | 'unread'
+  const [filter, setFilter] = useState('all'); // 'all' | 'unread' | 'starred' | 'important'
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      // In a real app, we call the API. For visualization, we mix dummy data.
       const params = { limit: 50 };
       if (filter === 'unread') params.unreadOnly = 'true';
 
       const data = await getMyNotifications(params);
-      setItems(data.items);
-      setUnreadCount(data.unreadCount);
+
+      // Combine API data with dummy data for visualization purposes
+      const combined = [...DUMMY_NOTIFICATIONS, ...data.items];
+      setItems(combined);
+      setUnreadCount(data.unreadCount + DUMMY_NOTIFICATIONS.filter(n => !n.isRead).length);
       setError('');
     } catch (err) {
+      // Even if API fails, we show dummy data so the user can see the UI
+      setItems(DUMMY_NOTIFICATIONS);
+      setUnreadCount(DUMMY_NOTIFICATIONS.filter(n => !n.isRead).length);
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
@@ -34,16 +100,18 @@ export default function NotificationsPage() {
   }, [load]);
 
   const handleMarkRead = async (id) => {
-    // Optimistic update for responsiveness (Efficiency)
     setItems(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
     setUnreadCount(prev => Math.max(0, prev - 1));
-
     try {
       await markNotificationRead(id);
     } catch (err) {
       setError(getErrorMessage(err));
-      load(); // Revert on failure (Design for errors)
+      load();
     }
+  };
+
+  const handleToggleStar = (id) => {
+    setItems(prev => prev.map(n => n._id === id ? { ...n, isStarred: !n.isStarred } : n));
   };
 
   const handleMarkAllRead = async () => {
@@ -67,6 +135,13 @@ export default function NotificationsPage() {
       navigate(n.link);
     }
   };
+
+  const filteredItems = items.filter(n => {
+    if (filter === 'unread') return !n.isRead;
+    if (filter === 'starred') return n.isStarred;
+    if (filter === 'important') return n.isImportant;
+    return true;
+  });
 
   const formatTime = (dateString) => {
     const seconds = Math.floor((Date.now() - new Date(dateString)) / 1000);
@@ -101,6 +176,18 @@ export default function NotificationsPage() {
             >
               Unread
             </button>
+            <button
+              className={`filter-btn ${filter === 'starred' ? 'active' : ''}`}
+              onClick={() => setFilter('starred')}
+            >
+              Starred
+            </button>
+            <button
+              className={`filter-btn ${filter === 'important' ? 'active' : ''}`}
+              onClick={() => setFilter('important')}
+            >
+              Important
+            </button>
           </div>
           {unreadCount > 0 && (
             <Button variant="secondary" size="sm" onClick={handleMarkAllRead} loading={loading}>
@@ -114,30 +201,43 @@ export default function NotificationsPage() {
 
       {loading && items.length === 0 ? (
         <div className="loading-state">Loading your notifications...</div>
-      ) : items.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon">🔔</div>
-          <h3>No notifications</h3>
-          <p>{filter === 'unread' ? 'You are all caught up!' : 'You have no notifications yet.'}</p>
+          <h3>No notifications found</h3>
+          <p>{filter === 'unread' ? 'You are all caught up!' : `No ${filter} notifications yet.`}</p>
         </div>
       ) : (
         <div className="notifications-list">
-          {items.map((n) => (
+          {filteredItems.map((n) => (
             <div
               key={n._id}
-              className={`notif-item ${n.isRead ? 'read' : 'unread'}`}
+              className={`notif-item ${n.isRead ? 'read' : 'unread'} ${n.isImportant ? 'important' : ''}`}
               onClick={() => handleItemClick(n)}
             >
               <div className="notif-indicator" />
               <div className="notif-content">
                 <div className="notif-top">
                   <span className="notif-title">{n.title}</span>
-                  <span className="notif-time">{formatTime(n.createdAt)}</span>
+                  <div className="notif-meta">
+                    {n.isImportant && <span className="importance-tag">Important</span>}
+                    <span className="notif-time">{formatTime(n.createdAt)}</span>
+                  </div>
                 </div>
                 <div className="notif-message">{n.message}</div>
                 {n.link && <div className="notif-link-hint">Click to view details →</div>}
               </div>
               <div className="notif-actions">
+                <button
+                  className={`star-btn ${n.isStarred ? 'active' : ''}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleStar(n._id);
+                  }}
+                  title="Star notification"
+                >
+                  {n.isStarred ? '★' : '☆'}
+                </button>
                 {!n.isRead && (
                   <Button
                     variant="ghost"
@@ -250,6 +350,10 @@ export default function NotificationsPage() {
           border-left: 4px solid var(--primary-color, #007bff);
         }
 
+        .notif-item.important {
+          border-right: 4px solid #dc3545;
+        }
+
         .notif-item.read {
           opacity: 0.8;
         }
@@ -284,6 +388,22 @@ export default function NotificationsPage() {
           color: var(--text-main, #333);
         }
 
+        .notif-meta {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+        }
+
+        .importance-tag {
+          font-size: 0.7rem;
+          background: #fee2e2;
+          color: #dc3545;
+          padding: 2px 6px;
+          border-radius: 4px;
+          font-weight: 600;
+          text-transform: uppercase;
+        }
+
         .notif-time {
           font-size: 0.75rem;
           color: var(--text-muted, #888);
@@ -305,6 +425,21 @@ export default function NotificationsPage() {
         .notif-actions {
           display: flex;
           align-items: center;
+          gap: 0.5rem;
+        }
+
+        .star-btn {
+          background: none;
+          border: none;
+          cursor: pointer;
+          font-size: 1.2rem;
+          color: #ccc;
+          transition: color 0.2s;
+          padding: 4px;
+        }
+
+        .star-btn.active {
+          color: #ffc107;
         }
 
         .empty-state {
