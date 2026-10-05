@@ -4,34 +4,21 @@ import { getMyNotifications, markNotificationRead, markAllNotificationsRead } fr
 import { getErrorMessage } from '../services/api';
 import Button from '../components/Button';
 
-// "just now", "5 min ago", "3 h ago", "2 days ago", then the date
-function timeAgo(dateString) {
-  const seconds = Math.floor((Date.now() - new Date(dateString)) / 1000);
-  if (seconds < 60) return 'just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
-  return new Date(dateString).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [filter, setFilter] = useState('all'); // 'all' | 'unread'
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await getMyNotifications({
-        limit: 50,
-        unreadOnly: unreadOnly ? 'true' : 'false'
-      });
+      const params = { limit: 50 };
+      if (filter === 'unread') params.unreadOnly = 'true';
+
+      const data = await getMyNotifications(params);
       setItems(data.items);
       setUnreadCount(data.unreadCount);
       setError('');
@@ -40,119 +27,127 @@ export default function NotificationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [unreadOnly]);
+  }, [filter]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const markOneRead = async (notification) => {
-    if (notification.isRead) return;
-
-    // Optimistic update
-    setItems((prev) => prev.map((n) => (n._id === notification._id ? { ...n, isRead: true } : n)));
-    setUnreadCount((c) => Math.max(0, c - 1));
+  const handleMarkRead = async (id) => {
+    // Optimistic update for responsiveness (Efficiency)
+    setItems(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
+    setUnreadCount(prev => Math.max(0, prev - 1));
 
     try {
-      await markNotificationRead(notification._id);
+      await markNotificationRead(id);
     } catch (err) {
       setError(getErrorMessage(err));
-      load(); // Revert to server state
-    }
-  };
-
-  const handleNotificationClick = async (notification) => {
-    await markOneRead(notification);
-    if (notification.link) {
-      navigate(notification.link);
+      load(); // Revert on failure (Design for errors)
     }
   };
 
   const handleMarkAllRead = async () => {
+    setLoading(true);
     try {
       await markAllNotificationsRead();
-      setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setItems(prev => prev.map(n => ({ ...n, isRead: true })));
       setUnreadCount(0);
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setLoading(false);
     }
   };
 
+  const handleItemClick = async (n) => {
+    if (!n.isRead) {
+      await handleMarkRead(n._id);
+    }
+    if (n.link) {
+      navigate(n.link);
+    }
+  };
+
+  const formatTime = (dateString) => {
+    const seconds = Math.floor((Date.now() - new Date(dateString)) / 1000);
+    if (seconds < 60) return 'just now';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}d ago`;
+    return new Date(dateString).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  };
+
   return (
-    <div className="page">
+    <div className="notifications-container">
       <div className="page-header">
-        <div>
+        <div className="header-title">
           <h1>Notifications</h1>
-          <p>{unreadCount} unread messages</p>
+          <p className="muted">{unreadCount} unread messages</p>
         </div>
         <div className="header-actions">
+          <div className="filter-group">
+            <button
+              className={`filter-btn ${filter === 'all' ? 'active' : ''}`}
+              onClick={() => setFilter('all')}
+            >
+              All
+            </button>
+            <button
+              className={`filter-btn ${filter === 'unread' ? 'active' : ''}`}
+              onClick={() => setFilter('unread')}
+            >
+              Unread
+            </button>
+          </div>
           {unreadCount > 0 && (
-            <Button variant="secondary" onClick={handleMarkAllRead}>
+            <Button variant="secondary" size="sm" onClick={handleMarkAllRead} loading={loading}>
               Mark all as read
             </Button>
           )}
         </div>
       </div>
 
-      <div className="controls card" style={{ marginBottom: '2rem', padding: '1rem', display: 'flex', gap: '1rem', alignItems: 'center' }}>
-        <label className="checkbox-label" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={unreadOnly}
-            onChange={(e) => setUnreadOnly(e.target.checked)}
-          />
-          <span>Show unread only</span>
-        </label>
-      </div>
-
       {error && <div className="alert alert-error">{error}</div>}
 
-      {loading ? (
-        <div className="empty-state">Loading notifications...</div>
+      {loading && items.length === 0 ? (
+        <div className="loading-state">Loading your notifications...</div>
       ) : items.length === 0 ? (
         <div className="empty-state">
-          <h3>No notifications found</h3>
-          <p>{unreadOnly ? 'You are all caught up!' : 'You have no notifications yet.'}</p>
+          <div className="empty-icon">🔔</div>
+          <h3>No notifications</h3>
+          <p>{filter === 'unread' ? 'You are all caught up!' : 'You have no notifications yet.'}</p>
         </div>
       ) : (
-        <div className="notif-page-list">
+        <div className="notifications-list">
           {items.map((n) => (
             <div
               key={n._id}
-              className={`notif-card ${n.isRead ? 'read' : 'unread'}`}
-              style={{
-                padding: '1rem',
-                marginBottom: '1rem',
-                borderRadius: '8px',
-                border: '1px solid #ddd',
-                backgroundColor: n.isRead ? '#fff' : '#f0f7ff',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                cursor: n.link ? 'pointer' : 'default',
-                transition: 'background 0.2s'
-              }}
-              onClick={() => n.link && handleNotificationClick(n)}
+              className={`notif-item ${n.isRead ? 'read' : 'unread'}`}
+              onClick={() => handleItemClick(n)}
             >
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                  {!n.isRead && <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#007bff' }} />}
-                  <strong style={{ fontSize: '1.1rem' }}>{n.title}</strong>
-                  <span style={{ fontSize: '0.85rem', color: '#666' }}>{timeAgo(n.createdAt)}</span>
+              <div className="notif-indicator" />
+              <div className="notif-content">
+                <div className="notif-top">
+                  <span className="notif-title">{n.title}</span>
+                  <span className="notif-time">{formatTime(n.createdAt)}</span>
                 </div>
-                <div style={{ color: '#444', margin: '0 0 0 13px' }}>{n.message}</div>
+                <div className="notif-message">{n.message}</div>
+                {n.link && <div className="notif-link-hint">Click to view details →</div>}
               </div>
-              <div style={{ marginLeft: '1rem' }}>
+              <div className="notif-actions">
                 {!n.isRead && (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
-                      markOneRead(n);
+                      handleMarkRead(n._id);
                     }}
                   >
-                    Mark as read
+                    Mark read
                   </Button>
                 )}
               </div>
@@ -160,6 +155,177 @@ export default function NotificationsPage() {
           ))}
         </div>
       )}
+
+      <style>{`
+        .notifications-container {
+          max-width: 900px;
+          margin: 0 auto;
+          animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        .page-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 2rem;
+          gap: 1rem;
+        }
+
+        .header-title h1 {
+          margin: 0;
+          font-size: 1.75rem;
+          color: var(--text-main, #333);
+        }
+
+        .header-title .muted {
+          margin: 0;
+          color: var(--text-muted, #666);
+          font-size: 0.9rem;
+        }
+
+        .header-actions {
+          display: flex;
+          align-items: center;
+          gap: 1rem;
+        }
+
+        .filter-group {
+          display: flex;
+          background: var(--bg-muted, #f5f5f5);
+          padding: 4px;
+          border-radius: 8px;
+          border: 1px solid var(--border-color, #ddd);
+        }
+
+        .filter-btn {
+          padding: 6px 16px;
+          border: none;
+          background: transparent;
+          cursor: pointer;
+          font-size: 0.85rem;
+          border-radius: 6px;
+          transition: all 0.2s;
+          color: var(--text-muted, #666);
+        }
+
+        .filter-btn.active {
+          background: white;
+          color: var(--primary-color, #007bff);
+          box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+          font-weight: 600;
+        }
+
+        .notifications-list {
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+        }
+
+        .notif-item {
+          display: flex;
+          padding: 1.25rem;
+          background: var(--bg-card, white);
+          border: 1px solid var(--border-color, #eee);
+          border-radius: 12px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          position: relative;
+          align-items: flex-start;
+          gap: 1rem;
+        }
+
+        .notif-item:hover {
+          border-color: var(--primary-color, #007bff);
+          background: var(--bg-hover, #fcfcfc);
+          transform: translateX(4px);
+        }
+
+        .notif-item.unread {
+          background: var(--bg-unread, #f0f7ff);
+          border-left: 4px solid var(--primary-color, #007bff);
+        }
+
+        .notif-item.read {
+          opacity: 0.8;
+        }
+
+        .notif-indicator {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: var(--primary-color, #007bff);
+          margin-top: 6px;
+          flex-shrink: 0;
+        }
+
+        .notif-item.read .notif-indicator {
+          background: transparent;
+        }
+
+        .notif-content {
+          flex: 1;
+        }
+
+        .notif-top {
+          display: flex;
+          justify-content: space-between;
+          align-items: baseline;
+          margin-bottom: 0.25rem;
+        }
+
+        .notif-title {
+          font-weight: 600;
+          font-size: 1rem;
+          color: var(--text-main, #333);
+        }
+
+        .notif-time {
+          font-size: 0.75rem;
+          color: var(--text-muted, #888);
+        }
+
+        .notif-message {
+          font-size: 0.9rem;
+          color: var(--text-secondary, #555);
+          line-height: 1.5;
+        }
+
+        .notif-link-hint {
+          margin-top: 0.5rem;
+          font-size: 0.75rem;
+          color: var(--primary-color, #007bff);
+          font-weight: 500;
+        }
+
+        .notif-actions {
+          display: flex;
+          align-items: center;
+        }
+
+        .empty-state {
+          text-align: center;
+          padding: 4rem 2rem;
+          color: var(--text-muted, #666);
+        }
+
+        .empty-icon {
+          font-size: 3rem;
+          margin-bottom: 1rem;
+          opacity: 0.5;
+        }
+
+        .loading-state {
+          text-align: center;
+          padding: 4rem 2rem;
+          color: var(--text-muted, #666);
+          font-style: italic;
+        }
+      `}</style>
     </div>
   );
 }
