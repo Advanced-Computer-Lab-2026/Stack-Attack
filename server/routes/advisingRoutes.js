@@ -4,8 +4,12 @@
 // Sprint 1 (Member 6):
 //   Req 50-52  GET /api/advising/students                list + ?search= + filters
 //              GET /api/advising/filters                 choices for the filter drop-downs
-//   Req 53     GET /api/advising/students/:studentId     one student's advising details
-//   (coming: Req 57-58 preferences)
+//   Req 53     GET /api/advising/students/:studentId    one student's advising details
+//   Req 57     PUT /api/advising/students/:studentId/preferences           a student saves their preferences
+//              GET /api/advising/students/:studentId/preferences/options   courses and groups to choose from
+//   Req 57-58  GET /api/advising/students/:studentId/preferences           view preferences: a student their own,
+//                                                                          an advisor or coordinator any student's
+//              (":studentId" is "me" for a student; students can only use their own)
 // Req 54-56 and 61 are in routes/academicRoutes.js (Member 1).
 // Sprint 2: drafts, validate, process (Req 59-82)
 
@@ -14,7 +18,14 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { protect, requireRole } from '../middleware/auth.js';
 import { requireActiveAdvisor, loadAdvisingStudent } from '../middleware/advisingAccess.js';
 import { ROLES } from '../utils/constants.js';
-import { listStudents, getFilterOptions, getStudentDetails } from '../controllers/advisingController.js';
+import {
+  listStudents,
+  getFilterOptions,
+  getStudentDetails,
+  getPreferences,
+  savePreferences,
+  getPreferenceOptions,
+} from '../controllers/advisingController.js';
 
 const router = Router();
 
@@ -22,6 +33,15 @@ const router = Router();
 const staff = [protect, requireRole(ROLES.ADVISOR, ROLES.COORDINATOR), requireActiveAdvisor];
 // The same, and the advising student named by :studentId is loaded (req.targetStudent)
 const staffForStudent = [...staff, loadAdvisingStudent];
+// An advising student, and only their own data (loadAdvisingStudent checks that)
+const ownStudent = [protect, requireRole(ROLES.STUDENT), loadAdvisingStudent];
+// Advising student (own data only) / Advisor / Coordinator
+const studentOrStaff = [
+  protect,
+  requireRole(ROLES.STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR),
+  requireActiveAdvisor,
+  loadAdvisingStudent,
+];
 
 // Req 50-52
 router.get('/students', ...staff, asyncHandler(listStudents));
@@ -29,5 +49,12 @@ router.get('/filters', ...staff, asyncHandler(getFilterOptions));
 
 // Req 53
 router.get('/students/:studentId', ...staffForStudent, asyncHandler(getStudentDetails));
+
+// Req 57: only a student saves their preferences (never use the staff list for the PUT)
+router.get('/students/:studentId/preferences/options', ...ownStudent, asyncHandler(getPreferenceOptions));
+router.put('/students/:studentId/preferences', ...ownStudent, asyncHandler(savePreferences));
+
+// Req 57-58: a student views their own, an advisor or coordinator views any advising student's
+router.get('/students/:studentId/preferences', ...studentOrStaff, asyncHandler(getPreferences));
 
 export default router;
