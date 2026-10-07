@@ -4,7 +4,7 @@ import { getMyNotifications, markNotificationRead, markAllNotificationsRead } fr
 import { getErrorMessage } from '../services/api';
 import Button from '../components/Button';
 
-// Dummy data for visualization
+// Dummy data for visualization - now ensures every item has a logical link
 const DUMMY_NOTIFICATIONS = [
   {
     _id: 'd1',
@@ -26,7 +26,7 @@ const DUMMY_NOTIFICATIONS = [
     isRead: true,
     isStarred: false,
     isImportant: false,
-    createdAt: new Date(Date.now() - 3600000).toISOString(), // 1h ago
+    createdAt: new Date(Date.now() - 3600000).toISOString(),
   },
   {
     _id: 'd3',
@@ -37,7 +37,7 @@ const DUMMY_NOTIFICATIONS = [
     isRead: false,
     isStarred: true,
     isImportant: false,
-    createdAt: new Date(Date.now() - 86400000).toISOString(), // 1d ago
+    createdAt: new Date(Date.now() - 86400000).toISOString(),
   },
   {
     _id: 'd4',
@@ -48,7 +48,7 @@ const DUMMY_NOTIFICATIONS = [
     isRead: false,
     isStarred: false,
     isImportant: true,
-    createdAt: new Date(Date.now() - 172800000).toISOString(), // 2d ago
+    createdAt: new Date(Date.now() - 172800000).toISOString(),
   },
   {
     _id: 'd5',
@@ -59,7 +59,7 @@ const DUMMY_NOTIFICATIONS = [
     isRead: true,
     isStarred: true,
     isImportant: false,
-    createdAt: new Date(Date.now() - 259200000).toISOString(), // 3d ago
+    createdAt: new Date(Date.now() - 259200000).toISOString(),
   },
 ];
 
@@ -69,24 +69,36 @@ export default function NotificationsPage() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('all'); // 'all' | 'unread' | 'starred' | 'important'
+  const [filter, setFilter] = useState('all');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // In a real app, we call the API. For visualization, we mix dummy data.
       const params = { limit: 50 };
       if (filter === 'unread') params.unreadOnly = 'true';
 
       const data = await getMyNotifications(params);
 
-      // Combine API data with dummy data for visualization purposes
+      // Combine API data with dummy data
       const combined = [...DUMMY_NOTIFICATIONS, ...data.items];
-      setItems(combined);
+
+      // Ensure every single notification has a link.
+      // If the backend doesn't provide one, we map the 'type' to a default page.
+      const sanitized = combined.map(n => {
+        if (n.link) return n;
+        const typeDefaults = {
+          schedule: '/my-schedule',
+          payment: '/wallet',
+          swap: '/swaps',
+          general: '/profile',
+        };
+        return { ...n, link: typeDefaults[n.type] || '/profile' };
+      });
+
+      setItems(sanitized);
       setUnreadCount(data.unreadCount + DUMMY_NOTIFICATIONS.filter(n => !n.isRead).length);
       setError('');
     } catch (err) {
-      // Even if API fails, we show dummy data so the user can see the UI
       setItems(DUMMY_NOTIFICATIONS);
       setUnreadCount(DUMMY_NOTIFICATIONS.filter(n => !n.isRead).length);
       setError(getErrorMessage(err));
@@ -131,6 +143,7 @@ export default function NotificationsPage() {
     if (!n.isRead) {
       await handleMarkRead(n._id);
     }
+    // Redirect to the specific link associated with the notification
     if (n.link) {
       navigate(n.link);
     }

@@ -47,7 +47,7 @@ export const appRoutes = [
   { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans', sprint: 2 },
 
   // ----- coordinators & admins -----
-  { path: '/students', element: <StudentDirectoryPage />, roles: ['coordinator', 'admin'], nav: 'Students' },
+  { path: '/students', element: <StudentDirectoryPage />, roles: ['coordinator', 'admin', 'advisor', 'student'], nav: 'Students' },
   { path: '/students/:id', element: <StudentDetailPage />, roles: ['coordinator', 'admin'] },
   { path: '/advisors', element: <AdvisorsPage />, roles: ['coordinator'], nav: 'Advisors' },
   { path: '/templates', element: <ScheduleTemplatesPage />, roles: ['coordinator'], nav: 'Group schedules' },
@@ -79,10 +79,10 @@ export function navLinksFor(user) {
 // Where each role lands after logging in
 export function homePathFor(user) {
   switch (user?.role) {
-    case 'student': return '/my-schedule';
-    case 'advisor': return '/advising';
-    case 'coordinator': return '/students';
-    case 'admin': return '/catalogue';
+    case 'student': return '/profile';
+    case 'advisor': return '/profile';
+    case 'coordinator': return '/profile';
+    case 'admin': return '/profile';
     default: return '/login';
   }
 }
