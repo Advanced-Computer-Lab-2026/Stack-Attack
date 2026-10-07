@@ -7,9 +7,10 @@
 // It re-checks every minute so new notifications appear without a refresh.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getMyNotifications, markNotificationRead, markAllNotificationsRead } from '../services/notificationApi';
 import { getErrorMessage } from '../services/api';
+import { safeInternalPath } from '../lib/safeLink';
 
 const REFRESH_MS = 60_000;
 
@@ -101,9 +102,10 @@ export default function NotificationBell() {
 
   const handleClick = async (notification) => {
     await markOneRead(notification);
-    if (notification.link) {
+    const target = safeInternalPath(notification.link); // only in-app paths
+    if (target) {
       setOpen(false);
-      navigate(notification.link);
+      navigate(target);
     }
   };
 
@@ -174,6 +176,9 @@ export default function NotificationBell() {
               ))}
             </ul>
           )}
+          <Link to="/notifications" className="notif-footer" onClick={() => setOpen(false)}>
+            See all notifications
+          </Link>
         </div>
       )}
     </div>

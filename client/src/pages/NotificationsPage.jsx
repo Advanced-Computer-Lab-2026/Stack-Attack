@@ -3,65 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getMyNotifications, markNotificationRead, markAllNotificationsRead } from '../services/notificationApi';
 import { getErrorMessage } from '../services/api';
 import Button from '../components/Button';
-
-// Dummy data for visualization - now ensures every item has a logical link
-const DUMMY_NOTIFICATIONS = [
-  {
-    _id: 'd1',
-    title: 'Schedule Finalized',
-    message: 'Your Winter 2026/2027 schedule has been finalized by the coordinator.',
-    type: 'schedule',
-    link: '/my-schedule',
-    isRead: false,
-    isStarred: true,
-    isImportant: true,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    _id: 'd2',
-    title: 'Payment Received',
-    message: 'Payment for the current term has been successfully processed.',
-    type: 'payment',
-    link: '/wallet',
-    isRead: true,
-    isStarred: false,
-    isImportant: false,
-    createdAt: new Date(Date.now() - 3600000).toISOString(),
-  },
-  {
-    _id: 'd3',
-    title: 'Swap Request Approved',
-    message: 'Your request to swap Course A for Course B was approved by your advisor.',
-    type: 'swap',
-    link: '/swaps',
-    isRead: false,
-    isStarred: true,
-    isImportant: false,
-    createdAt: new Date(Date.now() - 86400000).toISOString(),
-  },
-  {
-    _id: 'd4',
-    title: 'Urgent: Academic Warning',
-    message: 'Please check your academic history. Your GPA is below the required threshold.',
-    type: 'general',
-    link: '/academic-history',
-    isRead: false,
-    isStarred: false,
-    isImportant: true,
-    createdAt: new Date(Date.now() - 172800000).toISOString(),
-  },
-  {
-    _id: 'd5',
-    title: 'New Offering Available',
-    message: 'A new elective course "Advanced AI" has been added to the catalogue.',
-    type: 'schedule',
-    link: '/catalogue',
-    isRead: true,
-    isStarred: true,
-    isImportant: false,
-    createdAt: new Date(Date.now() - 259200000).toISOString(),
-  },
-];
+import { safeInternalPath } from '../lib/safeLink';
 
 export default function NotificationsPage() {
   const navigate = useNavigate();
@@ -79,8 +21,7 @@ export default function NotificationsPage() {
 
       const data = await getMyNotifications(params);
 
-      // Combine API data with dummy data
-      const combined = [...DUMMY_NOTIFICATIONS, ...data.items];
+      const combined = data.items;
 
       // Ensure every single notification has a link.
       // If the backend doesn't provide one, we map the 'type' to a default page.
@@ -96,11 +37,11 @@ export default function NotificationsPage() {
       });
 
       setItems(sanitized);
-      setUnreadCount(data.unreadCount + DUMMY_NOTIFICATIONS.filter(n => !n.isRead).length);
+      setUnreadCount(data.unreadCount);
       setError('');
     } catch (err) {
-      setItems(DUMMY_NOTIFICATIONS);
-      setUnreadCount(DUMMY_NOTIFICATIONS.filter(n => !n.isRead).length);
+      setItems([]);
+      setUnreadCount(0);
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
@@ -144,9 +85,9 @@ export default function NotificationsPage() {
       await handleMarkRead(n._id);
     }
     // Redirect to the specific link associated with the notification
-    if (n.link) {
-      navigate(n.link);
-    }
+    // Only follow links that stay inside the app (see lib/safeLink.js)
+    const target = safeInternalPath(n.link);
+    if (target) navigate(target);
   };
 
   const filteredItems = items.filter(n => {
@@ -238,7 +179,7 @@ export default function NotificationsPage() {
                   </div>
                 </div>
                 <div className="notif-message">{n.message}</div>
-                {n.link && <div className="notif-link-hint">Click to view details →</div>}
+                {safeInternalPath(n.link) && <div className="notif-link-hint">Click to view details →</div>}
               </div>
               <div className="notif-actions">
                 <button
@@ -247,7 +188,9 @@ export default function NotificationsPage() {
                     e.stopPropagation();
                     handleToggleStar(n._id);
                   }}
-                  title="Star notification"
+                  title={n.isStarred ? 'Remove star' : 'Star notification'}
+                  aria-label={n.isStarred ? 'Remove star' : 'Star notification'}
+                  aria-pressed={Boolean(n.isStarred)}
                 >
                   {n.isStarred ? '★' : '☆'}
                 </button>
@@ -292,12 +235,12 @@ export default function NotificationsPage() {
         .header-title h1 {
           margin: 0;
           font-size: 1.75rem;
-          color: var(--text-main, #333);
+          color: var(--text-main, var(--color-text));
         }
 
         .header-title .muted {
           margin: 0;
-          color: var(--text-muted, #666);
+          color: var(--text-muted, var(--color-text-muted));
           font-size: 0.9rem;
         }
 
@@ -309,10 +252,10 @@ export default function NotificationsPage() {
 
         .filter-group {
           display: flex;
-          background: var(--bg-muted, #f5f5f5);
+          background: var(--bg-muted, var(--color-surface-muted));
           padding: 4px;
           border-radius: 8px;
-          border: 1px solid var(--border-color, #ddd);
+          border: 1px solid var(--border-color, var(--color-border));
         }
 
         .filter-btn {
@@ -323,12 +266,12 @@ export default function NotificationsPage() {
           font-size: 0.85rem;
           border-radius: 6px;
           transition: all 0.2s;
-          color: var(--text-muted, #666);
+          color: var(--text-muted, var(--color-text-muted));
         }
 
         .filter-btn.active {
-          background: white;
-          color: var(--primary-color, #007bff);
+          background: var(--color-surface);
+          color: var(--primary-color, var(--color-primary));
           box-shadow: 0 2px 4px rgba(0,0,0,0.1);
           font-weight: 600;
         }
@@ -342,8 +285,8 @@ export default function NotificationsPage() {
         .notif-item {
           display: flex;
           padding: 1.25rem;
-          background: var(--bg-card, white);
-          border: 1px solid var(--border-color, #eee);
+          background: var(--color-surface);
+          border: 1px solid var(--border-color, var(--color-border));
           border-radius: 12px;
           cursor: pointer;
           transition: all 0.2s ease;
@@ -353,18 +296,18 @@ export default function NotificationsPage() {
         }
 
         .notif-item:hover {
-          border-color: var(--primary-color, #007bff);
-          background: var(--bg-hover, #fcfcfc);
+          border-color: var(--primary-color, var(--color-primary));
+          background: var(--bg-hover, var(--color-surface-muted));
           transform: translateX(4px);
         }
 
         .notif-item.unread {
-          background: var(--bg-unread, #f0f7ff);
-          border-left: 4px solid var(--primary-color, #007bff);
+          background: var(--bg-unread, var(--color-primary-soft));
+          border-left: 4px solid var(--primary-color, var(--color-primary));
         }
 
         .notif-item.important {
-          border-right: 4px solid #dc3545;
+          border-right: 4px solid var(--color-danger);
         }
 
         .notif-item.read {
@@ -375,7 +318,7 @@ export default function NotificationsPage() {
           width: 8px;
           height: 8px;
           border-radius: 50%;
-          background: var(--primary-color, #007bff);
+          background: var(--primary-color, var(--color-primary));
           margin-top: 6px;
           flex-shrink: 0;
         }
@@ -398,7 +341,7 @@ export default function NotificationsPage() {
         .notif-title {
           font-weight: 600;
           font-size: 1rem;
-          color: var(--text-main, #333);
+          color: var(--text-main, var(--color-text));
         }
 
         .notif-meta {
@@ -409,8 +352,8 @@ export default function NotificationsPage() {
 
         .importance-tag {
           font-size: 0.7rem;
-          background: #fee2e2;
-          color: #dc3545;
+          background: var(--color-danger-soft);
+          color: var(--color-danger);
           padding: 2px 6px;
           border-radius: 4px;
           font-weight: 600;
@@ -419,19 +362,19 @@ export default function NotificationsPage() {
 
         .notif-time {
           font-size: 0.75rem;
-          color: var(--text-muted, #888);
+          color: var(--text-muted, var(--color-text-muted));
         }
 
         .notif-message {
           font-size: 0.9rem;
-          color: var(--text-secondary, #555);
+          color: var(--text-secondary, var(--color-text-muted));
           line-height: 1.5;
         }
 
         .notif-link-hint {
           margin-top: 0.5rem;
           font-size: 0.75rem;
-          color: var(--primary-color, #007bff);
+          color: var(--primary-color, var(--color-primary));
           font-weight: 500;
         }
 
@@ -446,19 +389,19 @@ export default function NotificationsPage() {
           border: none;
           cursor: pointer;
           font-size: 1.2rem;
-          color: #ccc;
+          color: var(--color-border-strong);
           transition: color 0.2s;
           padding: 4px;
         }
 
         .star-btn.active {
-          color: #ffc107;
+          color: var(--color-warning);
         }
 
         .empty-state {
           text-align: center;
           padding: 4rem 2rem;
-          color: var(--text-muted, #666);
+          color: var(--text-muted, var(--color-text-muted));
         }
 
         .empty-icon {
@@ -467,10 +410,17 @@ export default function NotificationsPage() {
           opacity: 0.5;
         }
 
+        @media (max-width: 700px) {
+          .page-header { flex-wrap: wrap; align-items: flex-start; }
+          .header-actions { width: 100%; flex-wrap: wrap; gap: 0.5rem; }
+          .filter-group { max-width: 100%; overflow-x: auto; }
+          .notif-actions { flex-shrink: 0; }
+        }
+
         .loading-state {
           text-align: center;
           padding: 4rem 2rem;
-          color: var(--text-muted, #666);
+          color: var(--text-muted, var(--color-text-muted));
           font-style: italic;
         }
       `}</style>
