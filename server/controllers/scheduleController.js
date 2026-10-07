@@ -308,24 +308,28 @@ export const assignTemplate = async (req, res) => {
 
 // --- STUDENT FUNCTIONS ---
 
-// @desc    Get a printable version of the logged-in student's schedule
+// @desc    Printable version of the logged-in student's schedule (Req 49)
 // @route   GET /api/schedules/me/print
 export const printSchedule = async (req, res) => {
   const currentTerm = await Term.findOne({ isCurrent: true });
   if (!currentTerm) throw new AppError('No active academic term found', 404);
-
   const schedule = await Schedule.findOne({
     student: req.user._id,
-    term: currentTerm._id
+    term: currentTerm._id,
   }).populate('template', 'groupNumber major semester');
-
   if (!schedule) throw new AppError('No schedule found for printing', 404);
-
+  const { calendar, daysOff } = await buildCalendarView(schedule, currentTerm);
   res.json({
-    term: currentTerm,
+    student: {
+      fullName: req.user.fullName,
+      studentId: req.user.studentId,
+      major: req.user.major,
+      currentSemester: req.user.currentSemester,
+    },
+    term: { academicYear: currentTerm.academicYear, season: currentTerm.season },
     groupNumber: schedule.template ? schedule.template.groupNumber : null,
-    slots: schedule.entries,
-    student: req.user,
+    calendar,
+    daysOff,
   });
 };
 
