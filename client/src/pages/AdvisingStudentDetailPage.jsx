@@ -2,13 +2,14 @@
 // Owner: Member 6 — Advising Builder
 //
 // Req 53: the advising details of the student chosen in the advising list
-// Coming: Req 58 (the student's scheduling preferences)
+// Req 58: the student's scheduling preferences (StudentPreferencesCard)
 // Academic history, transcript and mandatory courses (Req 54-56, 61) are Member 1's
 // pages; the "Academic history" button opens them.
 
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
+import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingStudent } from '../services/advisingApi';
 
@@ -136,6 +137,8 @@ export default function AdvisingStudentDetailPage() {
           )}
         </div>
       </div>
+
+      <StudentPreferencesCard studentId={student._id} />
     </>
   );
 }
