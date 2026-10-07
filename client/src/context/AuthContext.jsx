@@ -17,13 +17,37 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import * as authApi from '../services/authApi';
 
 const AuthContext = createContext(null);
+const SESSION_KEY = 'sa-tab-session';
+const markTab = (on) => {
+  try {
+    if (on) sessionStorage.setItem(SESSION_KEY, '1');
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* storage blocked */
+  }
+};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true); // true until we know if the cookie is still valid
 
   // On page load / refresh: is there a valid login cookie?
+  // Opening the site fresh (a new tab or window) always starts at the login page:
+  // the old session is ended and you log in again. Refreshing a page in the same
+  // tab keeps you logged in (sessionStorage lives as long as the tab).
   useEffect(() => {
+    let openedBefore = false;
+    try {
+      openedBefore = sessionStorage.getItem(SESSION_KEY) === '1';
+    } catch {
+      /* storage blocked: behave like a fresh visit */
+    }
+    if (!openedBefore) {
+      authApi.logout().catch(() => {}); // ends any session left from last time
+      setUser(null);
+      setLoading(false);
+      return;
+    }
     authApi
       .getMe()
       .then((data) => setUser(data.user))
@@ -41,6 +65,7 @@ export function AuthProvider({ children }) {
   // Req 1. Returns the user so the caller can redirect; throws on failure.
   const login = useCallback(async (email, password) => {
     const data = await authApi.login(email, password);
+    markTab(true);
     setUser(data.user);
     return data.user;
   }, []);
@@ -52,6 +77,7 @@ export function AuthProvider({ children }) {
     } catch {
       /* already logged out on the server, or unreachable: still log out locally */
     }
+    markTab(false);
     setUser(null);
   }, []);
 

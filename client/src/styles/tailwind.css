@@ -1,0 +1,36 @@
+/* tailwind.css — Tailwind for the shadcn components in components/ui
+   Owner: Whole team (shared)
+
+   We load Tailwind's theme and utilities but NOT its "preflight" reset, so the
+   existing pages (styled by theme.css) look exactly as before. Tailwind's
+   colours are pointed at our own tokens, so bg-primary, text-foreground etc.
+   follow light/dark mode and the team palette automatically. */
+
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* dark: classes follow our toggle (<html data-theme="dark">) */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme inline {
+  --font-sans: var(--font);
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-text);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-text);
+  --color-muted: var(--color-surface-muted);
+  --color-muted-foreground: var(--color-text-muted);
+  --color-border: var(--color-border);
+  --color-input: var(--color-border-strong);
+  --color-ring: var(--brand-cyan);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-surface-muted);
+  --color-secondary-foreground: var(--color-text);
+  --color-accent: var(--color-primary-soft);
+  --color-accent-foreground: var(--color-text);
+  --color-destructive: var(--color-danger-strong);
+  --color-destructive-foreground: #ffffff;
+  --radius: 12px;
+}

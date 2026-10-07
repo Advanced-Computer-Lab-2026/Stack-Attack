@@ -1,17 +1,136 @@
-// StudentDetailPage.jsx — one student's details, advisor and status
+// StudentDetailPage.jsx — one student's full details
 // Owner: Member 3 — Student & Advisor Admin
+//
+// Req 6-9: everything the directory knows about one student.
+// Req 10 (admin only): activate or deactivate the account, with a confirmation.
 
-import PagePlaceholder from '../components/PagePlaceholder';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import Button from '../components/Button';
+import { getErrorMessage } from '../services/api';
+import { getStudent, setAccountActive } from '../services/studentApi';
+import { capitalize, formatDate } from '../constants';
 
 export default function StudentDetailPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const [student, setStudent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getStudent(id)
+      .then((data) => !cancelled && setStudent(data.student))
+      .catch((err) => !cancelled && setError(getErrorMessage(err)))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  const toggleActive = async () => {
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      const data = await setAccountActive(student._id, !student.isActive);
+      setStudent((s) => ({ ...s, isActive: data.user.isActive }));
+      setSuccess(data.message);
+      setConfirming(false);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="loading-block">
+        <span className="spinner" aria-label="Loading" />
+      </div>
+    );
+  }
+
   return (
-    <PagePlaceholder
-      title="Student details"
-      owner="Member 3 — Student & Advisor Admin"
-      requirements={[
-        "Req 9: all details of the selected student",
-        "Req 10 (Member 2): admin can activate / deactivate the account here",
-      ]}
-    />
+    <>
+      <div className="page-header">
+        <div>
+          <h1>{student ? student.fullName : 'Student'}</h1>
+          {student && (
+            <p className="subtitle">
+              {student.studentId} · {student.email}
+            </p>
+          )}
+        </div>
+        <div className="actions">
+          <Link to="/students" className="btn btn-secondary">Back to students</Link>
+        </div>
+      </div>
+
+      {error && <div className="alert alert-error">{error}</div>}
+      {success && <div className="alert alert-success">{success}</div>}
+
+      {student && (
+        <>
+          <div className="card">
+            <div className="card-header">
+              <h2>Student details</h2>
+              {student.isActive ? <span className="badge badge-primary">Active account</span> : <span className="badge badge-danger">Deactivated</span>}
+            </div>
+            <dl className="details">
+              <div><dt>Student ID</dt><dd>{student.studentId}</dd></div>
+              <div><dt>GUC email</dt><dd>{student.email}</dd></div>
+              <div><dt>Student type</dt><dd>{capitalize(student.studentType)}</dd></div>
+              <div><dt>Faculty</dt><dd>{student.faculty || '—'}</dd></div>
+              <div><dt>Major</dt><dd>{student.major}</dd></div>
+              <div><dt>Current semester</dt><dd>{student.currentSemester}</dd></div>
+              <div><dt>Academic standing</dt><dd>{student.academicStanding}</dd></div>
+              <div><dt>GPA</dt><dd>{student.gpa ?? '—'}</dd></div>
+              <div><dt>Completed credit hours</dt><dd>{student.completedHours ?? '—'}</dd></div>
+              <div><dt>Schedule status</dt><dd>{student.workflowStatus || '—'}</dd></div>
+              {student.studentType === 'advising' && (
+                <>
+                  <div><dt>Advising reason</dt><dd>{student.advisingReason || '—'}</dd></div>
+                  <div><dt>Advisor</dt><dd>{student.advisor ? `${student.advisor.fullName} (${student.advisor.email})` : 'Not assigned'}</dd></div>
+                </>
+              )}
+              <div><dt>Account created</dt><dd>{formatDate(student.createdAt)}</dd></div>
+            </dl>
+          </div>
+
+          {user.role === 'admin' && (
+            <div className="card">
+              <h2>Account access</h2>
+              <p className="muted">
+                {student.isActive
+                  ? 'Deactivating signs the student out everywhere and stops them logging in.'
+                  : 'Activating lets the student log in again with their existing password.'}
+              </p>
+              {!confirming ? (
+                <Button variant={student.isActive ? 'danger' : 'primary'} onClick={() => setConfirming(true)}>
+                  {student.isActive ? 'Deactivate account' : 'Activate account'}
+                </Button>
+              ) : (
+                <div className="row">
+                  <span>
+                    {student.isActive ? 'Deactivate' : 'Activate'} {student.fullName}'s account?
+                  </span>
+                  <Button variant={student.isActive ? 'danger' : 'primary'} loading={saving} onClick={toggleActive}>
+                    Yes, {student.isActive ? 'deactivate' : 'activate'}
+                  </Button>
+                  <Button variant="secondary" onClick={() => setConfirming(false)}>Cancel</Button>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </>
   );
 }
