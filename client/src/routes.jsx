@@ -24,6 +24,9 @@ import OfferingManagerPage from './pages/OfferingManagerPage';
 import RequestsPage from './pages/RequestsPage';
 import GraduationPlanPage from './pages/GraduationPlanPage';
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
+import NotificationsPage from './pages/NotificationsPage';
+import LoginPage from './pages/LoginPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 
 const STAFF_ADVISING = ['advisor', 'coordinator'];
 
@@ -55,6 +58,9 @@ export const appRoutes = [
 
   // ----- everyone -----
   { path: '/profile', element: <ProfilePage />, nav: 'Profile' },
+  { path: '/notifications', element: <NotificationsPage />, nav: 'Notifications' },
+  { path: '/login', element: <LoginPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
 ];
 
 // Change to 2 when Sprint 2 starts, so those links appear
