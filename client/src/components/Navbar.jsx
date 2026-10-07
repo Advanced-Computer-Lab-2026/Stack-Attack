@@ -1,4 +1,4 @@
-// Navbar.jsx — the dark-green sidebar (links grouped into sections) + the top bar
+// Navbar.jsx — the lavender sidebar (links grouped into sections) + the top bar
 // Owner: Whole team (shared)
 //
 // The links still come from routes.jsx: add `nav: 'Label'` to a route and it
