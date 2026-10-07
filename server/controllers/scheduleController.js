@@ -91,75 +91,109 @@ export const getTemplateById = async (req, res) => {
   });
 };
 
+// Checks a list of { offering, slotId } and returns the entries to save.
+// Used by BOTH createTemplate and updateTemplate so the rules are identical.
+async function resolveEntries(entries, termId) {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    throw new AppError('At least one slot is required', 400);
+  }
+  const resolved = [];
+  const picked = []; // slots already accepted, for the clash check
+  for (const e of entries) {
+    if (!mongoose.isValidObjectId(e?.offering) || !mongoose.isValidObjectId(e?.slotId)) {
+      throw new AppError('Each slot needs a valid offering and slotId', 400);
+    }
+    const offering = await Offering.findById(e.offering).populate('course', 'code');
+    if (!offering) throw new AppError('Offering not found', 404);
+    const code = offering.course?.code ?? 'This course';
+    if (!offering.isPublished) throw new AppError(`${code} is not published`, 400);
+    if (!offering.term.equals(termId)) throw new AppError(`${code} is not offered in this term`, 400);
+    const slot = offering.slots.id(e.slotId);
+    if (!slot) throw new AppError(`Slot not found in ${code}`, 404);
+    const clash = picked.find((p) => slotsClash(p.slot, slot));
+    if (clash) {
+      throw new AppError(
+        `${code} ${slot.type} (${slot.day} ${slot.startTime}) clashes with ${clash.code} ${clash.slot.type}`,
+        400
+      );
+    }
+    picked.push({ slot, code });
+    // The course always comes from the offering, never from the client
+    resolved.push({ offering: offering._id, course: offering.course._id, slotId: slot._id });
+  }
+  return resolved;
+}
+
 // @desc    Create a standard group schedule template
 // @route   POST /api/schedules/templates
 export const createTemplate = async (req, res) => {
   const { major, semester, groupNumber, term, entries } = req.body;
-
   if (!major || !semester || !groupNumber || !term) {
     throw new AppError('major, semester, groupNumber and term are required', 400);
   }
-  if (!entries || entries.length === 0) throw new AppError('At least one slot is required', 400);
-
-  const resolvedEntries = [];
-
-  for (const s of entries) {
-    const offering = await Offering.findById(s.offering);
-    if (!offering) throw new AppError(`Offering ${s.offering} not found`, 404);
-    if (!offering.isPublished) throw new AppError(`Offering ${offering.course} must be published`, 400);
-    if (!offering.term.equals(term)) throw new AppError(`Offering ${offering.course} does not belong to the specified term`, 400);
-
-    const slot = offering.slots.id(s.slotId);
-    if (!slot) throw new AppError(`Slot ${s.slotId} not found in offering`, 404);
-
-    // Check for time overlaps with slots already added to this template
-    for (const existing of resolvedEntries) {
-      const existingOff = await Offering.findById(existing.offering);
-      const existingSlot = existingOff.slots.id(existing.slotId);
-
-      if (slotsClash(slot, existingSlot)) {
-        throw new AppError(`Slot ${slot.type} on ${slot.day} overlaps with another slot in the template`, 400);
-      }
-    }
-
-    // The course comes from the offering, never from the client
-    resolvedEntries.push({ offering: offering._id, course: offering.course, slotId: slot._id });
-  }
-
+  if (!mongoose.isValidObjectId(term)) throw new AppError('term must be a valid id', 400);
+  const resolvedEntries = await resolveEntries(entries, term);
   const template = await ScheduleTemplate.create({
-    major,
-    semester,
-    groupNumber,
-    term,
-    entries: resolvedEntries,
-    isPublished: false
+    major, semester, groupNumber, term, entries: resolvedEntries, isPublished: false,
   });
-
   res.status(201).json(template);
 };
-// @desc    Update a standard group schedule template
-// @route   PUT /api/schedules/templates/:id
+
+// @desc    Update a standard group schedule template (Req 29)
+// @route   PATCH /api/schedules/templates/:id
 export const updateTemplate = async (req, res) => {
   const template = await ScheduleTemplate.findById(req.params.id);
   if (!template) throw new AppError('Template not found', 404);
 
-  const assignedCount = await Schedule.countDocuments({ template: template._id });
+  const hasStudents = (await Schedule.countDocuments({ template: template._id })) > 0;
+  const { major, semester, groupNumber, term, isPublished, entries } = req.body;
 
-  if (assignedCount > 0) {
-    // If students are assigned, we cannot change the courses (slots)
-    // because that would break their existing processed schedules.
-    if (req.body.entries) {
-      throw new AppError('Cannot change slots or courses in a template that has assigned students', 400);
-    }
+  // isPublished must be a real true/false: the text "false" would otherwise slip past the lock below
+  if (isPublished !== undefined && typeof isPublished !== 'boolean') {
+    throw new AppError('isPublished must be true or false', 400);
+  }
+  if (term !== undefined && !mongoose.isValidObjectId(term)) {
+    throw new AppError('term must be a valid id', 400);
   }
 
-  const updatedTemplate = await ScheduleTemplate.findByIdAndUpdate(
-    req.params.id,
-    req.body,
-    { new: true, runValidators: true }
-  );
+  // Students already copied this template: its slots, term, major and semester are locked
+  if (hasStudents && (entries !== undefined || term !== undefined || major !== undefined || semester !== undefined)) {
+    throw new AppError('Students are assigned to this group, so its slots, term, major and semester cannot change', 400);
+  }
+  if (hasStudents && isPublished === false) {
+    throw new AppError('Students are assigned to this group, so it cannot be unpublished', 400);
+  }
 
-  res.json(updatedTemplate);
+  // Only these fields can be changed (anything else in the body is ignored)
+  if (major !== undefined) template.major = major;
+  if (semester !== undefined) template.semester = semester;
+  if (groupNumber !== undefined) template.groupNumber = groupNumber;
+  if (term !== undefined) template.term = term;
+  if (isPublished !== undefined) template.isPublished = isPublished;
+
+  // New slots get exactly the same checks as when creating.
+  // If only the term changed, the existing slots are re-checked against the new term.
+  if (entries !== undefined || term !== undefined) {
+    const toCheck = entries !== undefined
+      ? entries
+      : template.entries.map((e) => ({ offering: e.offering, slotId: e.slotId }));
+    template.entries = await resolveEntries(toCheck, template.term);
+  }
+
+  // Group numbers are unique per term + major + semester
+  const duplicate = await ScheduleTemplate.exists({
+    _id: { $ne: template._id },
+    term: template.term,
+    major: template.major,
+    semester: template.semester,
+    groupNumber: template.groupNumber,
+  });
+  if (duplicate) {
+    throw new AppError(`Group ${template.groupNumber} already exists for ${template.major} semester ${template.semester}`, 409);
+  }
+
+  await template.save(); // runs the model validation (bad major, semester out of range -> 400)
+  res.json(template);
 };
 
 // @desc    Assign a template to a student (Upsert)
