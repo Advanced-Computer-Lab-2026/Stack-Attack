@@ -3,13 +3,16 @@
 //
 // You normally don't edit this file: add your page to routes.jsx instead.
 
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { appRoutes, homePathFor } from './routes';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import NotFoundPage from './pages/NotFoundPage';
+import { applyPageMeta } from './lib/pageMeta';
 
 function Home() {
   const { user, loading } = useAuth();
@@ -17,16 +20,14 @@ function Home() {
   return <Navigate to={user ? homePathFor(user) : '/login'} replace />;
 }
 
-function NotFound() {
-  return (
-    <div className="card">
-      <h1>Page not found</h1>
-      <p className="muted">The page you are looking for does not exist.</p>
-    </div>
-  );
-}
-
 export default function App() {
+  const { pathname } = useLocation();
+
+  // a clear browser-tab title and search description for every page
+  useEffect(() => {
+    applyPageMeta(pathname);
+  }, [pathname]);
+
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -50,7 +51,7 @@ export default function App() {
             }
           />
         ))}
-        <Route path="*" element={<NotFound />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );
