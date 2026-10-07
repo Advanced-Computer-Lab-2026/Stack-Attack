@@ -23,3 +23,7 @@ export const getPreferenceOptions = () => api.get('/advising/students/me/prefere
 
 // body: { items: [{ kind, day | from + to | course + groupNumber, priority }], note }
 export const saveMyPreferences = (body) => api.put('/advising/students/me/preferences', body).then((r) => r.data);
+
+// Req 58: a student's saved preferences, as an advisor or coordinator sees them
+export const getStudentPreferences = (studentId) =>
+  api.get(`/advising/students/${studentId}/preferences`).then((r) => r.data);
