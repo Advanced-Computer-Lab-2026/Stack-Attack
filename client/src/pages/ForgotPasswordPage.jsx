@@ -142,10 +142,10 @@ export default function ForgotPasswordPage() {
           max-width: 400px;
           margin: 4rem auto;
           padding: 2rem;
-          background: white;
+          background: var(--color-surface);
           border-radius: 12px;
           box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-          border: 1px solid #eee;
+          border: 1px solid var(--color-border);
         }
         .auth-header {
           text-align: center;
@@ -154,10 +154,10 @@ export default function ForgotPasswordPage() {
         .auth-header h1 {
           margin-bottom: 0.5rem;
           font-size: 1.75rem;
-          color: #333;
+          color: var(--color-text);
         }
         .auth-header p {
-          color: #666;
+          color: var(--color-text-muted);
           font-size: 0.9rem;
         }
         .auth-form {
@@ -172,7 +172,7 @@ export default function ForgotPasswordPage() {
         }
         .forgot-link {
           font-size: 0.85rem;
-          color: #007bff;
+          color: var(--color-primary);
           text-decoration: none;
         }
         .forgot-link:hover {
@@ -194,8 +194,8 @@ export default function ForgotPasswordPage() {
         .success-icon {
           width: 48px;
           height: 48px;
-          background: #d4edda;
-          color: #28a745;
+          background: var(--color-success-soft);
+          color: var(--color-success);
           border-radius: 50%;
           display: flex;
           align-items: center;

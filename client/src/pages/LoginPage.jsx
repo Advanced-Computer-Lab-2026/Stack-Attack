@@ -85,10 +85,10 @@ export default function LoginPage() {
           max-width: 400px;
           margin: 4rem auto;
           padding: 2.5rem;
-          background: var(--bg-card, white);
+          background: var(--color-surface);
           border-radius: 12px;
           box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-          border: 1px solid var(--border-color, #eee);
+          border: 1px solid var(--border-color, var(--color-border));
         }
         .auth-header {
           text-align: center;
@@ -97,10 +97,10 @@ export default function LoginPage() {
         .auth-header h1 {
           margin-bottom: 0.5rem;
           font-size: 1.75rem;
-          color: var(--text-main, #333);
+          color: var(--text-main, var(--color-text));
         }
         .auth-header p {
-          color: var(--text-muted, #666);
+          color: var(--text-muted, var(--color-text-muted));
           font-size: 0.9rem;
         }
         .auth-form {
@@ -115,7 +115,7 @@ export default function LoginPage() {
         }
         .forgot-link {
           font-size: 0.85rem;
-          color: var(--primary-color, #007bff);
+          color: var(--primary-color, var(--color-primary));
           text-decoration: none;
         }
         .forgot-link:hover {

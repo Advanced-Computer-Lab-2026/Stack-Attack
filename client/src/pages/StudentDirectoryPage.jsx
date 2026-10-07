@@ -151,17 +151,17 @@ export default function StudentDirectoryPage() {
         .page-header h1 {
           margin: 0;
           font-size: 1.75rem;
-          color: #333;
+          color: var(--color-text);
         }
         .page-header .muted {
-          color: #666;
+          color: var(--color-text-muted);
           font-size: 0.9rem;
         }
         .controls-card {
-          background: white;
+          background: var(--color-surface);
           padding: 1.5rem;
           border-radius: 12px;
-          border: 1px solid #eee;
+          border: 1px solid var(--color-border);
           box-shadow: 0 2px 10px rgba(0,0,0,0.03);
           margin-bottom: 2rem;
         }
@@ -177,11 +177,11 @@ export default function StudentDirectoryPage() {
           gap: 1rem;
         }
         .table-card {
-          background: white;
+          background: var(--color-surface);
           border-radius: 12px;
-          border: 1px solid #eee;
+          border: 1px solid var(--color-border);
           box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-          overflow: hidden;
+          overflow-x: auto; /* wide table scrolls inside the card on phones */
         }
         .directory-table {
           width: 100%;
@@ -189,21 +189,21 @@ export default function StudentDirectoryPage() {
           text-align: left;
         }
         .directory-table th {
-          background: #f8f9fa;
+          background: var(--color-surface-muted);
           padding: 1rem;
           font-size: 0.85rem;
-          color: #666;
+          color: var(--color-text-muted);
           text-transform: uppercase;
-          border-bottom: 2px solid #eee;
+          border-bottom: 2px solid var(--color-border);
         }
         .directory-table td {
           padding: 1rem;
-          border-bottom: 1px solid #eee;
+          border-bottom: 1px solid var(--color-border);
           font-size: 0.9rem;
-          color: #333;
+          color: var(--color-text);
         }
         .directory-table tr:hover {
-          background: #fcfcfc;
+          background: var(--color-surface-muted);
         }
         .status-badge {
           padding: 2px 8px;
@@ -213,17 +213,17 @@ export default function StudentDirectoryPage() {
           text-transform: capitalize;
         }
         .status-badge.active {
-          background: #e7f5ff;
-          color: #007bff;
+          background: var(--color-primary-soft);
+          color: var(--color-primary);
         }
         .status-badge.warning {
-          background: #fff5f5;
-          color: #dc3545;
+          background: var(--color-danger-soft);
+          color: var(--color-danger);
         }
         .empty-state {
           text-align: center;
           padding: 3rem;
-          color: #999;
+          color: var(--color-text-muted);
         }
       `}</style>
     </div>

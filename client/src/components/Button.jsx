@@ -20,7 +20,7 @@ export default function Button({
 }) {
   const classes = ['btn', `btn-${variant}`, size === 'sm' ? 'btn-sm' : '', className].filter(Boolean).join(' ');
   return (
-    <button type={type} className={classes} disabled={disabled || loading} {...rest}>
+    <button type={type} className={classes} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
       {loading && <span className="spinner" aria-hidden="true" />}
       {children}
     </button>

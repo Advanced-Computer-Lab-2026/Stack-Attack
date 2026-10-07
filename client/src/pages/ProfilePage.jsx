@@ -324,11 +324,11 @@ export default function ProfilePage() {
         }
 
         .profile-hero {
-          background: white;
+          background: var(--color-surface);
           padding: 2.5rem;
           border-radius: 20px;
           box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-          border: 1px solid #eee;
+          border: 1px solid var(--color-border);
           margin-bottom: 2rem;
         }
 
@@ -347,7 +347,7 @@ export default function ProfilePage() {
         .profile-avatar {
           width: 100%;
           height: 100%;
-          background: linear-gradient(135deg, var(--primary-color, #007bff), #0056b3);
+          background: linear-gradient(135deg, var(--primary-color, var(--color-primary)), var(--color-primary-hover));
           color: white;
           border-radius: 50%;
           display: flex;
@@ -355,7 +355,7 @@ export default function ProfilePage() {
           justify-content: center;
           font-size: 2.5rem;
           font-weight: bold;
-          box-shadow: 0 6px 15px rgba(0,123,255,0.3);
+          box-shadow: 0 6px 15px rgba(15,118,110,0.3);
           overflow: hidden;
         }
 
@@ -397,7 +397,7 @@ export default function ProfilePage() {
         .hero-text h1 {
           margin: 0;
           font-size: 2rem;
-          color: #333;
+          color: var(--color-text);
         }
 
         .hero-meta {
@@ -409,8 +409,8 @@ export default function ProfilePage() {
 
         .role-badge {
           padding: 4px 12px;
-          background: #e9ecef;
-          color: #495057;
+          background: var(--color-border);
+          color: var(--color-text);
           border-radius: 20px;
           font-size: 0.8rem;
           font-weight: 600;
@@ -418,7 +418,7 @@ export default function ProfilePage() {
         }
 
         .email-text {
-          color: #888;
+          color: var(--color-text-muted);
           font-size: 0.9rem;
         }
 
@@ -445,17 +445,17 @@ export default function ProfilePage() {
         }
 
         .profile-card {
-          background: white;
+          background: var(--color-surface);
           padding: 1.75rem;
           border-radius: 16px;
-          border: 1px solid #eee;
+          border: 1px solid var(--color-border);
           box-shadow: 0 2px 10px rgba(0,0,0,0.03);
         }
 
         .profile-card h3 {
           margin: 0 0 1.5rem 0;
           font-size: 1.2rem;
-          color: #444;
+          color: var(--color-text);
           display: flex;
           align-items: center;
           gap: 0.5rem;
@@ -478,23 +478,23 @@ export default function ProfilePage() {
         }
 
         .info-item.read-only {
-          background: #fbfbfb;
-          border: 1px dashed #eee;
+          background: var(--color-surface-muted);
+          border: 1px dashed var(--color-border);
         }
 
         .info-item:hover {
-          background: #fcfcfc;
+          background: var(--color-surface-muted);
         }
 
         .info-item .label {
-          color: #999;
+          color: var(--color-text-muted);
           font-size: 0.8rem;
           text-transform: uppercase;
           letter-spacing: 0.5px;
         }
 
         .info-item .value {
-          color: #333;
+          color: var(--color-text);
           font-weight: 600;
           font-size: 1rem;
         }
@@ -504,8 +504,8 @@ export default function ProfilePage() {
           top: 0.5rem;
           right: 0.5rem;
           font-size: 0.6rem;
-          background: #eee;
-          color: #aaa;
+          background: var(--color-border);
+          color: var(--color-border-strong);
           padding: 2px 6px;
           border-radius: 4px;
           text-transform: uppercase;
@@ -514,16 +514,16 @@ export default function ProfilePage() {
 
         .form-error {
           margin-top: 1rem;
-          color: #dc3545;
+          color: var(--color-danger);
           font-size: 0.9rem;
           text-align: center;
         }
 
         .nav-card {
-          background: white;
+          background: var(--color-surface);
           padding: 1.5rem;
           border-radius: 16px;
-          border: 1px solid #eee;
+          border: 1px solid var(--color-border);
           box-shadow: 0 4px 12px rgba(0,0,0,0.05);
           position: sticky;
           top: 2rem;
@@ -532,7 +532,7 @@ export default function ProfilePage() {
         .nav-card h3 {
           margin: 0 0 1.25rem 0;
           font-size: 1.1rem;
-          color: #444;
+          color: var(--color-text);
           display: flex;
           align-items: center;
           gap: 0.5rem;
@@ -549,8 +549,8 @@ export default function ProfilePage() {
           align-items: center;
           padding: 0.75rem 1rem;
           text-decoration: none;
-          color: #555;
-          background: #f8f9fa;
+          color: var(--color-text-muted);
+          background: var(--color-surface-muted);
           border-radius: 10px;
           transition: all 0.2s ease;
           font-size: 0.9rem;
@@ -558,7 +558,7 @@ export default function ProfilePage() {
         }
 
         .nav-item:hover {
-          background: var(--primary-color, #007bff);
+          background: var(--primary-color, var(--color-primary));
           color: white;
           transform: translateX(5px);
         }

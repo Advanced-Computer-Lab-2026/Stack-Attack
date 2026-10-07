@@ -1,7 +1,11 @@
-// PagePlaceholder.jsx — temporary content for pages nobody has built yet
+// PagePlaceholder.jsx — friendly "coming soon" state for pages not built yet
 // Owner: Whole team (shared)
 //
 // Delete the <PagePlaceholder /> from your page as soon as you start it.
+// Users only see a short "on its way" message. The owner and the to-do list
+// are shown to the team in development only (npm run dev), never in a build.
+
+const WEEK = ['on', '', 'on', '', 'on', '', 'on', 'next', 'on', '', 'on', '', '', 'on', ''];
 
 export default function PagePlaceholder({ title, owner, requirements = [] }) {
   return (
@@ -9,19 +13,33 @@ export default function PagePlaceholder({ title, owner, requirements = [] }) {
       <div className="page-header">
         <div>
           <h1>{title}</h1>
-          <p className="subtitle">Not built yet · {owner}</p>
+          <p className="subtitle">This part of the system is still being built.</p>
         </div>
       </div>
-      {requirements.length > 0 && (
-        <div className="card">
-          <h2>To do on this page</h2>
-          <ul>
-            {requirements.map((r) => (
-              <li key={r}>{r}</li>
+      <div className="card">
+        <div className="soon">
+          <div className="hero-week" aria-hidden="true">
+            {WEEK.map((cell, i) => (
+              <i key={i} className={cell || undefined} />
             ))}
-          </ul>
+          </div>
+          <div>
+            <h2>Coming soon</h2>
+            <p>{title} is on its way. Check back after the next update.</p>
+          </div>
         </div>
-      )}
+
+        {import.meta.env.DEV && requirements.length > 0 && (
+          <details className="dev-notes">
+            <summary>Team notes (only visible in development){owner ? ` · ${owner}` : ''}</summary>
+            <ul>
+              {requirements.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
     </>
   );
 }
