@@ -385,6 +385,10 @@ export const getStudentSchedule = async (req, res) => {
 // @desc    Get templates available for swap (same course set)
 // @route   GET /api/schedules/swap-groups
 export const getSwapGroups = async (req, res) => {
+  if (req.user.studentType !== STUDENT_TYPES.NORMAL) {
+    throw new AppError('Only normal students can swap groups', 403);
+  }
+
   const currentTerm = await Term.findOne({ isCurrent: true });
   if (!currentTerm) throw new AppError('No active academic term found', 404);
 
