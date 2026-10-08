@@ -1306,3 +1306,86 @@ button.tt-slot:active { transform: scale(0.98); }
 :root:not([data-theme='dark']) .home-hero .eyebrow-date { color: var(--hero-muted); border-left-color: rgba(255, 255, 255, 0.25); }
 :root:not([data-theme='dark']) .home-hero .btn-secondary { background: rgba(255, 255, 255, 0.12); color: var(--hero-text); }
 :root:not([data-theme='dark']) .home-hero .btn-secondary:hover { background: rgba(255, 255, 255, 0.2); color: var(--hero-text); }
+
+/* =====================================================================
+   Background: the same as the login page (styles/auth-theme.css)
+   light = warm beige with cream cards · dark = space grey
+   The moving gradient is no longer used; a still backdrop with a faint dot
+   texture sits behind every page instead (App.jsx → .site-backdrop).
+   ===================================================================== */
+:root {
+  --color-bg: #efe6d6;
+  --color-surface: #fbf8f1;
+  --color-surface-muted: #f3ede1;
+  --color-border: #e2d8c6;
+  --color-border-strong: #cdbfa8;
+  --input-bg: #ffffff;
+  --table-bg: #fbf8f1;
+  --table-head-bg: #efe6d6;
+  --row-hover: #f6efe2;
+  --panel-bg: #fbf8f1;
+  --band: none;
+  --mark-bg: linear-gradient(140deg, #fbf8f1, #efe6d6);
+}
+:root[data-theme='dark'] {
+  --color-bg: #2f3136;
+  --color-surface: #3a3d44;
+  --color-surface-muted: #44474f;
+  --color-border: rgba(239, 230, 214, 0.12);
+  --color-border-strong: rgba(239, 230, 214, 0.28);
+  --input-bg: rgba(47, 49, 54, 0.7);
+  --table-bg: rgba(47, 49, 54, 0.55);
+  --table-head-bg: rgba(239, 230, 214, 0.06);
+  --row-hover: rgba(239, 230, 214, 0.05);
+  --panel-bg: rgba(58, 61, 68, 0.98);
+  --sidebar-bg: #2a2c31;
+  --navbar-bg: rgba(42, 44, 49, 0.82);
+  --navbar-bg-scrolled: rgba(42, 44, 49, 0.96);
+  --band: none;
+}
+.site-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background: var(--color-bg);
+}
+.site-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(93, 88, 80, 0.16) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 70%);
+  mask-image: linear-gradient(to bottom, #000, transparent 70%);
+}
+:root[data-theme='dark'] .site-backdrop {
+  background: radial-gradient(120% 80% at 100% 100%, #3a3d44, var(--color-bg) 60%);
+}
+:root[data-theme='dark'] .site-backdrop::after { background-image: radial-gradient(rgba(239, 230, 214, 0.1) 1px, transparent 1.2px); }
+@media print { .site-backdrop { display: none; } }
+
+/* Aether Flow particles behind every page (components/SiteBackground.jsx) */
+.site-aether { position: fixed; inset: 0; z-index: -2; width: 100vw; height: 100vh; display: block; }
+@media print { .site-aether { display: none; } }
+
+/* dark mode: colour on top of the space grey (crimson, violet, teal, gold) */
+:root[data-theme='dark'] {
+  --color-bg: #25272c;
+  --color-surface: rgba(52, 54, 62, 0.92);
+  --sidebar-bg: linear-gradient(180deg, #2e2230 0%, #26272d 45%, #1f2a2e 100%);
+  --sidebar-active-bg: linear-gradient(90deg, rgba(193, 18, 31, 0.32), rgba(124, 77, 255, 0.22));
+  --navbar-bg: rgba(37, 39, 44, 0.72);
+  --navbar-bg-scrolled: rgba(37, 39, 44, 0.94);
+  --color-primary: #b9a2ff;
+  --color-primary-hover: #d3c4ff;
+  --color-primary-soft: rgba(124, 77, 255, 0.2);
+  --indicator-bg: rgba(124, 77, 255, 0.22);
+  --avatar-bg: linear-gradient(135deg, #ff6b7a, #b18cff 55%, #4fd1c5);
+  --hero-student: linear-gradient(120deg, rgba(193, 18, 31, 0.38), rgba(124, 77, 255, 0.18) 55%, var(--color-surface));
+  --hero-advisor: linear-gradient(120deg, rgba(124, 77, 255, 0.34), rgba(32, 178, 170, 0.16) 55%, var(--color-surface));
+  --hero-coordinator: linear-gradient(120deg, rgba(32, 178, 170, 0.3), rgba(226, 178, 60, 0.16) 55%, var(--color-surface));
+  --hero-admin: linear-gradient(120deg, rgba(226, 178, 60, 0.3), rgba(193, 18, 31, 0.18) 55%, var(--color-surface));
+}
+:root[data-theme='dark'] .card,
+:root[data-theme='dark'] .stat { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }

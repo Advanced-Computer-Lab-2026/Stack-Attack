@@ -12,8 +12,8 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import NotFoundPage from './pages/NotFoundPage';
-import LiveBackground from './components/LiveBackground';
 import { applyPageMeta } from './lib/pageMeta';
+import SiteBackground from './components/SiteBackground';
 
 function Home() {
   const { user, loading } = useAuth();
@@ -31,7 +31,9 @@ export default function App() {
 
   return (
     <>
-    <LiveBackground />
+    {/* moving Aether Flow particles: beige (light) / space grey (dark), like the login page.
+        The login pages have their own theme, so it isn't drawn there. */}
+    {!['/login', '/forgot-password'].includes(pathname) && <SiteBackground />}
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />

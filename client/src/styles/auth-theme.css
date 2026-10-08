@@ -1,0 +1,120 @@
+/* auth-theme.css — the login pages' own theme (components/AuthLayout.jsx)
+   Owner: Member 2 — Login & Accounts
+
+   Independent of the app's light / dark mode: every colour token the shared
+   classes use (.input, .btn, .alert, .field) is set again inside .auth-theme,
+   so the login looks the same in both modes.
+   Space grey panel + warm beige page. Text contrast (WCAG AA) checked:
+   ink on card 13.3:1 · muted on card 6.7:1 · beige on space grey 10.5:1 · white on red 6.2:1 */
+
+.auth-theme {
+  /* palette */
+  --auth-beige: #efe6d6;
+  --auth-card: #fbf8f1;
+  --auth-grey: #2f3136;
+  --auth-grey-2: #3a3d44;
+  --auth-ink: #2b2b2f;
+  --auth-muted: #5d5850;
+  --auth-red: #c1121f;
+  --auth-gold: #e2b23c;
+
+  /* the shared tokens, fixed for these pages only */
+  color-scheme: light;
+  --color-bg: var(--auth-beige);
+  --color-surface: var(--auth-card);
+  --color-surface-muted: #f3ede1;
+  --color-border: #e2d8c6;
+  --color-border-strong: #cdbfa8;
+  --color-input-border: #7d766b;
+  --color-text: var(--auth-ink);
+  --color-text-muted: var(--auth-muted);
+  --color-heading: #232327;
+  --color-primary: #a30f1a;
+  --color-primary-hover: #7f0b14;
+  --color-primary-soft: #f6e3e1;
+  --color-accent: var(--auth-red);
+  --color-accent-hover: #9b0e19;
+  --color-danger: #9b1020;
+  --color-danger-strong: var(--auth-red);
+  --color-danger-soft: #f8e0e2;
+  --color-success: #2f5418;
+  --color-success-soft: #eaf7dc;
+  --input-bg: #ffffff;
+  --btn-glow: 0 10px 22px -12px rgba(193, 18, 31, 0.8);
+  --focus-ring: 0 0 0 2px var(--auth-card), 0 0 0 4px var(--auth-gold);
+  /* older token names the page styles read */
+  --text-main: var(--auth-ink);
+  --text-muted: var(--auth-muted);
+  --primary-color: #a30f1a;
+  --border-color: #e2d8c6;
+
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--auth-beige);
+  color: var(--auth-ink);
+}
+
+/* ---- space-grey panel ---- */
+.auth-panel {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 48px;
+  background: radial-gradient(120% 80% at 100% 100%, var(--auth-grey-2), var(--auth-grey) 60%);
+  color: var(--auth-beige);
+}
+.auth-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(239, 230, 214, 0.12) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(135deg, #000, transparent 70%);
+  mask-image: linear-gradient(135deg, #000, transparent 70%);
+  pointer-events: none;
+}
+.auth-panel > * { position: relative; z-index: 1; }
+.auth-panel-brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+.auth-panel-brand img { padding: 5px; border-radius: 12px; background: var(--auth-beige); }
+.auth-panel h2 { margin: 28px 0 0; font-family: var(--font-display); font-size: 44px; line-height: 1.08; font-weight: 600; color: #fff; }
+.auth-panel h2 em { font-style: normal; color: var(--auth-gold); }
+.auth-panel p { max-width: 38ch; margin: 16px 0 0; color: #b8b2a6; font-size: 16px; }
+.auth-panel small { color: #b8b2a6; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+.auth-panel-week { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-width: 320px; }
+.auth-panel-week i { height: 24px; border-radius: 6px; background: rgba(239, 230, 214, 0.08); }
+.auth-panel-week i.r { background: var(--auth-red); }
+.auth-panel-week i.g { background: var(--auth-gold); }
+@media (prefers-reduced-motion: no-preference) {
+  .auth-panel-week i.r, .auth-panel-week i.g { animation: auth-slot 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+  .auth-panel-week i:nth-child(3n) { animation-delay: 120ms; }
+  .auth-panel-week i:nth-child(3n + 1) { animation-delay: 240ms; }
+}
+@keyframes auth-slot { from { opacity: 0; transform: scale(0.6); } }
+
+/* ---- beige side with the form ---- */
+.auth-side-form { display: grid; place-items: center; padding: 32px 16px; }
+.auth-theme .auth-card {
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
+  padding: 40px 36px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--auth-card);
+  box-shadow: 0 30px 60px -30px rgba(47, 49, 54, 0.45);
+}
+.auth-theme .auth-header h1 { color: var(--color-heading); }
+.auth-theme a { color: var(--color-primary); }
+
+@media (max-width: 860px) {
+  .auth-theme { grid-template-columns: 1fr; }
+  .auth-panel { display: none; }
+  .auth-theme .auth-card { padding: 32px 22px; }
+}

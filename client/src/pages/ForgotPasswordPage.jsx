@@ -4,6 +4,7 @@ import { forgotPassword, resetPassword } from '../services/authApi';
 import FormInput from '../components/FormInput';
 import Button from '../components/Button';
 import { getErrorMessage } from '../services/api';
+import AuthLayout from '../components/AuthLayout';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -54,7 +55,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="app-main">
+    <AuthLayout>
       <div className="auth-card">
         <div className="auth-header">
           <h1>Reset Password</h1>
@@ -205,6 +206,6 @@ export default function ForgotPasswordPage() {
           margin-bottom: 0.5rem;
         }
       `}</style>
-    </main>
+    </AuthLayout>
   );
 }

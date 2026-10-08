@@ -5,6 +5,7 @@ import { homePathFor } from '../routes';
 import FormInput from '../components/FormInput';
 import Button from '../components/Button';
 import { getErrorMessage } from '../services/api';
+import AuthLayout from '../components/AuthLayout';
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -40,7 +41,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="app-main">
+    <AuthLayout>
       <div className="auth-card">
         <div className="auth-header">
           <h1>Welcome Back</h1>
@@ -128,6 +129,6 @@ export default function LoginPage() {
           margin-top: 1rem;
         }
       `}</style>
-    </main>
+    </AuthLayout>
   );
 }
