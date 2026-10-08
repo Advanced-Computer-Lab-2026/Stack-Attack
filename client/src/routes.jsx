@@ -38,7 +38,7 @@ export const appRoutes = [
   { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps' },
   { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences' },
   { path: '/academic-history', element: <AcademicHistoryPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Academic history' },
-  { path: '/wallet', element: <PaymentsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Wallet' },
+  { path: '/wallet', element: <PaymentsPage />, roles: ['student'], nav: 'Wallet' }, // Req 89: every student has a wallet
 
   // ----- advisors & coordinators -----
   { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students' },
