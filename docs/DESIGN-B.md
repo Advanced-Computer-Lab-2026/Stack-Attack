@@ -147,6 +147,7 @@ Density: tables use the comfortable mode (16px row padding); compact pages can d
 | 2 | Home hero (`HomePage.jsx`) | every block on every page faded up | Preventing a jarring change | Once a visit | Only the hero rises in (420ms ease-out); other pages appear instantly |
 | 3 | Stat numbers | "…" swapped to the number | State indication | Occasional | 240ms fade + 4px rise when the value arrives |
 | 4 | Alerts | appear in place | Feedback | Occasional | 300ms slide-in, announced to screen readers, scrolled into view |
+| 5 | Home hero background | static gradient | Delight (seen once per visit) | Once a visit | Slow animated gradient (speed 6 of 100); still under reduced motion |
 
 Rejected on purpose:
 - **Sidebar link hover/press:** used tens of times a day; motion would only slow it down.
@@ -181,5 +182,12 @@ Recommended next, not installed yet (each needs a team decision):
   instead of `next/link`, props for text/link/highlighted days (today and the advising
   deadline instead of random days), fixed the empty cells before the 1st, no button inside
   the card link, fits phones. Its indigo classes follow our crimson through `tailwind.css`.
+- `components/ui/animated-gradient.tsx`: slow WebGL gradient behind the Home hero, in cream,
+  orange and crimson tints (deep slate tints in dark mode). It stands still for people who ask
+  their system for reduced motion, and the hero's normal background shows if WebGL is missing.
+  The hero needs `isolation: isolate` so the gradient's `z-index: -1` stays inside it.
+- `components/ui/shiny-button.tsx`: the main action in the Home hero (slate with an orange
+  shine; crimson in dark mode, see `.shiny-cta.brand`). Adapted: plain `<style>` instead of the
+  Next.js-only `<style jsx>`, and no Inter font import.
 - Looked at for reference (not installed): uiable "Sidebar 1", unlumen "Animated Sidebar",
   cnippet "Empty" empty-state block.

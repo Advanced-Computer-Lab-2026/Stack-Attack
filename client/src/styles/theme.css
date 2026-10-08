@@ -964,6 +964,26 @@ select.input option { background: var(--color-surface); color: var(--color-text)
 
 /* ---------- 404 page ---------- */
 
+/* Home hero: the animated gradient (components/ui/animated-gradient) sits behind the text.
+   isolation keeps its z-index: -1 inside the hero instead of under the hero's background. */
+.home-hero { isolation: isolate; }
+.hero-gradient canvas { opacity: 0.95; }
+
+/* the shiny button (components/ui/shiny-button) in our colours and font */
+.shiny-cta.brand {
+  --shiny-cta-bg: #22333b;
+  --shiny-cta-bg-subtle: #33474f;
+  --shiny-cta-fg: #fdf0d5;
+  --shiny-cta-highlight: #fb8b24;
+  --shiny-cta-highlight-subtle: #ffd6a8;
+  padding: 14px 28px;
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 700;
+}
+.shiny-cta.brand:focus-visible { outline: none; box-shadow: var(--focus-ring), inset 0 0 0 1px var(--shiny-cta-bg-subtle); }
+:root[data-theme='dark'] .shiny-cta.brand { --shiny-cta-bg: #c1121f; --shiny-cta-bg-subtle: #d6303c; --shiny-cta-fg: #ffffff; }
+
 .home-calendar { margin-bottom: var(--space-5); }
 .home-calendar h2 { color: var(--color-heading); }
 .home-calendar a:hover { text-decoration: none; }

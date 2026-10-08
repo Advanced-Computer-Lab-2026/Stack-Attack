@@ -5,13 +5,15 @@
 // numbers and its own checklist. Each number loads on its own, so one failing
 // call shows "—" instead of breaking the page.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { navLinksFor } from '../routes';
 import Icon from '../components/Icons';
 import { NAV_ICONS } from '../components/Navbar';
-import { LiquidButton } from '@/components/ui/liquid-glass-button';
+import { ShinyButton } from '@/components/ui/shiny-button';
+import AnimatedGradient from '@/components/ui/animated-gradient';
+import { getTheme } from '../theme';
 import { Calendar } from '@/components/ui/calendar';
 import { getMyNotifications } from '../services/notificationApi';
 import { getMyWallet } from '../services/paymentApi';
@@ -56,6 +58,44 @@ const ROLE_HOME = {
     checklist: ['Set the current term and its advising deadline', 'Keep the course catalogue up to date', 'Publish offerings so coordinators can build groups'],
   },
 };
+
+// The hero's moving background: soft cream, orange and crimson tints (light)
+// or deep slate tints (dark), slow, and still for people who ask their system
+// for reduced motion. Kept light enough that the hero text stays readable.
+function useHeroGradient() {
+  const [theme, setThemeState] = useState(getTheme);
+  const [reduce, setReduce] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    const onTheme = (e) => setThemeState(e.detail);
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotion = () => setReduce(mq.matches);
+    window.addEventListener('themechange', onTheme);
+    mq.addEventListener('change', onMotion);
+    return () => {
+      window.removeEventListener('themechange', onTheme);
+      mq.removeEventListener('change', onMotion);
+    };
+  }, []);
+  return useMemo(
+    () => ({
+      preset: 'custom',
+      ...(theme === 'dark'
+        ? { color1: '#1a282f', color2: '#3a2326', color3: '#2b2a1f' }
+        : { color1: '#fdf0d5', color2: '#ffe0c2', color3: '#fde3df' }),
+      rotation: -20,
+      proportion: 45,
+      scale: 0.6,
+      speed: reduce ? 0 : 6,
+      distortion: 8,
+      swirl: 55,
+      swirlIterations: 6,
+      softness: 100,
+      shape: 'Checks',
+      shapeSize: 30,
+    }),
+    [theme, reduce]
+  );
+}
 
 function greeting() {
   const h = new Date().getHours();
@@ -106,6 +146,7 @@ export default function HomePage() {
   const isAdvisingStudent = role === 'student' && user.studentType === 'advising';
   const key = role === 'student' ? (isAdvisingStudent ? 'advising' : 'normal') : role;
   const copy = ROLE_HOME[key] || ROLE_HOME.normal;
+  const heroGradient = useHeroGradient();
 
   const notifications = useValue(() => getMyNotifications({ limit: 4 }));
   const wallet = useValue(getMyWallet, isAdvisingStudent);
@@ -133,6 +174,7 @@ export default function HomePage() {
   return (
     <>
       <section className="home-hero" data-role={key === 'normal' || key === 'advising' ? 'student' : key} aria-labelledby="home-title">
+        <AnimatedGradient config={heroGradient} className="hero-gradient" />
         <div>
           <p className="eyebrow">
             <span>{roleLabel}</span>
@@ -143,9 +185,9 @@ export default function HomePage() {
           </h1>
           <p className="home-hero-lead">{copy.lead}</p>
           <div className="home-hero-actions">
-            <LiquidButton size="xl" className="liquid-cta" onClick={() => navigate(copy.primary.to)}>
+            <ShinyButton className="brand" onClick={() => navigate(copy.primary.to)}>
               {copy.primary.label}
-            </LiquidButton>
+            </ShinyButton>
             <Link to={copy.secondary.to} className="btn btn-secondary">
               {copy.secondary.label}
             </Link>
