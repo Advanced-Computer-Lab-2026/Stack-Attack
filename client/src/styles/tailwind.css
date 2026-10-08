@@ -41,10 +41,10 @@
   --color-bg-primary: var(--color-surface);
   --text-md: 1rem;
 
-  /* the calendar's indigo follows our purple */
-  --color-indigo-100: #ede9fe;
-  --color-indigo-400: #a78bfa;
-  --color-indigo-500: var(--brand-purple);
-  --color-indigo-600: #6d28d9;
-  --color-indigo-900: #3b1f7a;
+  /* the calendar's indigo follows our crimson */
+  --color-indigo-100: #fde3df;
+  --color-indigo-400: #fb8b24;
+  --color-indigo-500: var(--brand-crimson);
+  --color-indigo-600: #970d18;
+  --color-indigo-900: #4a070c;
 }

@@ -1,4 +1,4 @@
-# Design B: "Campus Bloom" (front-end design guide)
+# Design B: "Campus Ember" (front-end design guide)
 
 Owner: Whole team (shared). Branch: `design/b`. Everything here is already built into
 `client/src/styles/theme.css` (tokens) and the shared components; this file explains
@@ -16,8 +16,8 @@ connector. The arena skill was skipped on purpose (cost).
    page with a wall of settings or a long table. *Trade-off:* less room for "nice to know" data.
 2. **One role, one home.** Students, advisors, coordinators and admins each get a home made
    for their job, with their own main action. *Don't:* show a student a link they can't open.
-3. **Calm by default, colour with a job.** Purple = action, light blue = information,
-   red = "look here" (today, deadlines, the page you're on, unread). *Don't:* use red to
+3. **Calm by default, colour with a job.** Crimson = action, orange = "look here" (today,
+   deadlines, the page you're on, unread), light green = done or fresh. *Don't:* use orange to
    decorate. *Trade-off:* fewer "fun" colour moments in exchange for colour that means something.
 4. **Readable for everyone.** Every text colour pair passes WCAG AA, form fields have 3:1
    borders, focus is always visible, nothing scrolls sideways on a 400px phone.
@@ -26,101 +26,88 @@ connector. The arena skill was skipped on purpose (cost).
 
 ## 2. Colour system
 
-Light mode: white surfaces on `#fbfbfe`, one soft colour band across the top of the page
-(purple, red and light blue fading out). Nothing moves in the background; this is
-deliberately different from Design A's drifting blobs, grid and flowing lines.
+Palette: crimson `#c1121f`, cream `#fdf0d5`, orange `#fb8b24`, light green `#b5e48c`,
+dark slate `#22333b`. Light mode is warm cream with white cards and a light cream sidebar;
+one soft crimson, orange and green band sits across the top of the page and never moves.
+Dark mode is deep slate with cream text.
 
 | Role | Light | Dark | Used for |
 | --- | --- | --- | --- |
-| Action | `#7c3aed` purple (white text 5.7:1) | same | main buttons, active nav icon |
-| Links / focus | `#6d28d9` (7.1:1 on white) | `#c4b5fd` | links, focus ring |
-| Information | `#023e8a` deep blue on `#e0f4fb` | `#8fdcf0` | info alerts, tutorial badges |
-| Highlight | `#e11d48` red (marks); `#be123c` red text (6.3:1) | `#fb7185` / `#fda4af` | today, deadlines, active page marker, unread counts |
-| Decoration only | `#48cae4` light blue, `#cdb4db` lilac | same | illustration slots, tints, avatars |
-| Headings | `#2e1065` deep purple (15:1) | `#f6f2ff` | h1-h3 |
-| Body / muted | `#1f1836` / `#564f73` (6.7:1) | `#f1edfb` / `#b3aacb` | text |
-| Success / warning / error | `#166534` / `#7c4a03` / `#b42330` on their soft tints | `#86efac` / `#f6c86c` / `#fca5a5` | alerts, badges |
-| Form field border | `#8a81ab` (3.6:1) | 45% lilac | inputs, selects |
+| Action | `#c1121f` crimson (white text 6.4:1) | same | main buttons, active nav icon, links |
+| Highlight | `#fb8b24` orange, always with slate text (5.9:1) | same | today, deadlines, unread counts, active-page marker |
+| Fresh / done | `#b5e48c` light green fills; `#2f5418` green text | `#b5e48c` | success, illustration slots, avatars |
+| Text and headings | `#22333b` slate (12:1 on cream); muted `#4f5d63` (5.9:1 on cream) | `#fdf0d5` / `#c9bea6` | all text |
+| Information | slate on `#e7edef` | `#c3d3da` | info alerts |
+| Warning | `#874000` on `#feead3` | `#fdb36f` | warnings |
+| Error | `#8e0c16` on `#fbe0e0` (darker than the action crimson, always with an icon and words) | `#ff9aa1` | errors |
+| Background | `#fdf0d5` cream; cards `#ffffff` | `#121c21` / `#1a282f` | page, cards |
+| Form field border | `#8c7a55` (3:1+ on white and cream) | 45% cream | inputs, selects |
 
-Red is a highlight, errors are a different, darker red (`#b42330`) and always come with an
-icon and words, so colour is never the only signal.
+Orange and light green are never used as text on white or cream (they're too light);
+they are fills with slate text on top.
 
 ### Tonal scales (for new components)
 
-**Purple** (base #7c3aed)
+**Crimson** (base #c1121f)
 
 | Step | Hex | Contrast with white |
 | --- | --- | --- |
-| 50 | `#f8f5fe` | 1.1:1 |
-| 100 | `#efe7fd` | 1.2:1 |
-| 200 | `#ddccfa` | 1.5:1 |
-| 300 | `#c4a6f7` | 2.1:1 |
-| 400 | `#a375f2` | 3.3:1 |
-| 500 | `#7c3aed` | 5.7:1 |
-| 600 | `#6931c8` | 7.3:1 |
-| 700 | `#572aa7` | 9.2:1 |
-| 800 | `#462286` | 11.5:1 |
-| 900 | `#371b6a` | 13.7:1 |
+| 50 | `#fcf3f4` | 1.1:1 |
+| 100 | `#f8e3e4` | 1.2:1 |
+| 200 | `#efc1c5` | 1.6:1 |
+| 300 | `#e3949a` | 2.3:1 |
+| 400 | `#d45962` | 3.9:1 |
+| 500 | `#c1121f` | 6.2:1 |
+| 600 | `#a2141f` | 7.9:1 |
+| 700 | `#861520` | 9.8:1 |
+| 800 | `#6a1720` | 12.0:1 |
+| 900 | `#511820` | 14.0:1 |
 
-**Light blue** (base #48cae4)
-
-| Step | Hex | Contrast with white |
-| --- | --- | --- |
-| 50 | `#f6fcfe` | 1.0:1 |
-| 100 | `#e9f9fc` | 1.1:1 |
-| 200 | `#cff1f8` | 1.2:1 |
-| 300 | `#ade7f3` | 1.4:1 |
-| 400 | `#7fdaec` | 1.6:1 |
-| 500 | `#48cae4` | 1.9:1 |
-| 600 | `#3ea7c1` | 2.8:1 |
-| 700 | `#3589a1` | 4.0:1 |
-| 800 | `#2c6a82` | 6.0:1 |
-| 900 | `#244f67` | 8.8:1 |
-
-**Red** (base #e11d48)
+**Orange** (base #fb8b24)
 
 | Step | Hex | Contrast with white |
 | --- | --- | --- |
-| 50 | `#fef4f6` | 1.1:1 |
-| 100 | `#fbe4e9` | 1.2:1 |
-| 200 | `#f7c4cf` | 1.5:1 |
-| 300 | `#f299ad` | 2.1:1 |
-| 400 | `#ea617f` | 3.2:1 |
-| 500 | `#e11d48` | 4.7:1 |
-| 600 | `#bb1a41` | 6.3:1 |
-| 700 | `#9a173a` | 8.2:1 |
-| 800 | `#781434` | 10.8:1 |
-| 900 | `#5b112e` | 13.4:1 |
+| 50 | `#fff9f4` | 1.0:1 |
+| 100 | `#fff1e5` | 1.1:1 |
+| 200 | `#fee1c6` | 1.3:1 |
+| 300 | `#fdcb9c` | 1.5:1 |
+| 400 | `#fcae66` | 1.8:1 |
+| 500 | `#fb8b24` | 2.4:1 |
+| 600 | `#d17723` | 3.3:1 |
+| 700 | `#ac6523` | 4.5:1 |
+| 800 | `#865422` | 6.4:1 |
+| 900 | `#664422` | 8.7:1 |
 
-**Deep blue** (base #023e8a)
-
-| Step | Hex | Contrast with white |
-| --- | --- | --- |
-| 50 | `#f2f5f9` | 1.1:1 |
-| 100 | `#e1e8f1` | 1.2:1 |
-| 200 | `#bdcde1` | 1.6:1 |
-| 300 | `#8da8ca` | 2.4:1 |
-| 400 | `#4e78ad` | 4.6:1 |
-| 500 | `#023e8a` | 10.2:1 |
-| 600 | `#053577` | 11.8:1 |
-| 700 | `#072c66` | 13.5:1 |
-| 800 | `#092455` | 15.1:1 |
-| 900 | `#0b1d46` | 16.4:1 |
-
-**Lilac** (base #cdb4db)
+**Light green** (base #b5e48c)
 
 | Step | Hex | Contrast with white |
 | --- | --- | --- |
-| 50 | `#fcfbfd` | 1.0:1 |
-| 100 | `#f9f6fb` | 1.1:1 |
-| 200 | `#f2ecf6` | 1.2:1 |
-| 300 | `#e8ddef` | 1.3:1 |
-| 400 | `#dccae6` | 1.5:1 |
-| 500 | `#cdb4db` | 1.9:1 |
-| 600 | `#ab95b9` | 2.7:1 |
-| 700 | `#8d7a9b` | 3.9:1 |
-| 800 | `#6e5f7e` | 5.8:1 |
-| 900 | `#544763` | 8.5:1 |
+| 50 | `#fbfef9` | 1.0:1 |
+| 100 | `#f6fcf1` | 1.0:1 |
+| 200 | `#ecf8e1` | 1.1:1 |
+| 300 | `#def3cb` | 1.2:1 |
+| 400 | `#cbecae` | 1.3:1 |
+| 500 | `#b5e48c` | 1.5:1 |
+| 600 | `#98c079` | 2.1:1 |
+| 700 | `#7ea068` | 3.0:1 |
+| 800 | `#648056` | 4.4:1 |
+| 900 | `#4d6448` | 6.5:1 |
+
+**Slate** (base #22333b)
+
+| Step | Hex | Contrast with white |
+| --- | --- | --- |
+| 50 | `#f4f5f5` | 1.1:1 |
+| 100 | `#e4e7e7` | 1.2:1 |
+| 200 | `#c6cacc` | 1.7:1 |
+| 300 | `#9ca3a7` | 2.6:1 |
+| 400 | `#647076` | 5.1:1 |
+| 500 | `#22333b` | 13.1:1 |
+| 600 | `#1f2f36` | 13.8:1 |
+| 700 | `#1d2b32` | 14.5:1 |
+| 800 | `#1a282e` | 15.1:1 |
+| 900 | `#18242a` | 15.9:1 |
+
 
 Rule of thumb: a step with 4.5:1 or more works as text on white, or as a fill behind white
 text; lower steps are backgrounds and decoration.
@@ -193,6 +180,6 @@ Recommended next, not installed yet (each needs a team decision):
 - `components/ui/calendar.tsx`: "This month" card on Home. Adapted: react-router `Link`
   instead of `next/link`, props for text/link/highlighted days (today and the advising
   deadline instead of random days), fixed the empty cells before the 1st, no button inside
-  the card link, fits phones. Its indigo classes follow our purple through `tailwind.css`.
+  the card link, fits phones. Its indigo classes follow our crimson through `tailwind.css`.
 - Looked at for reference (not installed): uiable "Sidebar 1", unlumen "Animated Sidebar",
   cnippet "Empty" empty-state block.

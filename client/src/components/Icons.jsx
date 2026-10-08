@@ -46,11 +46,11 @@ export function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
       <svg viewBox="0 0 32 32" focusable="false">
-        <rect x="4" y="5" width="24" height="6" rx="3" fill="#7c3aed" />
-        <rect x="4" y="13" width="15" height="6" rx="3" fill="#48cae4" />
-        <rect x="21" y="13" width="7" height="6" rx="3" fill="#cdb4db" />
-        <rect x="4" y="21" width="9" height="6" rx="3" fill="#023e8a" />
-        <rect x="15" y="21" width="13" height="6" rx="3" fill="#a78bfa" />
+        <rect x="4" y="5" width="24" height="6" rx="3" fill="#c1121f" />
+        <rect x="4" y="13" width="15" height="6" rx="3" fill="#fb8b24" />
+        <rect x="21" y="13" width="7" height="6" rx="3" fill="#b5e48c" />
+        <rect x="4" y="21" width="9" height="6" rx="3" fill="#b5e48c" />
+        <rect x="15" y="21" width="13" height="6" rx="3" fill="#22333b" />
       </svg>
     </span>
   );
