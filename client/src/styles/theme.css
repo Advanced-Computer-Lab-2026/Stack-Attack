@@ -418,7 +418,7 @@ a:hover { color: var(--color-primary-hover); text-decoration: underline; }
   box-shadow: 0 8px 20px -12px rgba(46, 16, 101, 0.45);
   transition: transform 0.3s var(--ease-out);
 }
-.brand-mark svg { width: 26px; height: 26px; }
+.brand-mark svg, .brand-mark img { width: 30px; height: 30px; object-fit: contain; }
 .navbar-brand:hover .brand-mark { transform: rotate(-6deg); }
 
 .sidebar-nav { position: relative; display: flex; flex-direction: column; gap: var(--space-5); margin-top: var(--space-6); flex: 1; }
@@ -610,7 +610,7 @@ a:hover { color: var(--color-primary-hover); text-decoration: underline; }
   .navbar .menu-btn { display: grid; }
   .topbar-brand { display: inline-flex; font-size: 17px; }
   .topbar-brand .brand-mark { width: 36px; height: 36px; border-radius: 11px; background: var(--mark-bg); }
-  .topbar-brand .brand-mark svg { width: 22px; height: 22px; }
+  .topbar-brand .brand-mark svg, .topbar-brand .brand-mark img { width: 26px; height: 26px; }
   .topbar-crumb { display: none; }
   .navbar-inner { padding: 0 var(--space-4); }
   .navbar-user .user-text { display: none; }

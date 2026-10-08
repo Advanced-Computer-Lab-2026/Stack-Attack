@@ -31,6 +31,11 @@ api.interceptors.response.use(
 // Turns any request error into one readable sentence
 export function getErrorMessage(err) {
   if (err.response?.data?.message) return err.response.data.message;
+  // 502 / 503 / 504 come from the dev server's proxy when the Express server
+  // isn't running (or crashed, e.g. it couldn't connect to MongoDB)
+  if ([502, 503, 504].includes(err.response?.status)) {
+    return 'Cannot reach the server. Make sure it is running (cd server, then npm run dev) and connected to the database.';
+  }
   if (err.request && !err.response) return 'Cannot reach the server. Is it running?';
   return err.message || 'Something went wrong';
 }
