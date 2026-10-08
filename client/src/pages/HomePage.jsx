@@ -5,18 +5,19 @@
 // numbers and its own checklist. Each number loads on its own, so one failing
 // call shows "—" instead of breaking the page.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { navLinksFor } from '../routes';
 import Icon from '../components/Icons';
 import { NAV_ICONS } from '../components/Navbar';
 import { ShinyButton } from '@/components/ui/shiny-button';
-import AnimatedGradient from '@/components/ui/animated-gradient';
-import { getTheme } from '../theme';
 import { Calendar } from '@/components/ui/calendar';
 import { getMyNotifications } from '../services/notificationApi';
 import { getMyWallet } from '../services/paymentApi';
+import { getMySchedule } from '../services/scheduleApi';
+import { getMyAdvisor } from '../services/studentApi';
+import { todayName } from '../constants';
 import { getMyPreferences, listAdvisingStudents } from '../services/advisingApi';
 import { safeInternalPath } from '../lib/safeLink';
 
@@ -26,76 +27,38 @@ const ROLE_HOME = {
     lead: 'Your week at a glance: classes, rooms and group swaps, all in one calm place.',
     primary: { to: '/my-schedule', label: 'Open my schedule' },
     secondary: { to: '/swaps', label: 'Find a group swap' },
-    week: ['on', '', 'hot', 'soft', '', 'sky', 'on', '', 'on', '', 'on', '', 'soft', 'hot', ''],
+    week: ['on', '', 'hot', 'purple', '', 'sky', 'on', '', 'hot', '', 'purple', '', 'soft', 'hot', ''],
     checklist: ['Check today’s rooms before you leave home', 'Look for a group swap if a slot clashes', 'Turn on notifications so schedule changes reach you'],
   },
   advising: {
     lead: 'Plan your next term: rank your preferences before the deadline and keep an eye on your wallet.',
     primary: { to: '/preferences', label: 'Set my preferences' },
     secondary: { to: '/academic-history', label: 'Academic history' },
-    week: ['on', 'sky', '', 'on', '', '', 'hot', 'next', 'soft', '', 'on', '', '', 'sky', 'on'],
+    week: ['on', 'purple', '', 'hot', '', '', 'hot', 'next', 'soft', '', 'on', '', '', 'purple', 'warm'],
     checklist: ['Rank your preferred courses and days off', 'Review your academic history and missing courses', 'Keep enough balance in your wallet for advising'],
   },
   advisor: {
     lead: 'See who needs you today and keep every advising student on track.',
     primary: { to: '/advising', label: 'Open my students' },
     secondary: { to: '/notifications', label: 'Notifications' },
-    week: ['on', 'sky', '', 'soft', '', 'hot', '', 'on', 'soft', '', 'next', '', 'on', '', 'sky'],
+    week: ['on', 'purple', '', 'hot', '', 'hot', '', 'on', 'soft', '', 'next', '', 'purple', '', 'warm'],
     checklist: ['Filter the list to your assigned students', 'Open a student to read their preferences', 'Check their academic history before advising'],
   },
   coordinator: {
     lead: 'Keep groups, advisors and advising students moving, all from one place.',
     primary: { to: '/templates', label: 'Group schedules' },
     secondary: { to: '/advisors', label: 'Manage advisors' },
-    week: ['on', 'hot', 'on', '', 'soft', 'sky', '', 'on', 'on', 'on', '', 'next', 'soft', '', 'hot'],
+    week: ['on', 'hot', 'purple', '', 'soft', 'hot', '', 'on', 'purple', 'on', '', 'next', 'soft', '', 'hot'],
     checklist: ['Publish group schedules for each major and semester', 'Assign an advisor to every advising student', 'Follow up on students who have not sent preferences'],
   },
   admin: {
     lead: 'Run the term: terms, the course catalogue and course offerings for the whole university.',
     primary: { to: '/catalogue', label: 'Terms & courses' },
     secondary: { to: '/offerings', label: 'Offerings' },
-    week: ['on', '', 'hot', '', 'on', 'sky', 'soft', 'sky', 'soft', 'sky', 'on', '', 'hot', '', 'next'],
+    week: ['on', '', 'hot', '', 'purple', 'sky', 'soft', 'hot', 'soft', 'purple', 'on', '', 'hot', '', 'next'],
     checklist: ['Set the current term and its advising deadline', 'Keep the course catalogue up to date', 'Publish offerings so coordinators can build groups'],
   },
 };
-
-// The hero's moving background: soft cream, orange and crimson tints (light)
-// or deep slate tints (dark), slow, and still for people who ask their system
-// for reduced motion. Kept light enough that the hero text stays readable.
-function useHeroGradient() {
-  const [theme, setThemeState] = useState(getTheme);
-  const [reduce, setReduce] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  useEffect(() => {
-    const onTheme = (e) => setThemeState(e.detail);
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onMotion = () => setReduce(mq.matches);
-    window.addEventListener('themechange', onTheme);
-    mq.addEventListener('change', onMotion);
-    return () => {
-      window.removeEventListener('themechange', onTheme);
-      mq.removeEventListener('change', onMotion);
-    };
-  }, []);
-  return useMemo(
-    () => ({
-      preset: 'custom',
-      ...(theme === 'dark'
-        ? { color1: '#1a282f', color2: '#3a2326', color3: '#2b2a1f' }
-        : { color1: '#fdf0d5', color2: '#ffe0c2', color3: '#fde3df' }),
-      rotation: -20,
-      proportion: 45,
-      scale: 0.6,
-      speed: reduce ? 0 : 6,
-      distortion: 8,
-      swirl: 55,
-      swirlIterations: 6,
-      softness: 100,
-      shape: 'Checks',
-      shapeSize: 30,
-    }),
-    [theme, reduce]
-  );
-}
 
 function greeting() {
   const h = new Date().getHours();
@@ -146,9 +109,12 @@ export default function HomePage() {
   const isAdvisingStudent = role === 'student' && user.studentType === 'advising';
   const key = role === 'student' ? (isAdvisingStudent ? 'advising' : 'normal') : role;
   const copy = ROLE_HOME[key] || ROLE_HOME.normal;
-  const heroGradient = useHeroGradient();
 
   const notifications = useValue(() => getMyNotifications({ limit: 4 }));
+  const schedule = useValue(getMySchedule, role === 'student');
+  const myAdvisor = useValue(getMyAdvisor, isAdvisingStudent);
+  const todayDay = todayName();
+  const todaysClasses = schedule.value?.calendar?.[todayDay] || [];
   const wallet = useValue(getMyWallet, isAdvisingStudent);
   const prefs = useValue(getMyPreferences, isAdvisingStudent);
   const mine = useValue(() => listAdvisingStudents({ advisor: 'me' }), role === 'advisor');
@@ -174,7 +140,6 @@ export default function HomePage() {
   return (
     <>
       <section className="home-hero" data-role={key === 'normal' || key === 'advising' ? 'student' : key} aria-labelledby="home-title">
-        <AnimatedGradient config={heroGradient} className="hero-gradient" />
         <div>
           <p className="eyebrow">
             <span>{roleLabel}</span>
@@ -203,8 +168,18 @@ export default function HomePage() {
       </section>
 
       <div className="stat-grid">
+        {role === 'student' && !schedule.failed && (
+          <Stat label="Classes today" state={schedule} render={() => todaysClasses.length} hint={todayDay === 'Friday' ? 'Fridays are off' : todayDay} tone="violet" />
+        )}
         {isAdvisingStudent && (
           <>
+            <Stat
+              label="My advisor"
+              state={myAdvisor}
+              render={(v) => v.advisor.fullName}
+              hint={myAdvisor.value?.advisor?.email ? <a href={`mailto:${myAdvisor.value.advisor.email}`}>{myAdvisor.value.advisor.email}</a> : myAdvisor.failed ? 'No advisor assigned yet' : undefined}
+              tone="plum"
+            />
             <Stat label="Wallet balance" state={wallet} render={(v) => `${Number(v.balance).toLocaleString()} EGP`} tone="sky" />
             <Stat
               label="Preferences"
@@ -232,6 +207,37 @@ export default function HomePage() {
       </div>
 
       <div className="split">
+        <div>
+        {role === 'student' && (
+          <div className="card">
+            <div className="card-header">
+              <h2>Today, {todayDay}</h2>
+              <Link to="/my-schedule">Full week</Link>
+            </div>
+            {schedule.loading ? (
+              <p className="muted">Loading your classes…</p>
+            ) : schedule.failed ? (
+              <p className="muted">Your schedule for this term isn't published yet.</p>
+            ) : todaysClasses.length === 0 ? (
+              <p className="muted">{todayDay === 'Friday' ? 'No classes on Fridays.' : 'No classes today.'}</p>
+            ) : (
+              <ul className="list">
+                {todaysClasses.map((c, i) => (
+                  <li key={i} className="list-item">
+                    <span className={`badge ${c.type === 'lecture' ? 'badge-red' : c.type === 'lab' ? 'badge-success' : 'badge-primary'}`}>{c.type}</span>
+                    <div className="grow">
+                      <strong>{c.courseCode}</strong> {c.courseName}
+                      <div className="muted small">Room {c.room}</div>
+                    </div>
+                    <span className="small">
+                      {c.startTime}–{c.endTime}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <div className="card">
           <div className="section-title">
             <h2>Jump back in</h2>
@@ -246,6 +252,7 @@ export default function HomePage() {
               </Link>
             ))}
           </div>
+        </div>
         </div>
 
         <div>

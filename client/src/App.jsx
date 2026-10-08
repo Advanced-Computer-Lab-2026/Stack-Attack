@@ -12,6 +12,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import NotFoundPage from './pages/NotFoundPage';
+import LiveBackground from './components/LiveBackground';
 import { applyPageMeta } from './lib/pageMeta';
 
 function Home() {
@@ -29,6 +30,8 @@ export default function App() {
   }, [pathname]);
 
   return (
+    <>
+    <LiveBackground />
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -54,5 +57,6 @@ export default function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </>
   );
 }

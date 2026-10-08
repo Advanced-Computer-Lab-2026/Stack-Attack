@@ -86,11 +86,6 @@ export default function Layout() {
   return (
     <>
       <a href="#main" className="skip-link">Skip to content</a>
-      <div className="aurora" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
       <div className="app-column">
         <Navbar progressRef={progressRef} scrolled={scrolled} />
         <main id="main" className="app-main" ref={mainRef} tabIndex={-1}>

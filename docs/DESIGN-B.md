@@ -1,4 +1,4 @@
-# Design B: "Campus Ember" (front-end design guide)
+# Design B: "Campus Crest" (front-end design guide)
 
 Owner: Whole team (shared). Branch: `design/b`. Everything here is already built into
 `client/src/styles/theme.css` (tokens) and the shared components; this file explains
@@ -16,9 +16,8 @@ connector. The arena skill was skipped on purpose (cost).
    page with a wall of settings or a long table. *Trade-off:* less room for "nice to know" data.
 2. **One role, one home.** Students, advisors, coordinators and admins each get a home made
    for their job, with their own main action. *Don't:* show a student a link they can't open.
-3. **Calm by default, colour with a job.** Crimson = action, orange = "look here" (today,
-   deadlines, the page you're on, unread), light green = done or fresh. *Don't:* use orange to
-   decorate. *Trade-off:* fewer "fun" colour moments in exchange for colour that means something.
+3. **Calm by default, colour with a job.** Navy = frame, gold = "look here" (the page you're on,
+   today), red = action, purple = links and tutorials, velvet = accent text. *Don't:* use gold to decorate. *Trade-off:* fewer "fun" colour moments in exchange for colour that means something.
 4. **Readable for everyone.** Every text colour pair passes WCAG AA, form fields have 3:1
    borders, focus is always visible, nothing scrolls sideways on a 400px phone.
 5. **Plain words.** Buttons say what happens ("Set my preferences", not "Submit").
@@ -26,29 +25,62 @@ connector. The arena skill was skipped on purpose (cost).
 
 ## 2. Colour system
 
-Palette: crimson `#c1121f`, cream `#fdf0d5`, orange `#fb8b24`, light green `#b5e48c`,
-dark slate `#22333b`. Light mode is warm cream with white cards and a light cream sidebar;
-one soft crimson, orange and green band sits across the top of the page and never moves.
-Dark mode is deep slate with cream text.
+**Light mode:** a navy frame (sidebar, top bar and home hero in `#14213d`) with gold
+`#e2b23c` highlights, a soft grey page (`#e4e7ed`) and grey cards (`#f3f4f7`), so nothing is
+white. Red `#c1121f` buttons, purple `#5b2a9e` links, velvet `#7a1f3d` accents. The live
+background drifts through lavender `#d3cdf1`, gold `#f2d595` and rose `#ebbccc`
+(`components/LiveBackground.jsx`); page text on it stays at 4.9:1 or better.
+
+**Dark mode:** unchanged: deep slate (`#121c21`, cards `#1a282f`) with cream text, crimson
+buttons, orange highlights and light green success.
 
 | Role | Light | Dark | Used for |
 | --- | --- | --- | --- |
-| Action | `#c1121f` crimson (white text 6.4:1) | same | main buttons, active nav icon, links |
-| Highlight | `#fb8b24` orange, always with slate text (5.9:1) | same | today, deadlines, unread counts, active-page marker |
-| Fresh / done | `#b5e48c` light green fills; `#2f5418` green text | `#b5e48c` | success, illustration slots, avatars |
-| Text and headings | `#22333b` slate (12:1 on cream); muted `#4f5d63` (5.9:1 on cream) | `#fdf0d5` / `#c9bea6` | all text |
-| Information | slate on `#e7edef` | `#c3d3da` | info alerts |
-| Warning | `#874000` on `#feead3` | `#fdb36f` | warnings |
-| Error | `#8e0c16` on `#fbe0e0` (darker than the action crimson, always with an icon and words) | `#ff9aa1` | errors |
-| Background | `#fdf0d5` cream; cards `#ffffff` | `#121c21` / `#1a282f` | page, cards |
-| Form field border | `#8c7a55` (3:1+ on white and cream) | 45% cream | inputs, selects |
+| Frame | navy `#14213d` with light text `#eef1f7` (14:1) | slate | sidebar, top bar, home hero |
+| Highlight | gold `#e2b23c` (navy text on gold 8.6:1) | orange `#fb8b24` | active page, today, hero button, eyebrow dot |
+| Action | red `#c1121f` (white text 6.4:1) | crimson | main buttons, lectures |
+| Links and focus | purple `#5b2a9e` (8:1 on grey cards) | `#ff9aa1` | links, focus ring, tutorials |
+| Accent text | velvet `#7a1f3d` (10:1 on grey cards) | `#fdb36f` | today in the timetable, tab counts |
+| Text | navy `#1c2541`; muted `#454f63` (6.6:1 on cards, 5.3:1 on the page) | `#fdf0d5` / `#c9bea6` | all text |
+| Success / error | `#2f5418` / `#8e0c16` on their tints, always with words | `#b5e48c` / `#ff9aa1` | alerts, badges |
+| Form field border | `#6f7a8c` (4.1:1) | 45% cream | inputs, selects |
 
-Orange and light green are never used as text on white or cream (they're too light);
-they are fills with slate text on top.
+Gold is never text on grey; it is a fill with navy text, or a mark on navy.
+Timetable: lecture = red, tutorial = purple, lab = green, and the type is written in each slot.
 
 ### Tonal scales (for new components)
 
-**Crimson** (base #c1121f)
+**Navy** (base #14213d)
+
+| Step | Hex | Contrast with white |
+| --- | --- | --- |
+| 50 | `#f3f4f5` | 1.1:1 |
+| 100 | `#e3e4e8` | 1.3:1 |
+| 200 | `#c2c5cd` | 1.7:1 |
+| 300 | `#959ba8` | 2.8:1 |
+| 400 | `#5a6477` | 6.0:1 |
+| 500 | `#14213d` | 16.0:1 |
+| 600 | `#121e38` | 16.6:1 |
+| 700 | `#111b33` | 17.1:1 |
+| 800 | `#0f182e` | 17.6:1 |
+| 900 | `#0e162a` | 18.0:1 |
+
+**Gold** (base #e2b23c)
+
+| Step | Hex | Contrast with white |
+| --- | --- | --- |
+| 50 | `#fefbf5` | 1.0:1 |
+| 100 | `#fcf6e8` | 1.1:1 |
+| 200 | `#f7ebcc` | 1.2:1 |
+| 300 | `#f2dca7` | 1.3:1 |
+| 400 | `#ebc976` | 1.6:1 |
+| 500 | `#e2b23c` | 2.0:1 |
+| 600 | `#bb9537` | 2.8:1 |
+| 700 | `#997b32` | 4.0:1 |
+| 800 | `#76612e` | 6.0:1 |
+| 900 | `#584a2a` | 8.6:1 |
+
+**Red** (base #c1121f)
 
 | Step | Hex | Contrast with white |
 | --- | --- | --- |
@@ -58,55 +90,55 @@ they are fills with slate text on top.
 | 300 | `#e3949a` | 2.3:1 |
 | 400 | `#d45962` | 3.9:1 |
 | 500 | `#c1121f` | 6.2:1 |
-| 600 | `#a2141f` | 7.9:1 |
-| 700 | `#861520` | 9.8:1 |
-| 800 | `#6a1720` | 12.0:1 |
-| 900 | `#511820` | 14.0:1 |
+| 600 | `#a0121f` | 8.1:1 |
+| 700 | `#83111f` | 10.2:1 |
+| 800 | `#661120` | 12.6:1 |
+| 900 | `#4c1120` | 14.9:1 |
 
-**Orange** (base #fb8b24)
-
-| Step | Hex | Contrast with white |
-| --- | --- | --- |
-| 50 | `#fff9f4` | 1.0:1 |
-| 100 | `#fff1e5` | 1.1:1 |
-| 200 | `#fee1c6` | 1.3:1 |
-| 300 | `#fdcb9c` | 1.5:1 |
-| 400 | `#fcae66` | 1.8:1 |
-| 500 | `#fb8b24` | 2.4:1 |
-| 600 | `#d17723` | 3.3:1 |
-| 700 | `#ac6523` | 4.5:1 |
-| 800 | `#865422` | 6.4:1 |
-| 900 | `#664422` | 8.7:1 |
-
-**Light green** (base #b5e48c)
+**Velvet** (base #7a1f3d)
 
 | Step | Hex | Contrast with white |
 | --- | --- | --- |
-| 50 | `#fbfef9` | 1.0:1 |
-| 100 | `#f6fcf1` | 1.0:1 |
-| 200 | `#ecf8e1` | 1.1:1 |
-| 300 | `#def3cb` | 1.2:1 |
-| 400 | `#cbecae` | 1.3:1 |
-| 500 | `#b5e48c` | 1.5:1 |
-| 600 | `#98c079` | 2.1:1 |
-| 700 | `#7ea068` | 3.0:1 |
-| 800 | `#648056` | 4.4:1 |
-| 900 | `#4d6448` | 6.5:1 |
+| 50 | `#f8f4f5` | 1.1:1 |
+| 100 | `#efe4e8` | 1.2:1 |
+| 200 | `#dcc5cd` | 1.6:1 |
+| 300 | `#c39aa8` | 2.5:1 |
+| 400 | `#a26277` | 4.6:1 |
+| 500 | `#7a1f3d` | 10.0:1 |
+| 600 | `#661c38` | 11.7:1 |
+| 700 | `#541a33` | 13.4:1 |
+| 800 | `#42182e` | 15.0:1 |
+| 900 | `#32152a` | 16.5:1 |
 
-**Slate** (base #22333b)
+**Purple** (base #6a3fb5)
 
 | Step | Hex | Contrast with white |
 | --- | --- | --- |
-| 50 | `#f4f5f5` | 1.1:1 |
-| 100 | `#e4e7e7` | 1.2:1 |
-| 200 | `#c6cacc` | 1.7:1 |
-| 300 | `#9ca3a7` | 2.6:1 |
-| 400 | `#647076` | 5.1:1 |
-| 500 | `#22333b` | 13.1:1 |
-| 600 | `#1f2f36` | 13.8:1 |
-| 700 | `#1d2b32` | 14.5:1 |
-| 800 | `#1a282e` | 15.1:1 |
-| 900 | `#18242a` | 15.9:1 |
+| 50 | `#f8f5fb` | 1.1:1 |
+| 100 | `#ede8f6` | 1.2:1 |
+| 200 | `#d8cdec` | 1.5:1 |
+| 300 | `#bca9de` | 2.1:1 |
+| 400 | `#9779cb` | 3.6:1 |
+| 500 | `#6a3fb5` | 7.0:1 |
+| 600 | `#59379a` | 8.6:1 |
+| 700 | `#492f82` | 10.4:1 |
+| 800 | `#3a286a` | 12.4:1 |
+| 900 | `#2d2156` | 14.3:1 |
+
+**Grey** (base #8a94a6)
+
+| Step | Hex | Contrast with white |
+| --- | --- | --- |
+| 50 | `#f9fafb` | 1.0:1 |
+| 100 | `#f1f2f4` | 1.1:1 |
+| 200 | `#e1e3e8` | 1.3:1 |
+| 300 | `#cacfd7` | 1.6:1 |
+| 400 | `#adb4c1` | 2.1:1 |
+| 500 | `#8a94a6` | 3.1:1 |
+| 600 | `#737c8e` | 4.2:1 |
+| 700 | `#5e6778` | 5.7:1 |
+| 800 | `#4a5263` | 7.8:1 |
+| 900 | `#384050` | 10.4:1 |
 
 
 Rule of thumb: a step with 4.5:1 or more works as text on white, or as a fill behind white
@@ -147,7 +179,7 @@ Density: tables use the comfortable mode (16px row padding); compact pages can d
 | 2 | Home hero (`HomePage.jsx`) | every block on every page faded up | Preventing a jarring change | Once a visit | Only the hero rises in (420ms ease-out); other pages appear instantly |
 | 3 | Stat numbers | "…" swapped to the number | State indication | Occasional | 240ms fade + 4px rise when the value arrives |
 | 4 | Alerts | appear in place | Feedback | Occasional | 300ms slide-in, announced to screen readers, scrolled into view |
-| 5 | Home hero background | static gradient | Delight (seen once per visit) | Once a visit | Slow animated gradient (speed 6 of 100); still under reduced motion |
+| 5 | Page background (every page) | static colour band | Delight, asked for by the team | Always visible | Live WebGL gradient at speed 3 of 100 and half resolution; still under reduced motion; static band if WebGL is missing |
 
 Rejected on purpose:
 - **Sidebar link hover/press:** used tens of times a day; motion would only slow it down.

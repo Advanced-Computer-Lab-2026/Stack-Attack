@@ -1,5 +1,10 @@
 "use client";
 
+// animated-gradient.tsx — from 21st.dev. One addition: the optional maxPixelRatio
+// prop caps the canvas resolution (a soft gradient looks the same at lower
+// resolution and costs far less on big or high-density screens). Without it the
+// component behaves exactly like the original.
+
 import { useRef, useEffect, useMemo, useState, CSSProperties } from "react";
 
 type PatternShape = "Checks" | "Stripes" | "Edge";
@@ -164,6 +169,7 @@ interface AnimatedGradientProps {
   radius?: string;
   style?: CSSProperties;
   className?: string;
+  maxPixelRatio?: number;
 }
 
 export default function AnimatedGradient({
@@ -172,6 +178,7 @@ export default function AnimatedGradient({
   radius = "0px",
   style,
   className,
+  maxPixelRatio = Infinity,
 }: AnimatedGradientProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -276,7 +283,7 @@ export default function AnimatedGradient({
     const resize = () => {
       const width = container.clientWidth;
       const height = container.clientHeight;
-      const pixelRatio = window.devicePixelRatio || 1;
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
       canvas.width = width * pixelRatio;
       canvas.height = height * pixelRatio;
       canvas.style.width = `${width}px`;
@@ -296,7 +303,7 @@ export default function AnimatedGradient({
 
       gl.uniform1f(uniforms.u_time, elapsed * speed + params.offset * 0.01);
       gl.uniform2f(uniforms.u_resolution, canvas.width, canvas.height);
-      gl.uniform1f(uniforms.u_pixelRatio, window.devicePixelRatio || 1);
+      gl.uniform1f(uniforms.u_pixelRatio, Math.min(window.devicePixelRatio || 1, maxPixelRatio));
       gl.uniform1f(uniforms.u_scale, params.scale);
       gl.uniform1f(uniforms.u_rotation, (params.rotation * Math.PI) / 180);
 
@@ -334,7 +341,7 @@ export default function AnimatedGradient({
       gl.deleteShader(fragmentShader);
       gl.deleteBuffer(positionBuffer);
     };
-  }, [isMounted, params]);
+  }, [isMounted, params, maxPixelRatio]);
 
   return (
     <div
