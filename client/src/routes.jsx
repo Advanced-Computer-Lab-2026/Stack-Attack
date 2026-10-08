@@ -7,6 +7,7 @@
 //   nav:          label in the navbar (leave out = not in the navbar)
 //   sprint:       2 = hidden from the navbar until Sprint 2 work starts
 
+import HomePage from './pages/HomePage';
 import ProfilePage from './pages/ProfilePage';
 import MySchedulePage from './pages/MySchedulePage';
 import SwapMarketPage from './pages/SwapMarketPage';
@@ -25,12 +26,13 @@ import RequestsPage from './pages/RequestsPage';
 import GraduationPlanPage from './pages/GraduationPlanPage';
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import NotificationsPage from './pages/NotificationsPage';
-import LoginPage from './pages/LoginPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
 
 const STAFF_ADVISING = ['advisor', 'coordinator'];
 
 export const appRoutes = [
+  // ----- everyone: the home dashboard (the logo links here) -----
+  { path: '/home', element: <HomePage />, nav: 'Home' },
+
   // ----- students -----
   { path: '/my-schedule', element: <MySchedulePage />, roles: ['student'], nav: 'My schedule' },
   { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps' },
@@ -47,7 +49,7 @@ export const appRoutes = [
   { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans', sprint: 2 },
 
   // ----- coordinators & admins -----
-  { path: '/students', element: <StudentDirectoryPage />, roles: ['coordinator', 'admin', 'advisor', 'student'], nav: 'Students' },
+  { path: '/students', element: <StudentDirectoryPage />, roles: ['coordinator', 'admin'], nav: 'Students' },
   { path: '/students/:id', element: <StudentDetailPage />, roles: ['coordinator', 'admin'] },
   { path: '/advisors', element: <AdvisorsPage />, roles: ['coordinator'], nav: 'Advisors' },
   { path: '/templates', element: <ScheduleTemplatesPage />, roles: ['coordinator'], nav: 'Group schedules' },
@@ -57,10 +59,8 @@ export const appRoutes = [
   { path: '/offerings', element: <OfferingManagerPage />, roles: ['admin'], nav: 'Offerings' },
 
   // ----- everyone -----
-  { path: '/profile', element: <ProfilePage />, nav: 'Profile' },
-  { path: '/notifications', element: <NotificationsPage />, nav: 'Notifications' },
-  { path: '/login', element: <LoginPage /> },
-  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/profile', element: <ProfilePage /> }, // opened by clicking your name in the navbar
+  { path: '/notifications', element: <NotificationsPage /> }, // opened from the bell, so not in the navbar
 ];
 
 // Change to 2 when Sprint 2 starts, so those links appear
@@ -78,11 +78,5 @@ export function navLinksFor(user) {
 
 // Where each role lands after logging in
 export function homePathFor(user) {
-  switch (user?.role) {
-    case 'student': return '/profile';
-    case 'advisor': return '/profile';
-    case 'coordinator': return '/profile';
-    case 'admin': return '/profile';
-    default: return '/login';
-  }
+  return user ? '/home' : '/login';
 }

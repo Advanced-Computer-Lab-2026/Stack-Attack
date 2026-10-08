@@ -1,602 +1,119 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+// ProfilePage.jsx — the logged-in user's own profile
+// Owner: Member 2 — Login & Accounts
+//
+// Req 4: each role sees its own details (students also see their academic
+// details, which only the administration can change).
+// Req 15: an advising student sees their assigned advisor here.
+
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Button from '../components/Button';
-import FormInput from '../components/FormInput';
+import { useAuth } from '../context/AuthContext';
+import { navLinksFor } from '../routes';
+import Icon from '../components/Icons';
+import { getMyAdvisor } from '../services/studentApi';
+import { getErrorMessage } from '../services/api';
+import { capitalize } from '../constants';
+
+const initials = (name = '') => name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
 
 export default function ProfilePage() {
   const { user } = useAuth();
-  const [isEditing, setIsEditing] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({});
-  const [formData, setFormData] = useState({
-    fullName: '',
-  });
-  const [profilePic, setProfilePic] = useState(null);
-  const [picPreview, setPicPreview] = useState(null);
+  const isStudent = user.role === 'student';
+  const isAdvising = isStudent && user.studentType === 'advising';
+  const [advisor, setAdvisor] = useState(null);
+  const [advisorNote, setAdvisorNote] = useState('');
 
-  // Initialize form data when user is loaded
   useEffect(() => {
-    if (user) {
-      setFormData({
-        fullName: user.fullName || '',
-      });
-      setProfilePic(user.profilePic || null);
-      setPicPreview(user.profilePic || null);
-    }
-  }, [user]);
+    if (!isAdvising) return undefined;
+    let cancelled = false;
+    getMyAdvisor()
+      .then((data) => !cancelled && setAdvisor(data.advisor))
+      .catch((err) => !cancelled && setAdvisorNote(getErrorMessage(err)));
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdvising]);
 
-  if (!user) {
-    return (
-      <div className="empty-state">
-        <h3>No user profile found</h3>
-        <p>Please log in to view your profile.</p>
-      </div>
-    );
-  }
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setProfilePic(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPicPreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleSave = async () => {
-    setLoading(true);
-    setErrors({});
-    try {
-      // In a real scenario, we would use FormData to upload the file
-      const data = new FormData();
-      data.append('fullName', formData.fullName);
-      if (profilePic) {
-        data.append('profilePic', profilePic);
-      }
-
-      console.log('Saving profile data...', { ...formData, profilePic });
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Simulate network delay
-
-      setIsEditing(false);
-    } catch (err) {
-      setErrors({ general: 'Failed to update profile. Please try again.' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCancel = () => {
-    setIsEditing(false);
-    setFormData({
-      fullName: user.fullName || '',
-    });
-    setProfilePic(user.profilePic || null);
-    setPicPreview(user.profilePic || null);
-    setErrors({});
-  };
-
-  const getRoleLinks = () => {
-    const links = [];
-    if (user.role === 'student') {
-      links.push(
-        { label: 'My Schedule', path: '/my-schedule' },
-        { label: 'Wallet', path: '/wallet' },
-        { label: 'Academic History', path: '/academic-history' },
-        { label: 'Graduation Plan', path: '/graduation' },
-        { label: 'Course Catalogue', path: '/catalogue' },
-        { label: 'Student Directory', path: '/students' },
-      );
-    } else if (user.role === 'advisor') {
-      links.push(
-        { label: 'Advising Workbench', path: '/advising' },
-        { label: 'Student Directory', path: '/students' },
-        { label: 'Course Catalogue', path: '/catalogue' },
-      );
-    } else if (user.role === 'coordinator') {
-      links.push(
-        { label: 'Coordinator Dashboard', path: '/dashboard' },
-        { label: 'Student Directory', path: '/students' },
-        { label: 'Requests', path: '/requests' },
-        { label: 'Course Catalogue', path: '/catalogue' },
-      );
-    } else if (user.role === 'admin') {
-      links.push(
-        { label: 'Terms & Courses', path: '/catalogue' },
-        { label: 'Offering Manager', path: '/offerings' },
-        { label: 'Student Directory', path: '/students' },
-      );
-    }
-    return links;
-  };
-
-  const roleLinks = getRoleLinks();
+  const roleLabel = isStudent ? `${capitalize(user.studentType)} student` : capitalize(user.role);
+  const shortcuts = navLinksFor(user).filter((l) => !['/home', '/profile'].includes(l.path));
 
   return (
-    <div className="profile-container">
-      <div className="profile-hero">
-        <div className="hero-content">
-          <div className="avatar-container">
-            <div className="profile-avatar">
-              {picPreview ? (
-                <img src={picPreview} alt="Profile" className="avatar-img" />
-              ) : (
-                user.fullName?.charAt(0).toUpperCase()
-              )}
-            </div>
-            {isEditing && (
-              <label className="upload-overlay">
-                <span className="upload-icon">📷</span>
-                <input type="file" accept="image/*" onChange={handleFileChange} />
-              </label>
-            )}
-          </div>
-          <div className="hero-text">
+    <>
+      <div className="card">
+        <div className="profile-hero">
+          <span className="avatar avatar-lg" aria-hidden="true">{initials(user.fullName)}</span>
+          <div>
             <h1>{user.fullName}</h1>
-            <div className="hero-meta">
-              <span className="role-badge">{user.role}</span>
-              <span className="email-text">{user.email}</span>
+            <div className="row">
+              <span className="badge badge-primary">{roleLabel}</span>
+              <span className="muted">{user.email}</span>
             </div>
-          </div>
-          <div className="hero-actions">
-            {!isEditing ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsEditing(true)}
-                className="edit-btn"
-              >
-                Edit Profile
-              </Button>
-            ) : (
-              <div className="edit-actions">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleCancel}
-                  className="cancel-btn"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={handleSave}
-                  loading={loading}
-                  className="save-btn"
-                >
-                  Save Changes
-                </Button>
-              </div>
-            )}
           </div>
         </div>
       </div>
 
-      <div className="profile-layout">
-        <div className="profile-main">
-          <div className="profile-card">
-            <h3>Personal Information</h3>
-            <div className="info-grid">
-              {isEditing ? (
-                <>
-                  <FormInput
-                    label="Full Name"
-                    name="fullName"
-                    value={formData.fullName}
-                    onChange={handleInputChange}
-                    error={errors.fullName}
-                  />
-                  <div className="info-item read-only">
-                    <span className="label">GUC Email</span>
-                    <span className="value">{user.email}</span>
-                    <span className="lock-badge">Locked</span>
+      <div className="split">
+        <div>
+          <div className="card">
+            <h2>Account</h2>
+            <dl className="details">
+              <div><dt>Full name</dt><dd>{user.fullName}</dd></div>
+              <div><dt>GUC email</dt><dd>{user.email}</dd></div>
+              <div><dt>Role</dt><dd>{roleLabel}</dd></div>
+            </dl>
+          </div>
+
+          {isStudent && (
+            <div className="card">
+              <div className="card-header">
+                <h2>Academic details</h2>
+                <span className="muted small">Only the administration can change these</span>
+              </div>
+              <dl className="details">
+                <div><dt>Student ID</dt><dd>{user.studentId}</dd></div>
+                <div><dt>Major</dt><dd>{user.major}</dd></div>
+                <div><dt>Current semester</dt><dd>{user.currentSemester}</dd></div>
+                <div>
+                  <dt>Academic standing</dt>
+                  <dd><span className={`badge ${user.academicStanding === 'Probation' ? 'badge-warning' : 'badge-success'}`}>{user.academicStanding}</span></dd>
+                </div>
+                <div><dt>Schedule status</dt><dd>{user.scheduleStatus || '—'}</dd></div>
+              </dl>
+            </div>
+          )}
+
+          {isAdvising && (
+            <div className="card">
+              <h2>My advisor</h2>
+              {advisor ? (
+                <div className="row">
+                  <span className="avatar" aria-hidden="true">{initials(advisor.fullName)}</span>
+                  <div>
+                    <strong>{advisor.fullName}</strong>
+                    <div>
+                      <a href={`mailto:${advisor.email}`}>{advisor.email}</a>
+                    </div>
                   </div>
-                  <div className="info-item read-only">
-                    <span className="label">System Role</span>
-                    <span className="value">{user.role}</span>
-                    <span className="lock-badge">Locked</span>
-                  </div>
-                </>
+                </div>
               ) : (
-                <>
-                  <div className="info-item">
-                    <span className="label">Full Name</span>
-                    <span className="value">{user.fullName}</span>
-                  </div>
-                  <div className="info-item">
-                    <span className="label">GUC Email</span>
-                    <span className="value">{user.email}</span>
-                  </div>
-                  <div className="info-item">
-                    <span className="label">System Role</span>
-                    <span className="value">{user.role}</span>
-                  </div>
-                </>
+                <p className="muted">{advisorNote || 'Loading…'}</p>
               )}
             </div>
-            {errors.general && <div className="form-error">{errors.general}</div>}
-          </div>
-
-          {user.role === 'student' && (
-            <div className="profile-card">
-              <h3>Academic Record</h3>
-              <div className="info-grid">
-                <div className="info-item read-only">
-                  <span className="label">Student ID</span>
-                  <span className="value">{user.studentId || 'N/A'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-                <div className="info-item read-only">
-                  <span className="label">Student Type</span>
-                  <span className="value">{user.studentType || 'N/A'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-                <div className="info-item read-only">
-                  <span className="label">Major</span>
-                  <span className="value">{user.major || 'N/A'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-                <div className="info-item read-only">
-                  <span className="label">Current Semester</span>
-                  <span className="value">{user.currentSemester || 'N/A'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-                <div className="info-item read-only">
-                  <span className="label">Academic Standing</span>
-                  <span className="value">{user.academicStanding || 'N/A'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-                <div className="info-item read-only">
-                  <span className="label">Assigned Advisor</span>
-                  <span className="value">{user.advisor?.fullName || 'Not assigned'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-                {user.advisor?.email && (
-                  <div className="info-item read-only">
-                    <span className="label">Advisor Email</span>
-                    <span className="value">{user.advisor.email}</span>
-                    <span className="lock-badge">Locked</span>
-                  </div>
-                )}
-                <div className="info-item read-only">
-                  <span className="label">Schedule Status</span>
-                  <span className="value">{user.scheduleStatus || 'Pending'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {['advisor', 'coordinator', 'admin'].includes(user.role) && (
-            <div className="profile-card">
-              <h3>Professional Details</h3>
-              <div className="info-grid">
-                <div className="info-item read-only">
-                  <span className="label">Employee ID</span>
-                  <span className="value">{user.employeeId || 'N/A'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-                <div className="info-item read-only">
-                  <span className="label">Department</span>
-                  <span className="value">{user.department || 'Administration'}</span>
-                  <span className="lock-badge">Locked</span>
-                </div>
-              </div>
-            </div>
           )}
         </div>
 
-        <div className="profile-sidebar">
-          <div className="nav-card">
-            <h3>Quick Access</h3>
-            <div className="nav-links">
-              {roleLinks.map((link, index) => (
-                <Link key={index} to={link.path} className="nav-item">
-                  <span className="nav-label">{link.label}</span>
-                  <span className="nav-arrow">→</span>
-                </Link>
-              ))}
-            </div>
+        <div className="card">
+          <h2>Quick access</h2>
+          <div className="stack">
+            {shortcuts.map((l) => (
+              <Link key={l.path} to={l.path} className="shortcut">
+                {l.nav}
+                <Icon name="arrow" />
+              </Link>
+            ))}
           </div>
         </div>
       </div>
-
-      <style>{`
-        .profile-container {
-          max-width: 1100px;
-          margin: 0 auto;
-          padding: 1rem 0;
-          animation: fadeIn 0.4s ease;
-        }
-
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-
-        .profile-hero {
-          background: white;
-          padding: 2.5rem;
-          border-radius: 20px;
-          box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-          border: 1px solid #eee;
-          margin-bottom: 2rem;
-        }
-
-        .hero-content {
-          display: flex;
-          align-items: center;
-          gap: 2rem;
-        }
-
-        .avatar-container {
-          position: relative;
-          width: 100px;
-          height: 100px;
-        }
-
-        .profile-avatar {
-          width: 100%;
-          height: 100%;
-          background: linear-gradient(135deg, var(--primary-color, #007bff), #0056b3);
-          color: white;
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 2.5rem;
-          font-weight: bold;
-          box-shadow: 0 6px 15px rgba(0,123,255,0.3);
-          overflow: hidden;
-        }
-
-        .avatar-img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-        }
-
-        .upload-overlay {
-          position: absolute;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 100%;
-          background: rgba(0,0,0,0.4);
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          transition: background 0.2s;
-          color: white;
-          font-size: 1.5rem;
-        }
-
-        .upload-overlay:hover {
-          background: rgba(0,0,0,0.6);
-        }
-
-        .upload-overlay input {
-          display: none;
-        }
-
-        .hero-text {
-          flex: 1;
-        }
-
-        .hero-text h1 {
-          margin: 0;
-          font-size: 2rem;
-          color: #333;
-        }
-
-        .hero-meta {
-          display: flex;
-          align-items: center;
-          gap: 1rem;
-          margin-top: 0.5rem;
-        }
-
-        .role-badge {
-          padding: 4px 12px;
-          background: #e9ecef;
-          color: #495057;
-          border-radius: 20px;
-          font-size: 0.8rem;
-          font-weight: 600;
-          text-transform: capitalize;
-        }
-
-        .email-text {
-          color: #888;
-          font-size: 0.9rem;
-        }
-
-        .hero-actions {
-          display: flex;
-          gap: 0.5rem;
-        }
-
-        .edit-actions {
-          display: flex;
-          gap: 0.5rem;
-        }
-
-        .profile-layout {
-          display: grid;
-          grid-template-columns: 1fr 320px;
-          gap: 2rem;
-        }
-
-        .profile-main {
-          display: flex;
-          flex-direction: column;
-          gap: 1.5rem;
-        }
-
-        .profile-card {
-          background: white;
-          padding: 1.75rem;
-          border-radius: 16px;
-          border: 1px solid #eee;
-          box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-        }
-
-        .profile-card h3 {
-          margin: 0 0 1.5rem 0;
-          font-size: 1.2rem;
-          color: #444;
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-        }
-
-        .info-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-          gap: 1.25rem;
-        }
-
-        .info-item {
-          display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
-          padding: 0.75rem;
-          border-radius: 8px;
-          transition: background 0.2s;
-          position: relative;
-        }
-
-        .info-item.read-only {
-          background: #fbfbfb;
-          border: 1px dashed #eee;
-        }
-
-        .info-item:hover {
-          background: #fcfcfc;
-        }
-
-        .info-item .label {
-          color: #999;
-          font-size: 0.8rem;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-        }
-
-        .info-item .value {
-          color: #333;
-          font-weight: 600;
-          font-size: 1rem;
-        }
-
-        .lock-badge {
-          position: absolute;
-          top: 0.5rem;
-          right: 0.5rem;
-          font-size: 0.6rem;
-          background: #eee;
-          color: #aaa;
-          padding: 2px 6px;
-          border-radius: 4px;
-          text-transform: uppercase;
-          font-weight: bold;
-        }
-
-        .form-error {
-          margin-top: 1rem;
-          color: #dc3545;
-          font-size: 0.9rem;
-          text-align: center;
-        }
-
-        .nav-card {
-          background: white;
-          padding: 1.5rem;
-          border-radius: 16px;
-          border: 1px solid #eee;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-          position: sticky;
-          top: 2rem;
-        }
-
-        .nav-card h3 {
-          margin: 0 0 1.25rem 0;
-          font-size: 1.1rem;
-          color: #444;
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-        }
-
-        .nav-links {
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-        }
-
-        .nav-item {
-          display: flex;
-          align-items: center;
-          padding: 0.75rem 1rem;
-          text-decoration: none;
-          color: #555;
-          background: #f8f9fa;
-          border-radius: 10px;
-          transition: all 0.2s ease;
-          font-size: 0.9rem;
-          font-weight: 500;
-        }
-
-        .nav-item:hover {
-          background: var(--primary-color, #007bff);
-          color: white;
-          transform: translateX(5px);
-        }
-
-        .nav-label {
-          flex: 1;
-        }
-
-        .nav-arrow {
-          font-size: 0.8rem;
-          opacity: 0.5;
-        }
-
-        @media (max-width: 900px) {
-          .profile-layout {
-            grid-template-columns: 1fr;
-          }
-          .profile-sidebar {
-            order: -1;
-          }
-          .nav-card {
-            position: static;
-          }
-        }
-
-        @media (max-width: 600px) {
-          .hero-content {
-            flex-direction: column;
-            text-align: center;
-          }
-          .hero-meta {
-            justify-content: center;
-          }
-          .edit-btn {
-            margin-top: 1rem;
-          }
-        }
-      `}</style>
-    </div>
+    </>
   );
 }

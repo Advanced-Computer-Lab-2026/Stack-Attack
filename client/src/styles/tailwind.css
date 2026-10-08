@@ -1,0 +1,51 @@
+/* tailwind.css — Tailwind for the shadcn components in components/ui
+   Owner: Whole team (shared)
+
+   We load Tailwind's theme and utilities but NOT its "preflight" reset, so the
+   existing pages (styled by theme.css) look exactly as before. Tailwind's
+   colours are pointed at our own tokens, so bg-primary, text-foreground etc.
+   follow the GUC palette in theme.css automatically. */
+
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Design C has no dark mode: dark: classes in pasted components never apply
+   (Tailwind would otherwise follow the computer's dark setting). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+
+@theme inline {
+  --font-sans: var(--font);
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-text);
+  --color-card: var(--color-surface);
+  --color-card-foreground: var(--color-text);
+  --color-muted: var(--color-surface-muted);
+  --color-muted-foreground: var(--color-text-muted);
+  --color-border: var(--color-border);
+  --color-input: var(--color-border-strong);
+  --color-ring: var(--guc-gold);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--color-surface-muted);
+  --color-secondary-foreground: var(--color-text);
+  --color-accent: var(--guc-gold-soft);
+  --color-accent-foreground: var(--color-text);
+  --color-destructive: var(--color-danger-strong);
+  --color-destructive-foreground: #ffffff;
+  --radius: 12px;
+}
+
+/* extra GUC names for components/ui (bg-guc-red, text-guc-gold, ...) */
+@theme inline {
+  --color-guc-red: var(--guc-red);
+  --color-guc-red-deep: var(--guc-red-deep);
+  --color-guc-red-soft: var(--guc-red-soft);
+  --color-guc-gold: var(--guc-gold);
+  --color-guc-gold-deep: var(--guc-gold-deep);
+  --color-guc-gold-soft: var(--guc-gold-soft);
+  --color-guc-ink: var(--guc-ink);
+  --color-guc-cream: var(--guc-cream);
+  --font-display: var(--font-display);
+}

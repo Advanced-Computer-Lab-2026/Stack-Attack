@@ -13,14 +13,42 @@
 //     onRowClick={(row) => navigate(`/students/${row._id}`)}
 //   />
 
+// A column is right-aligned when every filled cell in it is a number
+// (e.g. 700, "1,500 EGP", "+800", "18 h"). Text columns stay left-aligned.
+const NUMBER_LIKE = /^[+\-\u2212]?\s*[\d.,]+\s*(%|EGP|h|hrs?|credits?)?$/i;
+
+function numericColumns(columns, rows) {
+  const result = new Set();
+  if (rows.length === 0) return result;
+  columns.forEach((c) => {
+    let seen = 0;
+    const allNumbers = rows.every((row) => {
+      const value = c.render ? c.render(row) : row[c.key];
+      if (value === null || value === undefined || value === '' || value === '—') return true;
+      if (typeof value === 'number') {
+        seen += 1;
+        return true;
+      }
+      if (typeof value === 'string' && NUMBER_LIKE.test(value.trim())) {
+        seen += 1;
+        return true;
+      }
+      return false;
+    });
+    if (allNumbers && seen > 0) result.add(c.key);
+  });
+  return result;
+}
+
 export default function Table({ columns, rows = [], loading = false, emptyMessage = 'Nothing to show yet', onRowClick, rowKey = '_id' }) {
+  const numeric = numericColumns(columns, rows);
   return (
     <div className="table-wrap">
       <table className="table">
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key}>{c.header}</th>
+              <th key={c.key} className={numeric.has(c.key) ? 'num' : undefined}>{c.header}</th>
             ))}
           </tr>
         </thead>
@@ -43,7 +71,9 @@ export default function Table({ columns, rows = [], loading = false, emptyMessag
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {columns.map((c) => (
-                  <td key={c.key}>{c.render ? c.render(row) : row[c.key] ?? '—'}</td>
+                  <td key={c.key} className={numeric.has(c.key) ? 'num' : undefined}>
+                    {c.render ? c.render(row) : row[c.key] ?? '—'}
+                  </td>
                 ))}
               </tr>
             ))}
