@@ -1559,9 +1559,9 @@ html { scroll-behavior: smooth; }
 .auth-shell .brand-logo img { width: 44px; height: 44px; }
 .auth-shell .brand-text b { color: #fff; }
 
-/* login button: a slightly darker red edge */
-.auth-shell .auth-card .btn-liquid { box-shadow: 0 0 0 1.5px #7a0a0f, 0 10px 24px -12px rgba(196, 22, 28, 0.95); }
-.auth-shell .auth-card .btn-liquid:focus-visible { box-shadow: 0 0 0 1.5px #7a0a0f, 0 0 0 4px var(--guc-gold); }
+/* login button: a gold edge */
+.auth-shell .auth-card .btn-liquid { box-shadow: 0 0 0 1.5px #e3a821, 0 10px 24px -12px rgba(196, 22, 28, 0.95); }
+.auth-shell .auth-card .btn-liquid:focus-visible { box-shadow: 0 0 0 1.5px #e3a821, 0 0 0 4px rgba(242, 233, 216, 0.55); }
 
 /* ---------- home screen: boxes tilt in 3D while pressed (hooks/usePress3D.js) ---------- */
 .home-3d .app-main .press3d {
@@ -1591,3 +1591,7 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   .home-3d .app-main .press3d.is-pressed { transform: scale(0.99); }
 }
+/* login button: no silver glass rim inside the gold edge */
+.auth-shell .auth-card .btn-liquid > span[aria-hidden='true'] { box-shadow: none !important; }
+/* the browser's own grey/black button bevel showed through: remove it */
+.btn-liquid { border: 0; }
