@@ -183,10 +183,7 @@ export default function Navbar({ progressRef, scrolled = false }) {
           <p className="topbar-crumb">
             {today}
             {current && (
-              <>
-                {' · '}
-                <strong>{current.nav}</strong>
-              </>
+              <strong>{current.nav}</strong>
             )}
           </p>
 

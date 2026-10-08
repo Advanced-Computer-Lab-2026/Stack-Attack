@@ -13,7 +13,7 @@ export default function Footer() {
     <footer className="app-footer">
       <div className="app-footer-inner">
         <p>
-          © {year} Stack Attack · {CONTACT.organisation}
+          © {year} Stack Attack, {CONTACT.organisation}
         </p>
         <ul className="footer-links" aria-label="Footer">
           <li><Link to="/home">Home</Link></li>
