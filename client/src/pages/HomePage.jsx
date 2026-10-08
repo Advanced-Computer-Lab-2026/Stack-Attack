@@ -7,13 +7,17 @@
 //   advisor          → Caseload        (my students and where each one is)
 //   coordinator      → Operations      (group schedules, advisors, pipeline)
 //   admin            → Control desk    (catalogue, offerings, terms, accounts)
+//
+// Pressing any box on the home screen tilts it in 3D (hooks/usePress3D).
 
 import { useAuth } from '../context/AuthContext';
+import usePress3D from '../hooks/usePress3D';
 import { NormalStudentHome, AdvisingStudentHome } from '../components/home/StudentHome';
 import { AdvisorHome, CoordinatorHome, AdminHome } from '../components/home/StaffHome';
 
 export default function HomePage() {
   const { user } = useAuth();
+  usePress3D(); // press any box: it tilts toward the pointer in 3D
   switch (user.role) {
     case 'student':
       return user.studentType === 'advising' ? <AdvisingStudentHome /> : <NormalStudentHome />;

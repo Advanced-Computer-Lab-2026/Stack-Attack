@@ -1424,3 +1424,170 @@ html { scroll-behavior: smooth; }
 /* the black glass button was for the red banner; on the light look it's red like the rest */
 :root[data-look='welcome'] .home-hero .liquid-ink { background-color: rgba(196, 22, 28, 0.9); color: #fff; box-shadow: 0 10px 24px -12px rgba(196, 22, 28, 0.95); }
 :root[data-look='welcome'] .home-hero .liquid-ink:hover { background-color: var(--guc-red); }
+
+/* =====================================================================
+   Dark look (config/look.js = 'velaris'): boxes are dark glass, not white.
+   Only inside the logged-in app (.app-main) and the notifications panel,
+   so the login page keeps its own colours.
+   ===================================================================== */
+:root[data-look='velaris'] .app-main,
+:root[data-look='velaris'] .notif-panel {
+  --color-surface: rgba(24, 21, 19, 0.74);
+  --color-surface-muted: rgba(242, 233, 216, 0.07);
+  --color-border: rgba(242, 233, 216, 0.12);
+  --color-border-strong: rgba(242, 233, 216, 0.26);
+  --color-text: #f2e9d8;
+  --color-text-muted: #c2b6a2;
+  --color-primary: #ff8f92;
+  --color-primary-hover: #ffb8ba;
+  --color-danger: #ff9a9c;
+  --color-success: #9ad7a5;
+  --color-success-soft: rgba(154, 215, 165, 0.14);
+  --guc-red-soft: rgba(196, 22, 28, 0.24);
+  --guc-gold-soft: rgba(227, 168, 33, 0.16);
+  --guc-gold-deep: #f0c25a;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.75);
+  color: var(--color-text);
+}
+:root[data-look='velaris'] .app-main .card,
+:root[data-look='velaris'] .app-main .stat,
+:root[data-look='velaris'] .app-main .tabs,
+:root[data-look='velaris'] .app-main .bento > * > section {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+:root[data-look='velaris'] .notif-panel { background: rgba(24, 21, 19, 0.96); backdrop-filter: blur(14px); color: var(--color-text); }
+:root[data-look='velaris'] .app-main .input { background: rgba(0, 0, 0, 0.28); color: var(--color-text); }
+:root[data-look='velaris'] .app-main .input:hover { border-color: var(--guc-gold); }
+:root[data-look='velaris'] .app-main select.input option { background: #1d1a18; color: #f2e9d8; }
+:root[data-look='velaris'] .app-main .table-wrap { background: transparent; }
+:root[data-look='velaris'] .app-main .table tbody tr:nth-child(even) { background: rgba(242, 233, 216, 0.035); }
+:root[data-look='velaris'] .app-main .table tbody tr:hover { background: rgba(227, 168, 33, 0.12); }
+:root[data-look='velaris'] .app-main .table th { background: rgba(0, 0, 0, 0.45); }
+:root[data-look='velaris'] .app-main .badge-primary { background: rgba(242, 233, 216, 0.1); color: var(--color-text); }
+:root[data-look='velaris'] .app-main .tt-cell { background: rgba(242, 233, 216, 0.04); }
+:root[data-look='velaris'] .app-main .tt-slot.lab { background: rgba(242, 233, 216, 0.1); border-left-color: var(--color-text); }
+:root[data-look='velaris'] .app-main .legend .lab::before { background: var(--color-text); }
+:root[data-look='velaris'] .app-main .ring::before { background: #1f1c1a; }
+:root[data-look='velaris'] .app-main .stat.lime { --stat-color: var(--color-text); }
+:root[data-look='velaris'] .app-main .text-guc-red-deep { color: #ffb8ba; }
+:root[data-look='velaris'] .app-main .text-guc-ink { color: #161412; }
+:root[data-look='velaris'] .app-main .shortcut:hover,
+:root[data-look='velaris'] .app-main .actions-list a:hover { color: var(--color-text); }
+:root[data-look='velaris'] .app-main .actions-list a { color: var(--color-text); }
+:root[data-look='velaris'] .app-main .tab:hover { background: rgba(242, 233, 216, 0.08); }
+:root[data-look='velaris'] .app-main .btn-secondary:hover:not(:disabled) { background: rgba(227, 168, 33, 0.14); color: #fff; }
+:root[data-look='velaris'] .app-main .welcome-card,
+:root[data-look='velaris'] .app-main .empty h3 { color: var(--color-text); }
+:root[data-look='velaris'] .notif-panel .notif-item:hover { background: rgba(227, 168, 33, 0.12); }
+:root[data-look='velaris'] .app-main .btn-ghost { color: var(--color-primary); }
+:root[data-look='velaris'] .app-main .btn-ghost:hover:not(:disabled) { background: rgba(196, 22, 28, 0.2); color: #fff; }
+
+/* top-row boxes (.stat): all the same size, a bit more compact */
+.stat-grid { align-items: stretch; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
+.stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  height: 118px;
+  padding: var(--space-4) var(--space-5);
+  margin: 0;
+}
+.stat-label { margin-top: 2px; font-size: 11px; }
+.stat-value { font-size: 30px; margin-top: 2px; }
+.stat-hint { min-height: 1.4em; margin-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 560px) { .stat { height: 104px; } .stat-value { font-size: 26px; } }
+.stat:hover { transform: none; }
+
+/* =====================================================================
+   Login / reset password: the whole screen is the moving Velaris
+   background, and the form is a transparent glass card (not white).
+   ===================================================================== */
+.auth-shell { position: relative; isolation: isolate; background: #161412; }
+.auth-velaris { position: fixed !important; inset: 0; z-index: 0; height: 100vh !important; height: 100dvh !important; }
+.auth-shell > aside,
+.auth-shell > main { position: relative; z-index: 1; }
+.auth-shell .auth-side { background: linear-gradient(90deg, rgba(22, 20, 18, 0.72) 0%, rgba(22, 20, 18, 0.35) 70%, transparent 100%); }
+.auth-shell .auth-side::before { display: none; }
+.auth-shell .auth-side::after {
+  background: radial-gradient(rgba(227, 168, 33, 0.16) 1px, transparent 1.2px) 0 0 / 24px 24px;
+  -webkit-mask-image: linear-gradient(135deg, #000, transparent 65%);
+  mask-image: linear-gradient(135deg, #000, transparent 65%);
+}
+.auth-shell .auth-main { background: transparent; }
+
+.auth-shell .auth-card {
+  /* colours for everything inside the glass card */
+  --color-surface: transparent;
+  --color-border: rgba(242, 233, 216, 0.18);
+  --color-border-strong: rgba(242, 233, 216, 0.32);
+  --color-text: #f2e9d8;
+  --color-text-muted: #cbbfac;
+  --color-primary: #ffb0b2;
+  --color-primary-hover: #ffd2d3;
+  --color-danger: #ffb0b2;
+  --guc-red-soft: rgba(196, 22, 28, 0.26);
+  --focus-ring: 0 0 0 2px rgba(22, 20, 18, 0.6), 0 0 0 4px var(--guc-gold);
+  color: var(--color-text);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(242, 233, 216, 0.18);
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(22px) saturate(1.3);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+}
+.auth-shell .auth-card h1 { color: #fff; }
+.auth-shell .auth-card .field label { color: #f2e9d8; }
+.auth-shell .auth-card .input { background: rgba(0, 0, 0, 0.28); color: #fff; border-color: rgba(242, 233, 216, 0.28); }
+.auth-shell .auth-card .input::placeholder { color: rgba(242, 233, 216, 0.55); }
+.auth-shell .auth-card .input:hover { border-color: var(--guc-gold); }
+.auth-shell .auth-card .input:focus { border-color: var(--guc-gold); box-shadow: 0 0 0 3px rgba(227, 168, 33, 0.25); }
+.auth-shell .auth-card a { color: #f0c25a; }
+.auth-shell .auth-card a:hover { color: #ffd98a; }
+.auth-shell .auth-card .alert-error { background: rgba(196, 22, 28, 0.25); color: #ffd2d3; }
+.auth-shell .auth-card .alert-success { background: rgba(154, 215, 165, 0.16); color: #c8f0cf; }
+
+/* logo: no tile behind it; the light-stroke copy on dark backgrounds */
+.brand-logo .logo-light { display: none; }
+.auth-shell .brand-logo,
+.navbar .brand-logo { padding: 0; background: none; border-radius: 0; }
+.auth-shell .brand-logo .logo-ink,
+:root[data-look='velaris'] .navbar .brand-logo .logo-ink { display: none; }
+.auth-shell .brand-logo .logo-light,
+:root[data-look='velaris'] .navbar .brand-logo .logo-light { display: block; }
+.auth-shell .brand-logo img { width: 44px; height: 44px; }
+.auth-shell .brand-text b { color: #fff; }
+
+/* login button: a slightly darker red edge */
+.auth-shell .auth-card .btn-liquid { box-shadow: 0 0 0 1.5px #7a0a0f, 0 10px 24px -12px rgba(196, 22, 28, 0.95); }
+.auth-shell .auth-card .btn-liquid:focus-visible { box-shadow: 0 0 0 1.5px #7a0a0f, 0 0 0 4px var(--guc-gold); }
+
+/* ---------- home screen: boxes tilt in 3D while pressed (hooks/usePress3D.js) ---------- */
+.home-3d .app-main .press3d {
+  transform: perspective(900px) rotateX(0deg) rotateY(0deg) scale(1);
+  transition: transform 450ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 450ms cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: transform;
+}
+.home-3d .app-main .press3d.is-pressed {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(0.98);
+  transition-duration: 140ms;
+  box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.7);
+}
+/* a soft light that sits where you pressed */
+.home-3d .app-main .press3d { position: relative; }
+.home-3d .app-main .press3d::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(260px circle at var(--px, 50%) var(--py, 50%), rgba(255, 236, 200, 0.16), transparent 60%);
+  opacity: 0;
+  transition: opacity 450ms cubic-bezier(0.23, 1, 0.32, 1);
+  z-index: 3;
+}
+.home-3d .app-main .press3d.is-pressed::after { opacity: 1; transition-duration: 140ms; }
+@media (prefers-reduced-motion: reduce) {
+  .home-3d .app-main .press3d.is-pressed { transform: scale(0.99); }
+}
