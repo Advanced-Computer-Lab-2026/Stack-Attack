@@ -12,6 +12,7 @@ import { navLinksFor } from '../routes';
 import Icon from '../components/Icons';
 import { NAV_ICONS } from '../components/Navbar';
 import { LiquidButton } from '@/components/ui/liquid-glass-button';
+import { Calendar } from '@/components/ui/calendar';
 import { getMyNotifications } from '../services/notificationApi';
 import { getMyWallet } from '../services/paymentApi';
 import { getMyPreferences, listAdvisingStudents } from '../services/advisingApi';
@@ -23,35 +24,35 @@ const ROLE_HOME = {
     lead: 'Your week at a glance: classes, rooms and group swaps, all in one calm place.',
     primary: { to: '/my-schedule', label: 'Open my schedule' },
     secondary: { to: '/swaps', label: 'Find a group swap' },
-    week: ['on', '', 'on', 'soft', '', 'soft', 'on', '', 'on', '', 'on', '', 'soft', 'on', ''],
+    week: ['on', '', 'hot', 'soft', '', 'sky', 'on', '', 'on', '', 'on', '', 'soft', 'hot', ''],
     checklist: ['Check today’s rooms before you leave home', 'Look for a group swap if a slot clashes', 'Turn on notifications so schedule changes reach you'],
   },
   advising: {
     lead: 'Plan your next term: rank your preferences before the deadline and keep an eye on your wallet.',
     primary: { to: '/preferences', label: 'Set my preferences' },
     secondary: { to: '/academic-history', label: 'Academic history' },
-    week: ['on', 'soft', '', 'on', '', '', 'on', 'next', 'soft', '', 'on', '', '', 'soft', 'on'],
+    week: ['on', 'sky', '', 'on', '', '', 'hot', 'next', 'soft', '', 'on', '', '', 'sky', 'on'],
     checklist: ['Rank your preferred courses and days off', 'Review your academic history and missing courses', 'Keep enough balance in your wallet for advising'],
   },
   advisor: {
     lead: 'See who needs you today and keep every advising student on track.',
     primary: { to: '/advising', label: 'Open my students' },
     secondary: { to: '/notifications', label: 'Notifications' },
-    week: ['on', 'on', '', 'soft', '', 'on', '', 'on', 'soft', '', 'next', '', 'on', '', 'soft'],
+    week: ['on', 'sky', '', 'soft', '', 'hot', '', 'on', 'soft', '', 'next', '', 'on', '', 'sky'],
     checklist: ['Filter the list to your assigned students', 'Open a student to read their preferences', 'Check their academic history before advising'],
   },
   coordinator: {
     lead: 'Keep groups, advisors and advising students moving, all from one place.',
     primary: { to: '/templates', label: 'Group schedules' },
     secondary: { to: '/advisors', label: 'Manage advisors' },
-    week: ['on', 'on', 'on', '', 'soft', 'soft', '', 'on', 'on', 'on', '', 'next', 'soft', '', 'on'],
+    week: ['on', 'hot', 'on', '', 'soft', 'sky', '', 'on', 'on', 'on', '', 'next', 'soft', '', 'hot'],
     checklist: ['Publish group schedules for each major and semester', 'Assign an advisor to every advising student', 'Follow up on students who have not sent preferences'],
   },
   admin: {
     lead: 'Run the term: terms, the course catalogue and course offerings for the whole university.',
     primary: { to: '/catalogue', label: 'Terms & courses' },
     secondary: { to: '/offerings', label: 'Offerings' },
-    week: ['on', '', 'on', '', 'on', 'soft', 'soft', 'soft', 'soft', 'soft', 'on', '', 'on', '', 'next'],
+    week: ['on', '', 'hot', '', 'on', 'sky', 'soft', 'sky', 'soft', 'sky', 'on', '', 'hot', '', 'next'],
     checklist: ['Set the current term and its advising deadline', 'Keep the course catalogue up to date', 'Publish offerings so coordinators can build groups'],
   },
 };
@@ -86,7 +87,9 @@ function Stat({ label, state, render, hint, tone }) {
   return (
     <div className={`stat ${tone || ''}`}>
       <div className="stat-label">{label}</div>
-      <div className="stat-value">{value}</div>
+      <div className="stat-value" key={String(value)}>
+        {value}
+      </div>
       {hint && <div className="stat-hint">{hint}</div>}
     </div>
   );
@@ -94,6 +97,7 @@ function Stat({ label, state, render, hint, tone }) {
 
 const countOf = (data) => data?.total ?? data?.items?.length ?? 0;
 const formatDay = (value) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -116,12 +120,23 @@ export default function HomePage() {
   const dateLabel = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const shortcuts = navLinksFor(user).filter((l) => l.path !== '/home');
 
+  // calendar: today, plus the advising deadline when it falls in this month
+  const today = new Date();
+  const highlightedDays = [today.getDate()];
+  const deadline = prefs.value?.advisingDeadline ? new Date(prefs.value.advisingDeadline) : null;
+  const deadlineThisMonth = deadline && deadline.getMonth() === today.getMonth() && deadline.getFullYear() === today.getFullYear();
+  if (deadlineThisMonth) highlightedDays.push(deadline.getDate());
+  const calendarNote = deadlineThisMonth
+    ? `Today and your advising deadline (${formatDay(deadline)}) are highlighted.`
+    : 'Today is highlighted. Plan your week from here.';
+
   return (
     <>
       <section className="home-hero" data-role={key === 'normal' || key === 'advising' ? 'student' : key} aria-labelledby="home-title">
         <div>
           <p className="eyebrow">
-            {roleLabel} · {dateLabel}
+            <span>{roleLabel}</span>
+            <span className="eyebrow-date">{dateLabel}</span>
           </p>
           <h1 id="home-title">
             {greeting()}, {firstName}
@@ -186,13 +201,23 @@ export default function HomePage() {
                   <Icon name={NAV_ICONS[l.path]} />
                 </span>
                 {l.nav}
-                <Icon name="arrow" className="arrow" />
               </Link>
             ))}
           </div>
         </div>
 
         <div>
+          <div className="home-calendar">
+            <Calendar
+              title="This month"
+              description={calendarNote}
+              actionLabel={copy.primary.label}
+              linkTo={copy.primary.to}
+              caption={`Today is the ${today.getDate()}${ordinal(today.getDate())}`}
+              highlightedDays={highlightedDays}
+            />
+          </div>
+
           <div className="card">
             <div className="card-header">
               <h2>Latest notifications</h2>

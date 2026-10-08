@@ -24,7 +24,7 @@
   --color-border: var(--color-border);
   --color-input: var(--color-border-strong);
   --color-ring: var(--color-primary);
-  --color-primary: var(--color-primary);
+  --color-primary: var(--color-accent);   /* solid purple in both modes, so white text stays readable */
   --color-primary-foreground: #ffffff;
   --color-secondary: var(--color-primary-soft);
   --color-secondary-foreground: var(--color-heading);
@@ -33,4 +33,18 @@
   --color-destructive: var(--color-danger-strong);
   --color-destructive-foreground: #ffffff;
   --radius: 16px;
+
+  /* names the 21st.dev calendar card uses */
+  --color-text-secondary: var(--color-text-muted);
+  --color-text-tertiary: var(--color-text-muted);
+  --color-border-primary: var(--color-border);
+  --color-bg-primary: var(--color-surface);
+  --text-md: 1rem;
+
+  /* the calendar's indigo follows our purple */
+  --color-indigo-100: #ede9fe;
+  --color-indigo-400: #a78bfa;
+  --color-indigo-500: var(--brand-purple);
+  --color-indigo-600: #6d28d9;
+  --color-indigo-900: #3b1f7a;
 }
