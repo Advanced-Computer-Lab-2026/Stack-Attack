@@ -68,10 +68,10 @@ export default function Navbar({ progressRef, scrolled = false }) {
   return (
     <header className={`navbar${scrolled ? ' scrolled' : ''}`}>
       <div className="navbar-inner">
-        <Link to="/home" className="navbar-brand" aria-label="Stack Attack home">
+        <Link to="/home" className="navbar-brand" aria-label="GUC Portal home">
           <BrandLogo />
           <span className="brand-text">
-            <b>Stack Attack</b>
+            <b>Portal</b>
             <small>GUC</small>
           </span>
         </Link>
