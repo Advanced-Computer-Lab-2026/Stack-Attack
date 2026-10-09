@@ -8,6 +8,7 @@ const PATHS = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   up: 'M12 19V5M5 12l7-7 7 7',
   print: 'M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
 };
 
 export default function Icon({ name }) {
