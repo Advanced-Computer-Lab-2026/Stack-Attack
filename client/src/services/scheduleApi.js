@@ -7,6 +7,8 @@ import api from './api';
 
 // Req 31: my timetable -> { term, groupNumber, calendar: { Saturday: [slots] ... }, daysOff }
 export const getMySchedule = () => api.get('/schedules/me').then((r) => r.data);
+// Req 31 (advisor, coordinator, admin): a student's timetable, same shape as getMySchedule
+export const getStudentSchedule = (studentId) => api.get(`/schedules/student/${studentId}`).then((r) => r.data);
 // Req 32: my courses -> { items: [{ courseId, code, name, creditHours }], totalCreditHours }
 export const getMyCourses = () => api.get('/schedules/me/courses').then((r) => r.data);
 // Req 33: one of my courses -> { course, slots }

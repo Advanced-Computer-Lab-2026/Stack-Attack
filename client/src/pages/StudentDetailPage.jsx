@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
+import StudentScheduleCard from '../components/StudentScheduleCard';
 import { getErrorMessage } from '../services/api';
 import { getStudent, setAccountActive } from '../services/studentApi';
 import { capitalize, formatDate } from '../constants';
@@ -103,6 +104,9 @@ export default function StudentDetailPage() {
               <div><dt>Account created</dt><dd>{formatDate(student.createdAt)}</dd></div>
             </dl>
           </div>
+
+          {/* Req 31: coordinators and admins (read-only) see the student's schedule */}
+          <StudentScheduleCard studentId={student._id} />
 
           {user.role === 'admin' && (
             <div className="card">
