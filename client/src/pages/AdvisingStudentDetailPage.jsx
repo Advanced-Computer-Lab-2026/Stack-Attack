@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
+import StudentScheduleCard from '../components/StudentScheduleCard';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingStudent } from '../services/advisingApi';
 
@@ -137,6 +138,9 @@ export default function AdvisingStudentDetailPage() {
           )}
         </div>
       </div>
+
+      {/* Req 31: advisors and coordinators see the student's schedule */}
+      <StudentScheduleCard studentId={student._id} />
 
       <StudentPreferencesCard studentId={student._id} />
     </>
