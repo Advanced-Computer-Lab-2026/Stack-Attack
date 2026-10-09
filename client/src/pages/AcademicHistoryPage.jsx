@@ -3,7 +3,7 @@
 //
 // Req 54: completed / current / remaining courses with totals
 // Req 55: transcript for one attended academic year, split by term
-// Req 56: download the transcript as a PDF (the browser's "Save as PDF" print)
+// Req 56: download the displayed transcript as a PDF file (lib/transcriptPdf.js)
 // Req 61: advisors and coordinators also see the student's mandatory courses
 //
 // An advising student sees their own record (/academic-history).
@@ -16,6 +16,7 @@ import Table from '../components/Table';
 import Icon from '../components/Icons';
 import { getErrorMessage } from '../services/api';
 import { getHistory, getTranscript, getMandatoryCourses } from '../services/academicApi';
+import { downloadTranscriptPdf } from '../lib/transcriptPdf';
 
 const STATUS_BADGE = { passed: 'badge-success', failed: 'badge-danger', unattended: 'badge-danger', current: 'badge-primary' };
 
@@ -39,6 +40,7 @@ export default function AcademicHistoryPage() {
   const [transcriptError, setTranscriptError] = useState('');
   const [mandatory, setMandatory] = useState(null);
   const [mandatoryError, setMandatoryError] = useState('');
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     if (!isStaffView) return undefined;
@@ -79,6 +81,19 @@ export default function AcademicHistoryPage() {
     };
   }, [studentId, year]);
 
+  // Req 56: builds the PDF of the transcript on screen and downloads it
+  const downloadPdf = async () => {
+    setDownloading(true);
+    setTranscriptError('');
+    try {
+      await downloadTranscriptPdf(history.student, transcript);
+    } catch (err) {
+      setTranscriptError(`Could not create the PDF: ${err.message}`);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const back = isStaffView ? `/advising/students/${studentId}` : '/home';
 
   if (loading) {
@@ -106,8 +121,8 @@ export default function AcademicHistoryPage() {
         <div className="actions">
           <Link to={back} className="btn btn-secondary">{isStaffView ? 'Back to student' : 'Back to home'}</Link>
           {tab === 'transcript' && transcript && (
-            <Button onClick={() => window.print()}>
-              <Icon name="print" /> Download PDF
+            <Button onClick={downloadPdf} loading={downloading}>
+              <Icon name="download" /> Download PDF
             </Button>
           )}
         </div>
