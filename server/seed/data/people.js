@@ -44,6 +44,8 @@ export const normalStudents = [
   { studentId: '58-41173', fullName: 'Malak Essam Helmy', major: 'DMET', currentSemester: 5 },
   { studentId: '57-35208', fullName: 'Adham Yasser Nour', major: 'CSEN', currentSemester: 7 },
   { studentId: '57-35364', fullName: 'Rana Osama Badawy', major: 'CSEN', currentSemester: 7 },
+  // Real GUC inbox, so the reset-password code (Req 2) can be shown arriving in the demo
+  { studentId: '57-35490', fullName: 'Reem Elmoghazy', major: 'CSEN', currentSemester: 7, email: 'reem.elmoghazy@student.guc.edu.eg' },
 ];
 
 // Placeholder electives (the sheet asks for 10). Swap in the real

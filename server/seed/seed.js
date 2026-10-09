@@ -187,7 +187,7 @@ async function seedUsers(passwordHash) {
 
   const common = (s, studentType) => ({
     fullName: s.fullName,
-    email: emailFor(s.fullName),
+    email: s.email ?? emailFor(s.fullName),
     passwordHash,
     role: 'student',
     isActive: s.isActive ?? true,
