@@ -1,4 +1,7 @@
+import mongoose from 'mongoose';
 import Offering from '../models/Offering.js';
+import Course from '../models/Course.js';
+import Term from '../models/Term.js';
 import Schedule from '../models/Schedule.js';
 import { slotsClash } from '../models/Slot.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -13,6 +16,9 @@ async function checkRoomClash(termId, slot, ignoreSlotId) {
     }
   }
 }
+
+// assignedCount only changes when students are assigned, never from a request
+const cleanSlot = ({ assignedCount, _id, ...slot } = {}) => slot;
 
 async function findOffering(id) {
   const offering = await Offering.findById(id);
@@ -33,21 +39,41 @@ export async function getOfferingById(req, res) {
 }
 
 export async function createOffering(req, res) {
-  const offering = await Offering.create(req.body);
+  const { course, term, instructors, eligibleGroups, slots = [] } = req.body;
+  if (!mongoose.isValidObjectId(course) || !mongoose.isValidObjectId(term)) {
+    throw new AppError('A valid course and term are required', 400);
+  }
+  if (!(await Course.exists({ _id: course }))) throw new AppError('Course not found', 404);
+  if (!(await Term.exists({ _id: term }))) throw new AppError('Term not found', 404);
+
+  // Slots sent with the offering get the same room check as slots added later
+  const cleanSlots = (Array.isArray(slots) ? slots : []).map(cleanSlot);
+  for (let i = 0; i < cleanSlots.length; i += 1) {
+    await checkRoomClash(term, cleanSlots[i]);
+    for (let j = 0; j < i; j += 1) {
+      if (cleanSlots[i].room === cleanSlots[j].room && slotsClash(cleanSlots[i], cleanSlots[j])) {
+        throw new AppError(`Room ${cleanSlots[i].room} is used twice at the same time`, 409);
+      }
+    }
+  }
+
+  const offering = await Offering.create({ course, term, instructors, eligibleGroups, slots: cleanSlots });
   res.status(201).json(offering);
 }
 
 export async function updateOffering(req, res) {
   const offering = await findOffering(req.params.id);
 
-  if (req.body.isPublished === false) {
-    const ids = await Offering.find({ term: offering.term }).distinct('_id');
-    if (await Schedule.exists({ 'entries.offering': { $in: ids } })) {
-      throw new AppError('Some offerings are used in student schedules, so they cannot be unpublished', 409);
-    }
+  // Req 27: block unpublishing only if THIS offering is in a student's schedule
+  if (req.body.isPublished === false && (await Schedule.exists({ 'entries.offering': offering._id }))) {
+    throw new AppError('This offering is used in student schedules, so it cannot be unpublished', 409);
   }
 
-  offering.set(req.body);
+  // Only these can be edited here; slots have their own routes (with room checks)
+  const { instructors, eligibleGroups, isPublished } = req.body;
+  if (instructors !== undefined) offering.instructors = instructors;
+  if (eligibleGroups !== undefined) offering.eligibleGroups = eligibleGroups;
+  if (isPublished !== undefined) offering.isPublished = isPublished;
   await offering.save();
   res.json(offering);
 }
@@ -83,9 +109,10 @@ export async function publishOffering(req, res) {
 
 export async function addSlot(req, res) {
   const offering = await findOffering(req.params.id);
-  await checkRoomClash(offering.term, req.body);
+  const slot = cleanSlot(req.body);
+  await checkRoomClash(offering.term, slot);
 
-  offering.slots.push(req.body);
+  offering.slots.push(slot);
   await offering.save();
   res.status(201).json(offering);
 }
@@ -95,7 +122,7 @@ export async function updateSlot(req, res) {
   const slot = offering.slots.id(req.params.slotId);
   if (!slot) throw new AppError('Slot not found', 404);
 
-  slot.set(req.body);
+  slot.set(cleanSlot(req.body));
   await checkRoomClash(offering.term, slot, slot._id);
   await offering.save();
   res.json(offering);
