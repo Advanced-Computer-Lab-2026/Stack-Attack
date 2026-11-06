@@ -59,7 +59,8 @@ const GRADE_POINTS = {
   'C+': 2.7, C: 3.0, 'C-': 3.3, 'D+': 3.7, D: 4.0, F: 5.0, FA: 5.0,
 };
 const STRONG = ['A+', 'A', 'A-', 'B+', 'B+', 'B', 'B', 'B-', 'C+', 'C'];
-const WEAK = ['B', 'B-', 'C+', 'C', 'C', 'C-', 'C-', 'D+', 'D+', 'D', 'D'];
+// Weak students get low passing grades so their GPA ends up at 3.70 or above (probation)
+const WEAK = ['C-', 'D+', 'D+', 'D', 'D', 'D'];
 
 const emailFor = (fullName) => {
   const [first, , last] = fullName.toLowerCase().split(' ');
@@ -292,7 +293,8 @@ async function seedAcademicRecords(students, specs, coursesByCode, currentTerm) 
     if (hoursForGpa > 0) {
       student.gpa = Math.round((points / hoursForGpa) * 100) / 100;
       student.completedHours = completedHours;
-      student.academicStanding = student.gpa > 3.3 ? 'Probation' : 'Good Standing';
+      // GUC scale (lower is better): probation is a GPA of 3.70 or above (requirements sheet, Req 59)
+      student.academicStanding = student.gpa >= 3.7 ? 'Probation' : 'Good Standing';
       student.consecutiveProbationSemesters = student.academicStanding === 'Probation' ? (spec.weak ? 2 : 1) : 0;
       await student.save();
     }
