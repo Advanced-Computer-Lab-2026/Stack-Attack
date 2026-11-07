@@ -26,6 +26,7 @@ import RequestsPage from './pages/RequestsPage';
 import GraduationPlanPage from './pages/GraduationPlanPage';
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import NotificationsPage from './pages/NotificationsPage';
+import ActivityHistoryPage from './pages/ActivityHistoryPage';
 
 const STAFF_ADVISING = ['advisor', 'coordinator'];
 
@@ -53,6 +54,7 @@ export const appRoutes = [
   { path: '/students/:id', element: <StudentDetailPage />, roles: ['coordinator', 'admin'] },
   { path: '/advisors', element: <AdvisorsPage />, roles: ['coordinator'], nav: 'Advisors' },
   { path: '/templates', element: <ScheduleTemplatesPage />, roles: ['coordinator'], nav: 'Group schedules' },
+  { path: '/activity', element: <ActivityHistoryPage />, roles: ['coordinator', 'admin'], nav: 'Activity history' }, // Req 123-126
 
   // ----- admins -----
   { path: '/catalogue', element: <CourseCataloguePage />, roles: ['admin'], nav: 'Terms & courses' },
