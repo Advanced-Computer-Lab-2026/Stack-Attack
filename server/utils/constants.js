@@ -80,3 +80,26 @@ export const GRADES = Object.freeze(['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C'
 // FA = failed due to absence ("unattended")
 
 export const RECORD_STATUSES = Object.freeze(['passed', 'failed', 'unattended', 'current']);
+
+// Sprint 2 — actions recorded in the activity history (Req 123-126).
+// Pass one of these to utils/logActivity.js. Add new ones here, never inline.
+export const ACTIVITY_ACTIONS = Object.freeze({
+  SCHEDULE_PROCESSED: 'schedule.processed', // Req 81 (Member 6)
+  SCHEDULE_REOPENED: 'schedule.reopened', // Req 82 (Member 1)
+});
+
+// Sprint 2 — the `type` of an in-app notification (utils/notify.js).
+// The front end uses it to pick an icon and colour.
+export const NOTIFICATION_TYPES = Object.freeze({
+  GENERAL: 'general',
+  SWAP: 'swap',
+  SCHEDULE: 'schedule',
+  SLOT_CHANGE: 'slot-change',
+  ADVISING: 'advising',
+  REMOVAL: 'removal',
+  EXTRA_HOURS: 'extra-hours',
+  PAYMENT: 'payment',
+  GRADUATION: 'graduation',
+  EXIT_EXAM: 'exit-exam',
+  REMINDER: 'reminder',
+});
