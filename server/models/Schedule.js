@@ -13,10 +13,23 @@
 
 import mongoose from 'mongoose';
 import { scheduleEntrySchema } from './ScheduleTemplate.js';
+import { TERM_SEASONS } from '../utils/constants.js';
 
 const { Schema } = mongoose;
 
 export const SCHEDULE_STATUSES = Object.freeze(['Draft', 'Ready for Student Review', 'Processed', 'Reopened']);
+
+// Sprint 2 (Member 6): one course chosen for an advising schedule.
+// Courses are picked first (Req 63, 71); their slots then go in `entries` (Req 76).
+const advisingCourseSchema = new Schema(
+  {
+    course: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
+    offering: { type: Schema.Types.ObjectId, ref: 'Offering', required: true },
+    isMandatory: { type: Boolean, default: false }, // failed/unattended course (Req 61, 63)
+    isExtra: { type: Boolean, default: false }, // needs approved extra hours (Req 60, 83)
+  },
+  { _id: false }
+);
 
 const scheduleSchema = new Schema(
   {
@@ -27,6 +40,19 @@ const scheduleSchema = new Schema(
     entries: { type: [scheduleEntrySchema], default: [] },
     status: { type: String, enum: SCHEDULE_STATUSES, default: 'Draft' },
     processedAt: { type: Date, default: null },
+
+    // ----- Sprint 2: advising schedules only (kind 'advising', Member 6) -----
+    advisor: { type: Schema.Types.ObjectId, ref: 'User', default: null }, // who is building it
+    courses: { type: [advisingCourseSchema], default: undefined },
+    bachelorProject: {
+      // Req 60: added for an eligible student, taken in Winter or Spring
+      included: { type: Boolean, default: false },
+      season: { type: String, enum: [...TERM_SEASONS.filter((s) => s !== 'Summer'), null], default: null },
+    },
+    readyForReviewAt: { type: Date, default: null }, // Req 80
+    processedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null }, // Req 81
+    reopenedAt: { type: Date, default: null }, // Req 82
+    reopenReason: { type: String, default: '' }, // Req 82: required when reopening
   },
   { timestamps: true }
 );

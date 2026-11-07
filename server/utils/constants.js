@@ -103,3 +103,66 @@ export const NOTIFICATION_TYPES = Object.freeze({
   EXIT_EXAM: 'exit-exam',
   REMINDER: 'reminder',
 });
+
+// ---------------------------------------------------------------------------
+// Sprint 2 contracts — status names and fixed rules shared by several members.
+// Models use these as their enums; controllers and pages compare against them.
+// ---------------------------------------------------------------------------
+
+// Req 35-39 (Member 5): whole-schedule swap requests
+export const SWAP_STATUSES = Object.freeze(['Open', 'Completed', 'Withdrawn', 'Expired']);
+
+// Req 40-48 (Member 4): advising-student slot-change requests
+export const SLOT_CHANGE_STATUSES = Object.freeze(['Pending', 'Approved', 'Rejected', 'Withdrawn']);
+
+// Req 64-69 (Member 2): mandatory-course removal requests
+export const REMOVAL_STATUSES = Object.freeze(['Pending', 'Approved', 'Rejected']);
+export const REMOVAL_REASONS = Object.freeze([
+  'First makeup eligible', // incorrect mandatory designation
+  'Second makeup eligible', // only when the student has one or two failed courses
+  'Completed more than 157 hours', // deferral
+  'Restricted CS/Math/Physics pair', // deferral
+]);
+
+// Req 59, 83 (Member 3): credit-hour rules
+export const MAX_TOTAL_CREDIT_HOURS = 34;
+export const PROBATION_HOUR_REDUCTION = 0.25; // probation students get 25% fewer hours, rounded up, never an increase
+export const EXTRA_HOURS_ABOVE_STANDARD = 3; // students NOT graduating within one year
+export function standardAllowance(semester) {
+  if (semester <= 4) return 34; // semesters 3-4 (1-2 follow the standard plan)
+  if (semester <= 6) return 30;
+  if (semester === 7) return 28;
+  return 24; // semester 8 onward
+}
+export const EXTRA_HOUR_PRICE = Object.freeze({ REPEATED: 1000, NEW: 800 }); // EGP per credit hour
+
+// Req 83-97 (Member 3): extra-hours requests
+export const EXTRA_HOURS_DECISIONS = Object.freeze(['Pending', 'Approved', 'Rejected', 'Withdrawn']);
+export const SETTLEMENT_OPTIONS = Object.freeze({ PAY_NOW: 'Pay now', DEFER: 'Next installment' });
+// Req 95: where an approved request stands with its money
+export const SETTLEMENT_STATUSES = Object.freeze([
+  'Awaiting Payment Choice',
+  'Paid',
+  'Deferred to Next Installment',
+  'Failed',
+  'Cancelled',
+  'Refunded',
+]);
+
+// Req 90-102 (Members 3 and 7): one financial record (Payment)
+export const PAYMENT_METHODS = Object.freeze(['wallet', 'gateway']);
+export const PAYMENT_STATUSES = Object.freeze([
+  'Pending', // gateway checkout started, no answer yet
+  'Paid',
+  'Failed',
+  'Cancelled', // gateway cancelled, or a deferred charge removed from the installment (Req 102)
+  'Refunded', // paid amount returned to the wallet (Req 102)
+  'Outstanding', // deferred charge waiting on the next installment (Req 92)
+]);
+
+// Req 103-114 (Members 5 and 7): graduation plans. A rejected plan goes back
+// to 'Draft' (Req 113); the rejection stays in decisionHistory.
+export const GRADUATION_PLAN_STATUSES = Object.freeze(['Draft', 'Submitted', 'Accepted']);
+
+// Req 108-109, 115 (Member 5): exit-exam requests
+export const EXIT_EXAM_STATUSES = Object.freeze(['Pending', 'Approved', 'Rejected']);
