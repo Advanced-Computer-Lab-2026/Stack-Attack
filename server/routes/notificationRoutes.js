@@ -6,8 +6,14 @@
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
-import { protect } from '../middleware/auth.js';
-import { getMyNotifications, markAsRead, markAllAsRead } from '../controllers/notificationController.js';
+import { protect, requireRole } from '../middleware/auth.js';
+import { ROLES } from '../utils/constants.js';
+import {
+  getMyNotifications,
+  markAsRead,
+  markAllAsRead,
+  runProbationWarnings,
+} from '../controllers/notificationController.js';
 
 const router = Router();
 
@@ -16,5 +22,8 @@ router.use(protect);
 router.get('/me', asyncHandler(getMyNotifications));
 router.patch('/read-all', asyncHandler(markAllAsRead));
 router.patch('/:id/read', asyncHandler(markAsRead));
+
+// Req 118: run the probation-warning check now (it also runs daily on its own)
+router.post('/probation-warnings', requireRole(ROLES.COORDINATOR, ROLES.ADMIN), asyncHandler(runProbationWarnings));
 
 export default router;

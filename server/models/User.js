@@ -62,6 +62,7 @@ const userSchema = new Schema(
     gpa: { type: Number, min: 0.7, max: 5 }, // German scale: 0.7 best, 5.0 fail
     completedHours: { type: Number, default: forStudents(0) },
     consecutiveProbationSemesters: { type: Number, default: forStudents(0) }, // Req 118 (Sprint 2)
+    probationWarningSentAt: { type: Date, default: null }, // Req 118: when the warning email went out (Member 1)
 
     // Normal students: which standard schedule group they belong to (Req 30)
     studyGroup: { type: Schema.Types.ObjectId, ref: 'ScheduleTemplate' },

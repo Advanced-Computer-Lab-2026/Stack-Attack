@@ -8,6 +8,7 @@
 import mongoose from 'mongoose';
 import Notification from '../models/Notification.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { sendProbationWarnings } from '../utils/probationWarning.js';
 
 // GET /api/notifications/me?limit=20&unreadOnly=true
 // -> { items, total, unreadCount }
@@ -45,4 +46,12 @@ export async function markAsRead(req, res) {
 export async function markAllAsRead(req, res) {
   const result = await Notification.updateMany({ user: req.user._id, isRead: false }, { isRead: true });
   res.json({ updated: result.modifiedCount });
+}
+
+// POST /api/notifications/probation-warnings  (Coordinator / Administrator)
+// Req 118: runs the probation check now instead of waiting for the daily job.
+// -> { items: [students who were emailed], total }
+export async function runProbationWarnings(req, res) {
+  const items = await sendProbationWarnings();
+  res.json({ items, total: items.length });
 }
