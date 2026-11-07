@@ -28,6 +28,7 @@ import graduationRoutes from './routes/graduationRoutes.js';
 import academicRoutes from './routes/academicRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
+import dashboardRoutes from './routes/dashboardRoutes.js';
 
 const app = express();
 
@@ -52,6 +53,7 @@ app.use('/api/graduation', graduationRoutes);
 app.use('/api/academic', academicRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/activity', activityRoutes);
+app.use('/api/dashboard', dashboardRoutes); // Req 122
 
 app.use(notFound);
 app.use(errorHandler);
