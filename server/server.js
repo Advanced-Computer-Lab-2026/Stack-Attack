@@ -13,6 +13,7 @@ import cookieParser from 'cookie-parser';
 
 import connectDB from './config/db.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
+import startJobs from './utils/jobs.js';
 
 import authRoutes from './routes/authRoutes.js';
 import studentRoutes from './routes/studentRoutes.js';
@@ -59,6 +60,7 @@ const PORT = process.env.PORT || 5000;
 
 connectDB().then(() => {
   app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+  startJobs(); // daily background tasks, e.g. Req 118 probation warnings (utils/jobs.js)
 });
 
 export default app;

@@ -1,6 +1,8 @@
 import User, { ROLES } from '../models/User.js';
 import { STUDENT_TYPES } from '../utils/constants.js';
 import sendEmail from '../utils/sendEmail.js';
+import notify from '../utils/notify.js';
+import { NOTIFICATION_TYPES } from '../utils/constants.js';
 
 // Req 11: Add an advisor to the advising system using GUC email
 export const addAdvisor = async (req, res) => {
@@ -165,6 +167,14 @@ export const assignAdvisor = async (req, res) => {
   });
 
   await student.save();
+
+  // Req 119: the advisor gets an in-app notification about the new student
+  await notify(advisor._id, {
+    title: 'New advising student',
+    message: `${student.fullName} (${student.studentId}) has been assigned to you.`,
+    type: NOTIFICATION_TYPES.ADVISING,
+    link: `/advising/students/${student._id}`,
+  });
 
   await student.populate('advisor', 'fullName email');
 
