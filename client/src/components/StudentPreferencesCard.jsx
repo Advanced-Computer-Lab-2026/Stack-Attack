@@ -5,7 +5,7 @@
 //
 // Req 58: shows the latest submitted preferences in priority order, with their last
 // update time. A student who submitted nothing is fine: they can still be given a schedule.
-// Sprint 2: the draft-schedule page can show this same card while the advisor builds a draft.
+// Req 62: shown under the advising draft while the advisor creates and builds it.
 
 import { useEffect, useState } from 'react';
 import PreferenceList from './PreferenceList';
@@ -42,31 +42,25 @@ export default function StudentPreferencesCard({ studentId }) {
 
   return (
     <div className="card">
-      <h2>Scheduling preferences</h2>
+      <div className="card-header">
+        <h2>Scheduling preferences</h2>
+        {prefs?.submitted && <span className="muted">Updated {formatDateTime(prefs.updatedAt)}</span>}
+      </div>
+
       {loading && <span className="spinner" aria-label="Loading" />}
       {error && <div className="alert alert-error">{error}</div>}
 
-      {prefs && !prefs.submitted && (
-        <div className="alert alert-info">
-          This student has not submitted preferences for {prefs.term.name}. A schedule can still be created for them.
-        </div>
-      )}
+      {prefs && !prefs.submitted && <p className="muted">None submitted for {prefs.term.name}.</p>}
 
       {prefs?.submitted && (
         <>
-          <p className="muted">
-            {prefs.term.name} — most important first — last updated {formatDateTime(prefs.updatedAt)}
-          </p>
           <PreferenceList items={prefs.items} />
           {prefs.note && (
             <p>
-              <span className="muted">Note from the student:</span> {prefs.note}
+              <span className="muted">Note:</span> {prefs.note}
             </p>
           )}
-          <p className="muted">
-            Preferences are wishes only. They may be followed when possible, but they never override mandatory
-            courses, prerequisites, capacity, timetable clashes or credit-hour limits.
-          </p>
+          <p className="muted">Optional wishes, most important first. They never override the schedule rules.</p>
         </>
       )}
     </div>

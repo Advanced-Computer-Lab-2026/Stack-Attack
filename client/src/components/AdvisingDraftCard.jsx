@@ -1,11 +1,14 @@
-// AdvisingDraftCard.jsx — the student's advising draft for the current term
+// AdvisingDraftCard.jsx — the student's advising schedule for the current term
+// (titled "Advising schedule": it is a draft only while its status is 'Draft')
 // Owner: Member 6 — Advising Builder
 //
 // Req 62: an advisor or coordinator creates the draft here. The student's preferences
 // are shown right below it on the same page (StudentPreferencesCard), as wishes only.
+// Req 63: once the draft exists, the mandatory-courses step is shown under it.
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
+import MandatoryCoursesCard from './MandatoryCoursesCard';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingDraft, createAdvisingDraft } from '../services/advisingApi';
 
@@ -56,47 +59,48 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
   }
 
   return (
-    <div className="card">
-      <h2>Advising draft{term ? ` — ${term.name}` : ''}</h2>
+    <>
+      <div className="card">
+        <h2>Advising schedule{term ? ` — ${term.name}` : ''}</h2>
 
-      {error && <div className="alert alert-error">{error}</div>}
+        {error && <div className="alert alert-error">{error}</div>}
+        {loading && <span className="spinner" aria-label="Loading" />}
 
-      {loading && <span className="spinner" aria-label="Loading" />}
-
-      {!loading && !draft && !error && (
-        <>
-          <p className="muted">No advising draft has been created for this term yet.</p>
-          <Button onClick={handleCreate} disabled={creating}>
-            {creating ? 'Creating…' : 'Create advising draft'}
+        {!loading && !draft && !error && (
+          <Button onClick={handleCreate} loading={creating} disabled={creating}>
+            Create draft schedule
           </Button>
-        </>
-      )}
+        )}
 
-      {!loading && draft && (
-        <>
-          <div className="row">
-            <span className="muted">Status:</span>
-            <span className="badge badge-primary">{draft.status}</span>
-          </div>
-          <div className="row">
-            <span className="muted">Built by:</span>
-            <span>{draft.advisor?.fullName ?? '—'}</span>
-          </div>
-          <div className="row">
-            <span className="muted">Courses chosen:</span>
-            <span>{draft.courseCount}</span>
-          </div>
-          <div className="row">
-            <span className="muted">Created:</span>
-            <span>{formatDateTime(draft.createdAt)}</span>
-          </div>
-          <div className="row">
-            <span className="muted">Last update:</span>
-            <span>{formatDateTime(draft.updatedAt)}</span>
-          </div>
-          <p className="muted">The student's preferences are below. They are wishes only and never block the draft.</p>
-        </>
-      )}
-    </div>
+        {!loading && draft && (
+          <>
+            <div className="row">
+              <span className="muted">Status:</span>
+              <span className="badge badge-primary">{draft.status}</span>
+            </div>
+            <div className="row">
+              <span className="muted">Built by:</span>
+              <span>{draft.advisor?.fullName ?? '—'}</span>
+            </div>
+            <div className="row">
+              <span className="muted">Courses:</span>
+              <span>{draft.courseCount}</span>
+            </div>
+            <div className="row">
+              <span className="muted">Created:</span>
+              <span>{formatDateTime(draft.createdAt)}</span>
+            </div>
+            <div className="row">
+              <span className="muted">Last update:</span>
+              <span>{formatDateTime(draft.updatedAt)}</span>
+            </div>
+            <p className="muted">Check the student's preferences below.</p>
+          </>
+        )}
+      </div>
+
+      {/* Req 63: step 1 of building the draft. Saving updates the course count above. */}
+      {!loading && draft && <MandatoryCoursesCard studentId={studentId} onSaved={setDraft} />}
+    </>
   );
 }

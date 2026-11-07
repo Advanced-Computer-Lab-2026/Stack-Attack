@@ -35,3 +35,12 @@ export const getAdvisingDraft = (studentId) => api.get(`/advising/students/${stu
 // Req 62: create the draft (advisor or coordinator). returns { term, draft, student }
 export const createAdvisingDraft = (studentId) =>
   api.post(`/advising/students/${studentId}/draft`).then((r) => r.data);
+
+// Req 63: the student's mandatory-course candidates, which are in the draft, and the hours used
+// returns { term, draft, editable, items: [{ courseId, code, name, creditHours, reason, selected, canSelect, ... }], hours }
+export const getMandatorySelection = (studentId) =>
+  api.get(`/advising/students/${studentId}/draft/mandatory`).then((r) => r.data);
+
+// Req 63: set the draft's mandatory courses to exactly these course ids. Returns the same shape as above.
+export const saveMandatorySelection = (studentId, courseIds) =>
+  api.put(`/advising/students/${studentId}/draft/mandatory`, { courseIds }).then((r) => r.data);

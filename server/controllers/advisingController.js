@@ -7,6 +7,7 @@
 // Req 53  one student's advising details
 // Req 57-58  scheduling preferences: a student saves them before the advising deadline; advisors view them
 // Req 62  create a student's advising draft (a Schedule with kind 'advising') for the current term
+// Req 63  select the mandatory courses to include in the draft (before any other course)
 
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -14,8 +15,19 @@ import Term from '../models/Term.js';
 import Offering from '../models/Offering.js';
 import Preferences from '../models/Preferences.js';
 import Schedule from '../models/Schedule.js';
+import AcademicRecord from '../models/AcademicRecord.js';
+import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { ROLES, STUDENT_TYPES, MAJORS, ADVISING_WORKFLOW, DAYS } from '../utils/constants.js';
+import {
+  ROLES,
+  STUDENT_TYPES,
+  MAJORS,
+  ADVISING_WORKFLOW,
+  DAYS,
+  RECORD_TERMS,
+  PROBATION_HOUR_REDUCTION,
+  standardAllowance,
+} from '../utils/constants.js';
 import { cleanPreferenceItems } from '../utils/preferenceValidation.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
 
@@ -291,6 +303,7 @@ function draftResponse(schedule) {
     status: schedule.status,
     advisor: schedule.advisor ? { fullName: schedule.advisor.fullName, email: schedule.advisor.email } : null,
     courseCount: schedule.courses?.length ?? 0,
+    mandatoryReviewedAt: schedule.mandatoryReviewedAt ?? null, // Req 63: set once the mandatory step is saved
     createdAt: schedule.createdAt,
     updatedAt: schedule.updatedAt,
   };
@@ -352,4 +365,177 @@ export const createDraft = async (req, res) => {
       workflowUpdatedAt: student.workflowUpdatedAt,
     },
   });
+};
+
+
+// ---------- Req 63: the mandatory courses in the draft ----------
+// Failed and unattended courses that were never passed afterwards are mandatory
+// (same rule as Req 61), unless a removal request was approved this term (Req 64-69).
+// They are chosen BEFORE any other course and use up the student's credit hours first.
+
+const isProbation = (student) => student.academicStanding?.toLowerCase().includes('probation');
+
+// The student's credit-hour allowance for the term.
+// Probation: 25% fewer hours, rounded up, never more than the standard allowance.
+// Approved extra hours (Razan's ExtraHoursRequest, Req 83) are added in Req 73.
+function allowedHours(student) {
+  const standard = standardAllowance(student.currentSemester);
+  const allowed = isProbation(student)
+    ? Math.min(standard, Math.ceil(standard * (1 - PROBATION_HOUR_REDUCTION)))
+    : standard;
+  return { standard, allowed, probation: Boolean(isProbation(student)) };
+}
+
+// The student's advising draft for the current term, or a clear error if there is none yet
+async function loadDraft(student, term) {
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' })
+    .populate('advisor', 'fullName email')
+    .populate('courses.course', 'code name creditHours');
+  if (!schedule) throw new AppError('Create the draft schedule first', 404);
+  return schedule;
+}
+
+// Order records the way a transcript reads: oldest year first, then term order
+const recordOrder = (a, b) =>
+  a.academicYear.localeCompare(b.academicYear) || RECORD_TERMS.indexOf(a.term) - RECORD_TERMS.indexOf(b.term);
+
+// The mandatory-course candidates for this term, each with this term's offering (if any)
+async function mandatoryCandidates(student, term) {
+  const records = (
+    await AcademicRecord.find({ student: student._id }).populate('course', 'code name creditHours offeringSeason')
+  )
+    .filter((r) => r.course)
+    .sort(recordOrder);
+
+  const byCourse = new Map();
+  for (const r of records) {
+    const id = String(r.course._id);
+    if (!byCourse.has(id)) byCourse.set(id, { course: r.course, attempts: [] });
+    byCourse.get(id).attempts.push(r);
+  }
+
+  // Courses whose removal was approved for this term are no longer mandatory (Req 69)
+  const removed = new Set(
+    (
+      await MandatoryRemovalRequest.find({ student: student._id, term: term._id, status: 'Approved' }).select('course')
+    ).map((r) => String(r.course))
+  );
+
+  const candidates = [];
+  for (const [id, { course, attempts }] of byCourse) {
+    if (removed.has(id)) continue;
+    if (attempts.some((a) => a.status === 'passed')) continue;
+    const failed = attempts.filter((a) => a.status === 'failed' || a.status === 'unattended');
+    if (failed.length === 0) continue;
+    const last = failed[failed.length - 1];
+    candidates.push({ course, failed, last });
+  }
+
+  const offerings = await Offering.find({ term: term._id, course: { $in: candidates.map((c) => c.course._id) } });
+  const offeringOf = new Map(offerings.map((o) => [String(o.course), o]));
+
+  return candidates
+    .map(({ course, failed, last }) => {
+      const offering = offeringOf.get(String(course._id));
+      const published = Boolean(offering?.isPublished);
+      return {
+        courseId: course._id,
+        code: course.code,
+        name: course.name,
+        creditHours: course.creditHours,
+        reason: last.status, // 'failed' or 'unattended'
+        lastAttempt: { academicYear: last.academicYear, term: last.term, grade: last.grade },
+        attempts: failed.length,
+        offeringId: published ? offering._id : null,
+        // Only a course with a PUBLISHED offering this term can be scheduled (Req 27)
+        canSelect: published,
+        notSelectableReason: published ? null : offering ? 'Offering not published yet' : 'Not offered this term',
+      };
+    })
+    .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+// The response the mandatory-courses card uses
+async function mandatoryResponse(student, term, schedule) {
+  const candidates = await mandatoryCandidates(student, term);
+  const chosen = new Set(schedule.courses.filter((c) => c.isMandatory).map((c) => String(c.course?._id ?? c.course)));
+  const hoursOf = (list) => list.reduce((sum, c) => sum + (c.course?.creditHours ?? 0), 0);
+
+  const hours = allowedHours(student);
+  const mandatoryHours = hoursOf(schedule.courses.filter((c) => c.isMandatory));
+  const selectedHours = hoursOf(schedule.courses);
+
+  return {
+    term: termInfo(term),
+    draft: draftResponse(schedule),
+    editable: schedule.status === 'Draft',
+    items: candidates.map((c) => ({ ...c, selected: chosen.has(String(c.courseId)) })),
+    hours: {
+      ...hours,
+      mandatory: mandatoryHours,
+      selected: selectedHours,
+      remaining: Math.max(0, hours.allowed - selectedHours),
+    },
+  };
+}
+
+// GET /api/advising/students/:studentId/draft/mandatory
+// The mandatory-course candidates, which ones are in the draft, and the hours they use.
+export const getMandatorySelection = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+  res.json(await mandatoryResponse(student, term, schedule));
+};
+
+// PUT /api/advising/students/:studentId/draft/mandatory     body: { courseIds: ['<course _id>', ...] }
+// Replaces the draft's mandatory courses with exactly these. Unchosen ones are taken out
+// (with any slots already assigned to them). An empty list is allowed: Req 79 will then
+// report the missing mandatory courses. Saving marks the mandatory step as done.
+export const saveMandatorySelection = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+
+  if (schedule.status !== 'Draft') {
+    throw new AppError(`The schedule is "${schedule.status}", so its courses can no longer be changed`, 409);
+  }
+
+  const { courseIds } = req.body ?? {};
+  if (!Array.isArray(courseIds) || courseIds.some((id) => typeof id !== 'string' || !mongoose.isValidObjectId(id))) {
+    throw new AppError('courseIds must be a list of course ids', 400);
+  }
+  const wanted = [...new Set(courseIds)];
+
+  // Every chosen course must be a selectable mandatory candidate for this term
+  const candidates = await mandatoryCandidates(student, term);
+  const byId = new Map(candidates.map((c) => [String(c.courseId), c]));
+  for (const id of wanted) {
+    const c = byId.get(id);
+    if (!c) throw new AppError('One of the chosen courses is not a mandatory course for this student', 400);
+    if (!c.canSelect) throw new AppError(`${c.code} cannot be added: ${c.notSelectableReason.toLowerCase()}`, 400);
+  }
+
+  const mandatory = wanted.map((id) => ({
+    course: byId.get(id).courseId,
+    offering: byId.get(id).offeringId,
+    isMandatory: true,
+    isExtra: false,
+  }));
+  const wantedSet = new Set(wanted);
+  const courseIdOf = (c) => String(c.course?._id ?? c.course);
+
+  // Other courses stay (unless the same course is now chosen as mandatory). Mandatory ones go first.
+  const others = schedule.courses.filter((c) => !c.isMandatory && !wantedSet.has(courseIdOf(c)));
+  schedule.courses = [...mandatory, ...others];
+
+  // Drop slots of courses that are no longer in the draft
+  const kept = new Set(schedule.courses.map(courseIdOf));
+  schedule.entries = schedule.entries.filter((e) => kept.has(String(e.course)));
+
+  schedule.mandatoryReviewedAt = new Date();
+  await schedule.save();
+  await schedule.populate('courses.course', 'code name creditHours');
+
+  res.json(await mandatoryResponse(student, term, schedule));
 };

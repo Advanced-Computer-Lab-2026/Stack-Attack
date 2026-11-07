@@ -15,6 +15,8 @@
 // Sprint 2 (Member 6):
 //   Req 62     GET  /api/advising/students/:studentId/draft   the student's advising draft for the current term
 //              POST /api/advising/students/:studentId/draft   create it (advisor or coordinator)
+//   Req 63     GET  /api/advising/students/:studentId/draft/mandatory   mandatory candidates + which are in the draft
+//              PUT  /api/advising/students/:studentId/draft/mandatory   body { courseIds }: set the draft's mandatory courses
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -30,6 +32,8 @@ import {
   getPreferenceOptions,
   getDraft,
   createDraft,
+  getMandatorySelection,
+  saveMandatorySelection,
 } from '../controllers/advisingController.js';
 
 const router = Router();
@@ -65,5 +69,9 @@ router.get('/students/:studentId/preferences', ...studentOrStaff, asyncHandler(g
 // Req 62: an advisor or coordinator views and creates the draft
 router.get('/students/:studentId/draft', ...staffForStudent, asyncHandler(getDraft));
 router.post('/students/:studentId/draft', ...staffForStudent, asyncHandler(createDraft));
+
+// Req 63: an advisor or coordinator chooses the draft's mandatory courses
+router.get('/students/:studentId/draft/mandatory', ...staffForStudent, asyncHandler(getMandatorySelection));
+router.put('/students/:studentId/draft/mandatory', ...staffForStudent, asyncHandler(saveMandatorySelection));
 
 export default router;
