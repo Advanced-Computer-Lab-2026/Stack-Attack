@@ -3,12 +3,14 @@
 //
 // Req 53: the advising details of the student chosen in the advising list
 // Req 58: the student's scheduling preferences (StudentPreferencesCard)
+// Req 62: create the student's advising draft (AdvisingDraftCard), with the preferences shown below it
 // Academic history, transcript and mandatory courses (Req 54-56, 61) are Member 1's
 // pages; the "Academic history" button opens them.
 
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
+import AdvisingDraftCard from '../components/AdvisingDraftCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import StudentScheduleCard from '../components/StudentScheduleCard';
 import { getErrorMessage } from '../services/api';
@@ -51,6 +53,11 @@ export default function AdvisingStudentDetailPage() {
       cancelled = true;
     };
   }, [studentId]);
+
+  // Req 62: after the draft is created, show the new workflow status without reloading
+  const handleDraftCreated = (updated) => {
+    if (updated) setStudent((s) => ({ ...s, ...updated }));
+  };
 
   const backButton = (
     <Button variant="secondary" onClick={() => navigate('/advising')}>
@@ -139,10 +146,12 @@ export default function AdvisingStudentDetailPage() {
         </div>
       </div>
 
+      {/* Req 62: the advising draft, with the student's preferences right below it */}
+      <AdvisingDraftCard studentId={student._id} onCreated={handleDraftCreated} />
+      <StudentPreferencesCard studentId={student._id} />
+
       {/* Req 31: advisors and coordinators see the student's schedule */}
       <StudentScheduleCard studentId={student._id} />
-
-      <StudentPreferencesCard studentId={student._id} />
     </>
   );
 }

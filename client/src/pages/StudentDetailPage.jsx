@@ -3,12 +3,16 @@
 //
 // Req 6-9: everything the directory knows about one student.
 // Req 10 (admin only): activate or deactivate the account, with a confirmation.
+// Req 62 (Member 6): for an advising student, a coordinator can create the advising
+// draft here too, with the student's preferences shown below it.
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
 import StudentScheduleCard from '../components/StudentScheduleCard';
+import AdvisingDraftCard from '../components/AdvisingDraftCard';
+import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import { getErrorMessage } from '../services/api';
 import { getStudent, setAccountActive } from '../services/studentApi';
 import { capitalize, formatDate } from '../constants';
@@ -50,6 +54,11 @@ export default function StudentDetailPage() {
     }
   };
 
+  // Req 62: after the draft is created, show the new schedule status without reloading
+  const handleDraftCreated = (updated) => {
+    if (updated) setStudent((s) => ({ ...s, ...updated }));
+  };
+
   if (loading) {
     return (
       <div className="loading-block">
@@ -57,6 +66,9 @@ export default function StudentDetailPage() {
       </div>
     );
   }
+
+  // Req 62: only coordinators may use the advising draft here (admins cannot), and only for advising students
+  const showAdvisingDraft = user.role === 'coordinator' && student?.studentType === 'advising';
 
   return (
     <>
@@ -104,6 +116,14 @@ export default function StudentDetailPage() {
               <div><dt>Account created</dt><dd>{formatDate(student.createdAt)}</dd></div>
             </dl>
           </div>
+
+          {/* Req 62: the advising draft, with the student's preferences right below it */}
+          {showAdvisingDraft && (
+            <>
+              <AdvisingDraftCard studentId={student._id} onCreated={handleDraftCreated} />
+              <StudentPreferencesCard studentId={student._id} />
+            </>
+          )}
 
           {/* Req 31: coordinators and admins (read-only) see the student's schedule */}
           <StudentScheduleCard studentId={student._id} />

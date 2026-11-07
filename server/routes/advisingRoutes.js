@@ -11,7 +11,10 @@
 //                                                                          an advisor or coordinator any student's
 //              (":studentId" is "me" for a student; students can only use their own)
 // Req 54-56 and 61 are in routes/academicRoutes.js (Member 1).
-// Sprint 2: drafts, validate, process (Req 59-82)
+//
+// Sprint 2 (Member 6):
+//   Req 62     GET  /api/advising/students/:studentId/draft   the student's advising draft for the current term
+//              POST /api/advising/students/:studentId/draft   create it (advisor or coordinator)
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -25,6 +28,8 @@ import {
   getPreferences,
   savePreferences,
   getPreferenceOptions,
+  getDraft,
+  createDraft,
 } from '../controllers/advisingController.js';
 
 const router = Router();
@@ -56,5 +61,9 @@ router.put('/students/:studentId/preferences', ...ownStudent, asyncHandler(saveP
 
 // Req 57-58: a student views their own, an advisor or coordinator views any advising student's
 router.get('/students/:studentId/preferences', ...studentOrStaff, asyncHandler(getPreferences));
+
+// Req 62: an advisor or coordinator views and creates the draft
+router.get('/students/:studentId/draft', ...staffForStudent, asyncHandler(getDraft));
+router.post('/students/:studentId/draft', ...staffForStudent, asyncHandler(createDraft));
 
 export default router;

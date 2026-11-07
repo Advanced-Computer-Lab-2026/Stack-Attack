@@ -27,3 +27,11 @@ export const saveMyPreferences = (body) => api.put('/advising/students/me/prefer
 // Req 58: a student's saved preferences, as an advisor or coordinator sees them
 export const getStudentPreferences = (studentId) =>
   api.get(`/advising/students/${studentId}/preferences`).then((r) => r.data);
+
+// Req 62: the student's advising draft for the current term
+// returns { term, draft } where draft is null if none has been created yet
+export const getAdvisingDraft = (studentId) => api.get(`/advising/students/${studentId}/draft`).then((r) => r.data);
+
+// Req 62: create the draft (advisor or coordinator). returns { term, draft, student }
+export const createAdvisingDraft = (studentId) =>
+  api.post(`/advising/students/${studentId}/draft`).then((r) => r.data);
