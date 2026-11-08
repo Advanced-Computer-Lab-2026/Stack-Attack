@@ -1,19 +1,46 @@
-// graduationRoutes.js — /api/graduation — plans, submit, review
-// Owner: Member 7 — Requests, Payments & Graduation
+// graduationRoutes.js — /api/graduation — graduation plans and exit exams
+// Owner: Member 5 — Graduation plans & exit exams (Req 103-109, 115)
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { protect, requireRole } from '../middleware/auth.js';
+import { requireActiveAdvisor, loadAdvisingStudent } from '../middleware/advisingAccess.js';
+import { ROLES } from '../utils/constants.js';
+import {
+  getPlanningInfo,
+  createPlan,
+  updatePlan,
+  deletePlan,
+  submitPlan,
+  getPlan,
+  createExitExam,
+  listExitExams,
+  decideExitExam,
+  getMyExitExams,
+} from '../controllers/graduationController.js';
 
 const router = Router();
 
-// TODO (see docs/SPRINT1.md):
-//   Req 54  GET /api/graduation/academic-history/:studentId  (or "me")
-//   Req 55  GET /api/graduation/transcript/:studentId?year=2024/2025
-//   Req 56  PDF download (can be generated in the front end, e.g. jsPDF)
-//   Sprint 2: graduation plans (Req 103-114)
-//
-// Example:
-//   router.get('/', protect, requireRole('admin'), asyncHandler(listThings));
+// Advisors (who are still in the advising system)
+const advisorOnly = [protect, requireRole(ROLES.ADVISOR), requireActiveAdvisor];
+// Same, but also loads the advising student from :studentId into req.targetStudent
+const advisorForStudent = [...advisorOnly, loadAdvisingStudent];
+const coordinatorOnly = [protect, requireRole(ROLES.COORDINATOR)];
+const advisorOrCoordinator = [protect, requireRole(ROLES.ADVISOR, ROLES.COORDINATOR), requireActiveAdvisor];
+const studentOnly = [protect, requireRole(ROLES.STUDENT)];
+
+// ----- graduation plans (Advisor) -----
+router.get('/students/:studentId/planning-info', ...advisorForStudent, asyncHandler(getPlanningInfo));
+router.post('/students/:studentId/plans', ...advisorForStudent, asyncHandler(createPlan)); // Req 103, 106
+router.patch('/plans/:id', ...advisorOnly, asyncHandler(updatePlan)); // Req 104
+router.delete('/plans/:id', ...advisorOnly, asyncHandler(deletePlan)); // Req 105
+router.post('/plans/:id/submit', ...advisorOnly, asyncHandler(submitPlan)); // Req 107
+router.get('/plans/:id', ...advisorOrCoordinator, asyncHandler(getPlan));
+
+// ----- exit exams -----
+router.post('/students/:studentId/exit-exams', ...advisorForStudent, asyncHandler(createExitExam)); // Req 108
+router.get('/exit-exams/mine', ...studentOnly, asyncHandler(getMyExitExams)); // Req 115 (before :id routes)
+router.get('/exit-exams', ...advisorOrCoordinator, asyncHandler(listExitExams));
+router.patch('/exit-exams/:id/decision', ...coordinatorOnly, asyncHandler(decideExitExam)); // Req 109
 
 export default router;
