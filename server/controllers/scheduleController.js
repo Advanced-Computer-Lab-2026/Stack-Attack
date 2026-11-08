@@ -14,7 +14,7 @@ import { ROLES, STUDENT_TYPES, DAYS } from '../utils/constants.js';
 import { slotsClash } from '../models/Slot.js';
 
 // helper to build calendar view from schedule entries
-async function buildCalendarView(schedule, currentTerm) {
+export async function buildCalendarView(schedule, currentTerm) {
   const fullSlots = [];
   for (const entry of schedule.entries) {
     const offering = await Offering.findById(entry.offering).populate('course');
