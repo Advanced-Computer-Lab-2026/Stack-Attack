@@ -6,13 +6,21 @@
 // are shown right below it on the same page (StudentPreferencesCard), as wishes only.
 // Req 63: once the draft exists, the mandatory-courses step is shown under it.
 // Req 70-72: then the other courses (eligible list, add, remove).
+// Req 73: the selected / allowed / extra / remaining credit hours.
+// Req 74: "Save draft" saves everything (including unsaved mandatory ticks), so the
+//         incomplete schedule can be left and edited again later by anyone.
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
 import MandatoryCoursesCard from './MandatoryCoursesCard';
 import OtherCoursesCard from './OtherCoursesCard';
 import { getErrorMessage } from '../services/api';
-import { getAdvisingDraft, createAdvisingDraft } from '../services/advisingApi';
+import {
+  getAdvisingDraft,
+  createAdvisingDraft,
+  saveMandatorySelection,
+  saveAdvisingDraft,
+} from '../services/advisingApi';
 
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 
@@ -31,14 +39,20 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
   const [hours, setHours] = useState(null); // Req 73: selected / allowed / extra / remaining
   // Goes up each time the mandatory courses are saved, so the other-courses card reloads
   const [mandatoryVersion, setMandatoryVersion] = useState(0);
+  // Req 74: mandatory ticks not saved yet (null = nothing unsaved)
+  const [pendingMandatory, setPendingMandatory] = useState(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [savedAt, setSavedAt] = useState(null); // shows "Draft saved" after the button is used
 
   // Both course cards report the updated draft and hours after each change
   const handleCoursesChanged = (updatedDraft, updatedHours) => {
     setDraft(updatedDraft);
     if (updatedHours) setHours(updatedHours);
+    setSavedAt(null);
   };
   const handleMandatorySaved = (updatedDraft, updatedHours) => {
     handleCoursesChanged(updatedDraft, updatedHours);
+    setPendingMandatory(null);
     setMandatoryVersion((v) => v + 1);
   };
 
@@ -80,12 +94,47 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
     }
   }
 
+  // Req 74: save the incomplete schedule as a draft
+  async function handleSaveDraft() {
+    setSavingDraft(true);
+    setError('');
+    try {
+      // First the mandatory ticks that were not saved yet, so nothing is lost
+      if (pendingMandatory) {
+        await saveMandatorySelection(studentId, pendingMandatory);
+        setPendingMandatory(null);
+        setMandatoryVersion((v) => v + 1); // reloads both course cards with the saved ticks
+      }
+      const data = await saveAdvisingDraft(studentId);
+      setDraft(data.draft);
+      setHours(data.hours);
+      setSavedAt(data.draft.updatedAt);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  const isDraft = draft?.status === 'Draft';
+
   return (
     <>
       <div className="card">
-        <h2>Advising schedule{term ? ` — ${term.name}` : ''}</h2>
+        <div className="card-header">
+          <h2>Advising schedule{term ? ` — ${term.name}` : ''}</h2>
+          {isDraft && (
+            <Button variant="secondary" onClick={handleSaveDraft} loading={savingDraft} disabled={savingDraft}>
+              Save draft
+            </Button>
+          )}
+        </div>
 
         {error && <div className="alert alert-error">{error}</div>}
+        {savedAt && !pendingMandatory && (
+          <div className="alert alert-success">Draft saved. You can continue editing it later.</div>
+        )}
+        {pendingMandatory && <div className="alert alert-info">Unsaved changes to the mandatory courses.</div>}
         {loading && <span className="spinner" aria-label="Loading" />}
 
         {!loading && !draft && !error && (
@@ -115,7 +164,7 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
                 <span>{formatDateTime(draft.createdAt)}</span>
               </div>
               <div className="row">
-                <span className="muted">Last update:</span>
+                <span className="muted">Last saved:</span>
                 <span>{formatDateTime(draft.updatedAt)}</span>
               </div>
             </div>
@@ -154,7 +203,14 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
       </div>
 
       {/* Req 63: step 1 of building the draft. Saving updates the course count above. */}
-      {!loading && draft && <MandatoryCoursesCard studentId={studentId} onSaved={handleMandatorySaved} />}
+      {!loading && draft && (
+        <MandatoryCoursesCard
+          studentId={studentId}
+          reloadKey={mandatoryVersion}
+          onSaved={handleMandatorySaved}
+          onPendingChange={setPendingMandatory}
+        />
+      )}
 
       {/* Req 70-72: step 2, the other courses */}
       {!loading && draft && (

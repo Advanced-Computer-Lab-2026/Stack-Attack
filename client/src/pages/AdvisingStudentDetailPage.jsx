@@ -132,8 +132,9 @@ export default function AdvisingStudentDetailPage() {
 
           {student.advisorHistory.length > 0 && (
             <>
-              <h3>Advisor history</h3>
-              <ul>
+              {/* Space above so the heading doesn't touch "Last update", and less below so it sits with its list */}
+              <h3 style={{ margin: '1.25rem 0 0.5rem' }}>Advisor history</h3>
+              <ul style={{ marginTop: 0 }}>
                 {student.advisorHistory.map((h, i) => (
                   <li key={`${i}-${h.assignedAt}`}>
                     {h.advisor?.fullName ?? 'Unknown advisor'}: {formatDate(h.assignedAt)} to{' '}
