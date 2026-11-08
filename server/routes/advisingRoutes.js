@@ -21,6 +21,7 @@
 //   Req 71     POST   /api/advising/students/:studentId/draft/courses             body { courseId }: add one
 //   Req 72     DELETE /api/advising/students/:studentId/draft/courses/:courseId   remove a non-mandatory course
 //   Req 74     POST   /api/advising/students/:studentId/draft/save                save the incomplete schedule as a draft
+//   Req 79     GET    /api/advising/students/:studentId/draft/validation          every validation issue in the schedule
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -42,6 +43,7 @@ import {
   addOtherCourse,
   removeOtherCourse,
   saveDraft,
+  getValidation,
 } from '../controllers/advisingController.js';
 
 const router = Router();
@@ -89,5 +91,8 @@ router.delete('/students/:studentId/draft/courses/:courseId', ...staffForStudent
 
 // Req 74: an advisor or coordinator saves the incomplete schedule as a draft
 router.post('/students/:studentId/draft/save', ...staffForStudent, asyncHandler(saveDraft));
+
+// Req 79: an advisor or coordinator views the validation issues
+router.get('/students/:studentId/draft/validation', ...staffForStudent, asyncHandler(getValidation));
 
 export default router;

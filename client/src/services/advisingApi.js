@@ -61,3 +61,7 @@ export const removeOtherCourse = (studentId, courseId) =>
 // Req 74: save the incomplete schedule as a draft. returns { draft, hours }
 export const saveAdvisingDraft = (studentId) =>
   api.post(`/advising/students/${studentId}/draft/save`).then((r) => r.data);
+
+// Req 79: every validation issue. returns { issues: [{ type, message, blocking }], blocking, valid }
+export const getValidation = (studentId) =>
+  api.get(`/advising/students/${studentId}/draft/validation`).then((r) => r.data);
