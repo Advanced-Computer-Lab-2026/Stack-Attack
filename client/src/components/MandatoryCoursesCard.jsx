@@ -59,7 +59,7 @@ export default function MandatoryCoursesCard({ studentId, onSaved }) {
       const result = await saveMandatorySelection(studentId, [...chosen]);
       apply(result);
       setSuccess('Mandatory courses saved.');
-      onSaved?.(result.draft);
+      onSaved?.(result.draft, result.hours);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -91,7 +91,7 @@ export default function MandatoryCoursesCard({ studentId, onSaved }) {
 
   // Hours of the boxes ticked right now (before saving), so the advisor sees the effect
   const chosenHours = items.filter((i) => chosen.has(String(i.courseId))).reduce((t, i) => t + i.creditHours, 0);
-  const overAllowance = chosenHours > hours.allowed;
+  const overAllowance = chosenHours > hours.total;
 
   return (
     <div className="card">
@@ -100,7 +100,7 @@ export default function MandatoryCoursesCard({ studentId, onSaved }) {
         <span>
           <span className="muted">Credit hours: </span>
           <strong>{chosenHours}</strong>
-          <span className="muted"> of {hours.allowed} allowed</span>
+          <span className="muted"> of {hours.total} allowed{hours.extra > 0 ? ` (incl. ${hours.extra} extra)` : ''}</span>
         </span>
       </div>
 

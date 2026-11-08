@@ -38,7 +38,7 @@ export default function OtherCoursesCard({ studentId, reloadKey, onChanged }) {
     try {
       const result = await action(studentId, courseId);
       setData(result);
-      onChanged?.(result.draft);
+      onChanged?.(result.draft, result.hours);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -74,7 +74,7 @@ export default function OtherCoursesCard({ studentId, reloadKey, onChanged }) {
         <span>
           <span className="muted">Credit hours: </span>
           <strong>{hours.selected}</strong>
-          <span className="muted"> of {hours.allowed} allowed</span>
+          <span className="muted"> of {hours.total} allowed{hours.extra > 0 ? ` (incl. ${hours.extra} extra)` : ''}</span>
         </span>
       </div>
 
