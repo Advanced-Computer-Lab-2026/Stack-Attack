@@ -8,6 +8,8 @@
 // Req 57-58  scheduling preferences: a student saves them before the advising deadline; advisors view them
 // Req 62  create a student's advising draft (a Schedule with kind 'advising') for the current term
 // Req 63  select the mandatory courses to include in the draft (before any other course)
+// Req 70-72  eligible non-mandatory courses: view, add, remove
+// Req 73  selected / allowed / extra / remaining credit hours (returned as `hours` with the draft)
 
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -17,6 +19,7 @@ import Preferences from '../models/Preferences.js';
 import Schedule from '../models/Schedule.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
   ROLES,
@@ -314,11 +317,14 @@ function draftResponse(schedule) {
 export const getDraft = async (req, res) => {
   const student = req.targetStudent;
   const term = await getCurrentTerm();
-  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).populate(
-    'advisor',
-    'fullName email'
-  );
-  res.json({ term: termInfo(term), draft: schedule ? draftResponse(schedule) : null });
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' })
+    .populate('advisor', 'fullName email')
+    .populate('courses.course', 'code name creditHours');
+  res.json({
+    term: termInfo(term),
+    draft: schedule ? draftResponse(schedule) : null,
+    hours: schedule ? await hoursSummary(student, term, schedule) : null, // Req 73
+  });
 };
 
 // POST /api/advising/students/:studentId/draft
@@ -359,6 +365,7 @@ export const createDraft = async (req, res) => {
   res.status(201).json({
     term: termInfo(term),
     draft: draftResponse(schedule),
+    hours: await hoursSummary(student, term, schedule), // Req 73
     student: {
       workflowStatus: student.workflowStatus,
       blockingStep: student.blockingStep ?? null,
@@ -459,23 +466,13 @@ async function mandatoryCandidates(student, term) {
 async function mandatoryResponse(student, term, schedule) {
   const candidates = await mandatoryCandidates(student, term);
   const chosen = new Set(schedule.courses.filter((c) => c.isMandatory).map((c) => String(c.course?._id ?? c.course)));
-  const hoursOf = (list) => list.reduce((sum, c) => sum + (c.course?.creditHours ?? 0), 0);
-
-  const hours = allowedHours(student);
-  const mandatoryHours = hoursOf(schedule.courses.filter((c) => c.isMandatory));
-  const selectedHours = hoursOf(schedule.courses);
 
   return {
     term: termInfo(term),
     draft: draftResponse(schedule),
     editable: schedule.status === 'Draft',
     items: candidates.map((c) => ({ ...c, selected: chosen.has(String(c.courseId)) })),
-    hours: {
-      ...hours,
-      mandatory: mandatoryHours,
-      selected: selectedHours,
-      remaining: Math.max(0, hours.allowed - selectedHours),
-    },
+    hours: await hoursSummary(student, term, schedule), // Req 73
   };
 }
 
@@ -546,26 +543,39 @@ export const saveMandatorySelection = async (req, res) => {
 // 71: add one to the draft (only after the mandatory step, Req 63, and within the hours)
 // 72: remove a non-mandatory course (mandatory ones are changed in the Req 63 list)
 
-// Approved extra hours for this term (Razan's ExtraHoursRequest, Req 83: decision 'Approved'
-// and hoursApplied true). Returns 0 until that model exists; Req 73 plugs it in here.
-async function approvedExtraHours(/* student, term */) {
-  return 0;
+// Req 73: approved extra hours for this term (ExtraHoursRequest, Req 83-92).
+// Only requests that are approved AND applied count: approval alone does not add
+// hours (Req 87); they are applied once the student pays or defers (Req 91, 92).
+async function approvedExtraHours(student, term) {
+  const requests = await ExtraHoursRequest.find({
+    student: student._id,
+    term: term._id,
+    decision: 'Approved',
+    hoursApplied: true,
+  }).select('requestedHours');
+  return requests.reduce((t, r) => t + (r.requestedHours || 0), 0);
 }
 
-// Selected / allowed / extra / remaining hours for a draft (courses must be populated)
+// Req 73: the four numbers the sheet names, for a draft whose courses are populated
+//   selected  = hours of every course in the draft (mandatory + other)
+//   allowed   = the standard allowance (25% less on probation)
+//   extra     = approved and applied extra hours
+//   remaining = allowed + extra - selected (never below 0)
+// `total` (allowed + extra) is the real limit used when adding courses.
 async function hoursSummary(student, term, schedule) {
   const base = allowedHours(student);
   const extra = await approvedExtraHours(student, term);
   const sum = (list) => list.reduce((t, c) => t + (c.course?.creditHours ?? 0), 0);
   const selected = sum(schedule.courses);
-  const allowed = base.allowed + extra;
+  const total = base.allowed + extra;
   return {
-    ...base,
+    ...base, // standard, allowed, probation
     extra,
-    allowed,
+    total,
     mandatory: sum(schedule.courses.filter((c) => c.isMandatory)),
     selected,
-    remaining: Math.max(0, allowed - selected),
+    remaining: Math.max(0, total - selected),
+    over: selected > total,
   };
 }
 
