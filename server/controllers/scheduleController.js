@@ -45,6 +45,51 @@ async function buildCalendarView(schedule, currentTerm) {
   return { calendar, daysOff };
 }
 
+// Statuses an advising student may see (Req 31): incomplete drafts stay hidden
+const STUDENT_VISIBLE_STATUSES = ['Ready for Student Review', 'Processed'];
+
+// Returns the current term or throws 404
+async function getCurrentTermOrFail() {
+  const term = await Term.findOne({ isCurrent: true });
+  if (!term) throw new AppError('No active academic term found', 404);
+  return term;
+}
+
+// Finds the schedule the LOGGED-IN student is allowed to see (Req 31-33, 49)
+//  - normal student: only their own processed standard schedule
+//  - advising student: only once it is Ready for Student Review or Processed
+// Anything else is hidden, so we answer 404 as if it does not exist.
+async function findMyVisibleSchedule(student, term) {
+  const schedule = await Schedule.findOne({
+    student: student._id,
+    term: term._id,
+  }).populate('template', 'groupNumber major semester');
+
+  if (!schedule) throw new AppError('You do not have a schedule for this term yet', 404);
+
+  if (student.studentType === STUDENT_TYPES.NORMAL) {
+    if (schedule.kind !== 'standard' || schedule.status !== 'Processed') {
+      throw new AppError('You do not have a processed schedule for this term yet', 404);
+    }
+  } else if (!STUDENT_VISIBLE_STATUSES.includes(schedule.status)) {
+    throw new AppError('Your schedule is not ready for review yet', 404);
+  }
+  return schedule;
+}
+
+// One output format for /me, /student/:id and /me/print (no duplicated logic)
+async function buildScheduleResponse(schedule, term) {
+  const { calendar, daysOff } = await buildCalendarView(schedule, term);
+  return {
+    term,
+    kind: schedule.kind,
+    status: schedule.status,
+    groupNumber: schedule.template ? schedule.template.groupNumber : null,
+    calendar,
+    daysOff,
+  };
+}
+
 // --- COORDINATOR FUNCTIONS ---
 
 // @desc    Get list of standard group schedule templates
@@ -311,75 +356,51 @@ export const assignTemplate = async (req, res) => {
 // @desc    Printable version of the logged-in student's schedule (Req 49)
 // @route   GET /api/schedules/me/print
 export const printSchedule = async (req, res) => {
-  const currentTerm = await Term.findOne({ isCurrent: true });
-  if (!currentTerm) throw new AppError('No active academic term found', 404);
-  const schedule = await Schedule.findOne({
-    student: req.user._id,
-    term: currentTerm._id,
-  }).populate('template', 'groupNumber major semester');
-  if (!schedule) throw new AppError('No schedule found for printing', 404);
-  const { calendar, daysOff } = await buildCalendarView(schedule, currentTerm);
+  const currentTerm = await getCurrentTermOrFail();
+  const schedule = await findMyVisibleSchedule(req.user, currentTerm);
+  const data = await buildScheduleResponse(schedule, currentTerm);
+
   res.json({
+    ...data,
     student: {
       fullName: req.user.fullName,
       studentId: req.user.studentId,
       major: req.user.major,
       currentSemester: req.user.currentSemester,
     },
-    term: { academicYear: currentTerm.academicYear, season: currentTerm.season },
-    groupNumber: schedule.template ? schedule.template.groupNumber : null,
-    calendar,
-    daysOff,
+    generatedAt: new Date(),
   });
 };
 
-// @desc    Get logged-in student's schedule for current term
+// @desc    Get logged-in student's schedule for current term (Req 31)
 // @route   GET /api/schedules/me
 export const getMySchedule = async (req, res) => {
-  const currentTerm = await Term.findOne({ isCurrent: true });
-  if (!currentTerm) throw new AppError('No active academic term found', 404);
-
-  const schedule = await Schedule.findOne({
-    student: req.user._id,
-    term: currentTerm._id
-  }).populate('template', 'groupNumber major semester');
-
-  if (!schedule) throw new AppError('You have not been assigned a schedule for this term', 404);
-
-  const { calendar, daysOff } = await buildCalendarView(schedule, currentTerm);
-
-  res.json({
-    term: currentTerm,
-    groupNumber: schedule.template ? schedule.template.groupNumber : null,
-    calendar,
-    daysOff,
-  });
+  const currentTerm = await getCurrentTermOrFail();
+  const schedule = await findMyVisibleSchedule(req.user, currentTerm);
+  res.json(await buildScheduleResponse(schedule, currentTerm));
 };
 
-// @desc    Get a specific student's schedule (for staff)
+// @desc    Get a specific student's schedule (staff only, read-only) (Req 31)
+// Advisors and coordinators also see an advising student's draft;
+// the route already limits this to advisor / coordinator / admin.
 // @route   GET /api/schedules/student/:studentId
 export const getStudentSchedule = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.studentId)) {
     throw new AppError('Invalid student id', 400);
   }
-  const currentTerm = await Term.findOne({ isCurrent: true });
-  if (!currentTerm) throw new AppError('No active academic term found', 404);
+  const student = await User.findById(req.params.studentId);
+  if (!student || student.role !== ROLES.STUDENT) {
+    throw new AppError('Student not found', 404);
+  }
 
+  const currentTerm = await getCurrentTermOrFail();
   const schedule = await Schedule.findOne({
-    student: req.params.studentId,
-    term: currentTerm._id
+    student: student._id,
+    term: currentTerm._id,
   }).populate('template', 'groupNumber major semester');
-
   if (!schedule) throw new AppError('No schedule found for this student', 404);
 
-  const { calendar, daysOff } = await buildCalendarView(schedule, currentTerm);
-
-  res.json({
-    term: currentTerm,
-    groupNumber: schedule.template ? schedule.template.groupNumber : null,
-    calendar,
-    daysOff,
-  });
+  res.json(await buildScheduleResponse(schedule, currentTerm));
 };
 
 // @desc    Get templates available for swap (same course set)
@@ -439,14 +460,8 @@ export const getSwapGroups = async (req, res) => {
 // @desc    Get list of registered courses and total credit hours
 // @route   GET /api/schedules/me/courses
 export const getMyCourses = async (req, res) => {
-  const currentTerm = await Term.findOne({ isCurrent: true });
-  if (!currentTerm) throw new AppError('No active academic term found', 404);
-
-  const schedule = await Schedule.findOne({
-    student: req.user._id,
-    term: currentTerm._id
-  });
-  if (!schedule) throw new AppError('No schedule found for current term', 404);
+  const currentTerm = await getCurrentTermOrFail();
+  const schedule = await findMyVisibleSchedule(req.user, currentTerm);
 
   // One offering can appear several times (lecture + tutorial + lab), so de-duplicate
   const offeringIds = [...new Set(schedule.entries.map(s => String(s.offering)))];
@@ -482,14 +497,8 @@ export const getCourseDetails = async (req, res) => {
     throw new AppError('Invalid course id', 400);
   }
 
-  const currentTerm = await Term.findOne({ isCurrent: true });
-  if (!currentTerm) throw new AppError('No active academic term found', 404);
-
-  const schedule = await Schedule.findOne({
-    student: req.user._id,
-    term: currentTerm._id
-  });
-  if (!schedule) throw new AppError('No schedule found for current term', 404);
+  const currentTerm = await getCurrentTermOrFail();
+  const schedule = await findMyVisibleSchedule(req.user, currentTerm);
 
   // Only the entries of THIS course in THIS student's schedule
   const myEntries = schedule.entries.filter(e => String(e.course) === courseId);
