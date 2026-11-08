@@ -5,10 +5,12 @@
 // Req 62: an advisor or coordinator creates the draft here. The student's preferences
 // are shown right below it on the same page (StudentPreferencesCard), as wishes only.
 // Req 63: once the draft exists, the mandatory-courses step is shown under it.
+// Req 70-72: then the other courses (eligible list, add, remove).
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
 import MandatoryCoursesCard from './MandatoryCoursesCard';
+import OtherCoursesCard from './OtherCoursesCard';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingDraft, createAdvisingDraft } from '../services/advisingApi';
 
@@ -21,6 +23,13 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
+  // Goes up each time the mandatory courses are saved, so the other-courses card reloads
+  const [mandatoryVersion, setMandatoryVersion] = useState(0);
+
+  const handleMandatorySaved = (updated) => {
+    setDraft(updated);
+    setMandatoryVersion((v) => v + 1);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -100,7 +109,12 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
       </div>
 
       {/* Req 63: step 1 of building the draft. Saving updates the course count above. */}
-      {!loading && draft && <MandatoryCoursesCard studentId={studentId} onSaved={setDraft} />}
+      {!loading && draft && <MandatoryCoursesCard studentId={studentId} onSaved={handleMandatorySaved} />}
+
+      {/* Req 70-72: step 2, the other courses */}
+      {!loading && draft && (
+        <OtherCoursesCard studentId={studentId} reloadKey={mandatoryVersion} onChanged={setDraft} />
+      )}
     </>
   );
 }

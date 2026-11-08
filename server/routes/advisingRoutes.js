@@ -17,6 +17,9 @@
 //              POST /api/advising/students/:studentId/draft   create it (advisor or coordinator)
 //   Req 63     GET  /api/advising/students/:studentId/draft/mandatory   mandatory candidates + which are in the draft
 //              PUT  /api/advising/students/:studentId/draft/mandatory   body { courseIds }: set the draft's mandatory courses
+//   Req 70     GET    /api/advising/students/:studentId/draft/courses             eligible courses + those already added
+//   Req 71     POST   /api/advising/students/:studentId/draft/courses             body { courseId }: add one
+//   Req 72     DELETE /api/advising/students/:studentId/draft/courses/:courseId   remove a non-mandatory course
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -34,6 +37,9 @@ import {
   createDraft,
   getMandatorySelection,
   saveMandatorySelection,
+  getOtherCourses,
+  addOtherCourse,
+  removeOtherCourse,
 } from '../controllers/advisingController.js';
 
 const router = Router();
@@ -73,5 +79,10 @@ router.post('/students/:studentId/draft', ...staffForStudent, asyncHandler(creat
 // Req 63: an advisor or coordinator chooses the draft's mandatory courses
 router.get('/students/:studentId/draft/mandatory', ...staffForStudent, asyncHandler(getMandatorySelection));
 router.put('/students/:studentId/draft/mandatory', ...staffForStudent, asyncHandler(saveMandatorySelection));
+
+// Req 70-72: an advisor or coordinator views, adds and removes the other courses
+router.get('/students/:studentId/draft/courses', ...staffForStudent, asyncHandler(getOtherCourses));
+router.post('/students/:studentId/draft/courses', ...staffForStudent, asyncHandler(addOtherCourse));
+router.delete('/students/:studentId/draft/courses/:courseId', ...staffForStudent, asyncHandler(removeOtherCourse));
 
 export default router;
