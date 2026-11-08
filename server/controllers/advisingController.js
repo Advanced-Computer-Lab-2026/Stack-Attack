@@ -6,15 +6,18 @@
 // Req 52  combinable filters (advisor, major, advising reason, schedule status, pending request)
 // Req 53  one student's advising details
 // Req 57-58  scheduling preferences: a student saves them before the advising deadline; advisors view them
+// Req 62  create a student's advising draft (a Schedule with kind 'advising') for the current term
 
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Term from '../models/Term.js';
 import Offering from '../models/Offering.js';
 import Preferences from '../models/Preferences.js';
+import Schedule from '../models/Schedule.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { ROLES, STUDENT_TYPES, MAJORS, ADVISING_WORKFLOW, DAYS } from '../utils/constants.js';
 import { cleanPreferenceItems } from '../utils/preferenceValidation.js';
+import { setWorkflowStatus } from '../utils/workflow.js';
 
 // Req 52 "pending-request type". Slot-change and extra-hours requests are built in
 // Sprint 2, so for now a request counts as pending when the student's workflow
@@ -96,7 +99,7 @@ export const listStudents = async (req, res) => {
     filter.workflowStatus = status;
   }
 
-    const students = await User.find(filter)
+  const students = await User.find(filter)
     .select('studentId fullName email major currentSemester advisor advisingReason workflowStatus blockingStep workflowUpdatedAt isActive')
     .populate('advisor', 'fullName email -_id')
     .sort({ fullName: 1 });
@@ -148,7 +151,7 @@ export const getStudentDetails = async (req, res) => {
     completedHours: student.completedHours ?? 0,
     academicStanding: student.academicStanding,
     advisingReason: student.advisingReason ?? null,
-       advisor: student.advisor ? { fullName: student.advisor.fullName, email: student.advisor.email } : null,
+    advisor: student.advisor ? { fullName: student.advisor.fullName, email: student.advisor.email } : null,
     advisorHistory: student.advisorHistory.map((h) => ({
       advisor: h.advisor ? { fullName: h.advisor.fullName, email: h.advisor.email } : null,
       assignedAt: h.assignedAt,
@@ -271,4 +274,82 @@ export const getPreferenceOptions = async (req, res) => {
     .sort((a, b) => a.code.localeCompare(b.code));
 
   res.json({ days: DAYS, courses });
+};
+
+
+// ---------- Req 62: the advising draft ----------
+// An advising draft is a Schedule with kind 'advising' (models/Schedule.js).
+// One per student per term. The preferences (Req 58) are shown next to it on
+// the page, as wishes only: they never block creating or building a draft.
+
+const termInfo = (term) => ({ name: termName(term), academicYear: term.academicYear, season: term.season });
+
+// A draft as the response the builder page uses
+function draftResponse(schedule) {
+  return {
+    _id: schedule._id,
+    status: schedule.status,
+    advisor: schedule.advisor ? { fullName: schedule.advisor.fullName, email: schedule.advisor.email } : null,
+    courseCount: schedule.courses?.length ?? 0,
+    createdAt: schedule.createdAt,
+    updatedAt: schedule.updatedAt,
+  };
+}
+
+// GET /api/advising/students/:studentId/draft
+// The student's advising draft for the current term, or draft: null if none yet.
+export const getDraft = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).populate(
+    'advisor',
+    'fullName email'
+  );
+  res.json({ term: termInfo(term), draft: schedule ? draftResponse(schedule) : null });
+};
+
+// POST /api/advising/students/:studentId/draft
+// Creates an empty draft for the current term. An advisor or coordinator may do it;
+// `advisor` records whoever is building it (the logged-in user).
+// Courses are added afterwards (Req 63, 71). Refused if the student already has
+// a schedule for this term.
+export const createDraft = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const alreadyExists = `${student.fullName} already has a schedule for ${termName(term)}`;
+
+  if (await Schedule.exists({ student: student._id, term: term._id })) {
+    throw new AppError(alreadyExists, 409);
+  }
+
+  let schedule;
+  try {
+    schedule = await Schedule.create({
+      student: student._id,
+      term: term._id,
+      kind: 'advising',
+      status: 'Draft',
+      advisor: req.user._id,
+      courses: [],
+      entries: [],
+    });
+  } catch (err) {
+    // Two clicks at the same moment: the unique index (student + term) stops the second one
+    if (err.code === 11000) throw new AppError(alreadyExists, 409);
+    throw err;
+  }
+
+  // The coordinator dashboard status follows the schedule's status
+  await setWorkflowStatus(student, 'Draft');
+  await schedule.populate('advisor', 'fullName email');
+
+  res.status(201).json({
+    term: termInfo(term),
+    draft: draftResponse(schedule),
+    student: {
+      workflowStatus: student.workflowStatus,
+      blockingStep: student.blockingStep ?? null,
+      workflowUpdatedAt: student.workflowUpdatedAt,
+    },
+  });
 };
