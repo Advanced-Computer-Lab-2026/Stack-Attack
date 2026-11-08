@@ -9,11 +9,13 @@
 // Req 73: the selected / allowed / extra / remaining credit hours.
 // Req 74: "Save draft" saves everything (including unsaved mandatory ticks), so the
 //         incomplete schedule can be left and edited again later by anyone.
+// Req 79: the validation issues, checked again after every course change.
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
 import MandatoryCoursesCard from './MandatoryCoursesCard';
 import OtherCoursesCard from './OtherCoursesCard';
+import ValidationCard from './ValidationCard';
 import { getErrorMessage } from '../services/api';
 import {
   getAdvisingDraft,
@@ -43,12 +45,15 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
   const [pendingMandatory, setPendingMandatory] = useState(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const [savedAt, setSavedAt] = useState(null); // shows "Draft saved" after the button is used
+  // Req 79: goes up on any course change, so the validation card checks again
+  const [coursesVersion, setCoursesVersion] = useState(0);
 
   // Both course cards report the updated draft and hours after each change
   const handleCoursesChanged = (updatedDraft, updatedHours) => {
     setDraft(updatedDraft);
     if (updatedHours) setHours(updatedHours);
     setSavedAt(null);
+    setCoursesVersion((v) => v + 1);
   };
   const handleMandatorySaved = (updatedDraft, updatedHours) => {
     handleCoursesChanged(updatedDraft, updatedHours);
@@ -109,6 +114,7 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
       setDraft(data.draft);
       setHours(data.hours);
       setSavedAt(data.draft.updatedAt);
+      setCoursesVersion((v) => v + 1);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -216,6 +222,9 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
       {!loading && draft && (
         <OtherCoursesCard studentId={studentId} reloadKey={mandatoryVersion} onChanged={handleCoursesChanged} />
       )}
+
+      {/* Req 79: step 3, everything that is still wrong before review and processing */}
+      {!loading && draft && <ValidationCard studentId={studentId} reloadKey={coursesVersion} />}
     </>
   );
 }

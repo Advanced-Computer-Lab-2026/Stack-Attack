@@ -11,6 +11,7 @@
 // Req 70-72  eligible non-mandatory courses: view, add, remove
 // Req 73  selected / allowed / extra / remaining credit hours (returned as `hours` with the draft)
 // Req 74  save an incomplete schedule as a draft and continue editing it later
+// Req 79  all validation issues in the schedule
 
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -18,6 +19,8 @@ import Term from '../models/Term.js';
 import Offering from '../models/Offering.js';
 import Preferences from '../models/Preferences.js';
 import Schedule from '../models/Schedule.js';
+import Course from '../models/Course.js';
+import { slotsClash } from '../models/Slot.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
@@ -751,4 +754,128 @@ export const saveDraft = async (req, res) => {
   await schedule.save();
 
   res.json({ draft: draftResponse(schedule), hours: await hoursSummary(student, term, schedule) });
+};
+
+
+// ---------- Req 79: all validation issues in the schedule ----------
+// Each issue is { type, message, blocking }. A blocking issue stops the schedule from
+// being marked Ready for Student Review (Req 80) and from being processed (Req 81).
+// The checks are the ones the sheet lists: missing mandatory courses, missing required
+// slots, prerequisites, unpublished offerings, timetable clashes, capacity, credit hours.
+
+// "2 hours = 1 lecture or 1 tutorial or 1 lab" (curriculum sheet)
+const SESSION_HOURS = 2;
+const COMPONENTS = [
+  { type: 'lecture', hoursField: 'lectureHours' },
+  { type: 'tutorial', hoursField: 'tutorialHours' },
+  { type: 'lab', hoursField: 'labHours' },
+];
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const describeSlot = (slot) => `${slot.type} group ${slot.groupNumber}, ${slot.day} ${slot.startTime}-${slot.endTime}`;
+
+async function validationIssues(student, term, schedule) {
+  const issues = [];
+  const add = (type, message, blocking = true) => issues.push({ type, message, blocking });
+  const courseIdOf = (c) => String(c.course?._id ?? c.course);
+
+  // ----- Missing mandatory courses (Req 61, 63) -----
+  if (!schedule.mandatoryReviewedAt) add('Mandatory courses', 'The mandatory courses have not been saved yet.');
+  const inSchedule = new Set(schedule.courses.map(courseIdOf));
+  for (const m of await mandatoryCandidates(student, term)) {
+    if (inSchedule.has(String(m.courseId))) continue;
+    if (m.canSelect) add('Mandatory courses', `${m.code} is mandatory but not in the schedule.`);
+    else add('Mandatory courses', `${m.code} is mandatory but cannot be taken this term (${m.notSelectableReason.toLowerCase()}).`, false);
+  }
+
+  if (schedule.courses.length === 0) {
+    add('Courses', 'The schedule has no courses.');
+    return issues;
+  }
+
+  // The courses (with their hours and prerequisites) and offerings (with their slots)
+  const courseIds = schedule.courses.map(courseIdOf);
+  const [courses, offerings, passedRecords] = await Promise.all([
+    Course.find({ _id: { $in: courseIds } }).select('code lectureHours tutorialHours labHours prerequisites'),
+    Offering.find({ _id: { $in: schedule.courses.map((c) => c.offering) } }),
+    AcademicRecord.find({ student: student._id, status: 'passed' }).populate('course', 'code'),
+  ]);
+  const courseById = new Map(courses.map((c) => [String(c._id), c]));
+  const offeringById = new Map(offerings.map((o) => [String(o._id), o]));
+  const passedCodes = new Set(passedRecords.filter((r) => r.course).map((r) => r.course.code));
+
+  for (const item of schedule.courses) {
+    const course = courseById.get(courseIdOf(item));
+    const code = course?.code ?? 'A course';
+    const offering = offeringById.get(String(item.offering));
+
+    // ----- Unpublished offerings (Req 27) -----
+    if (!offering) {
+      add('Offerings', `${code} has no offering this term anymore.`);
+      continue;
+    }
+    if (!offering.isPublished) add('Offerings', `${code}'s offering is not published.`);
+
+    // ----- Prerequisites -----
+    const missing = (course?.prerequisites ?? []).filter((p) => !passedCodes.has(p));
+    if (missing.length > 0) add('Prerequisites', `${code} needs ${missing.join(', ')}, not passed yet.`);
+
+    // ----- Missing required slots (lecture / tutorial / lab) -----
+    const entries = schedule.entries.filter((e) => String(e.course) === courseIdOf(item));
+    for (const { type, hoursField } of COMPONENTS) {
+      const needed = Math.ceil((course?.[hoursField] ?? 0) / SESSION_HOURS);
+      if (needed === 0) continue;
+      const assigned = entries.filter((e) => offering.slots.id(e.slotId)?.type === type).length;
+      if (assigned < needed) {
+        add('Slots', `${code} is missing ${plural(needed - assigned, type)} (${assigned} of ${needed} assigned).`);
+      }
+    }
+  }
+
+  // The assigned slots themselves (for clashes and capacity)
+  const assignedSlots = [];
+  for (const entry of schedule.entries) {
+    const offering = offeringById.get(String(entry.offering));
+    const slot = offering?.slots.id(entry.slotId);
+    const code = courseById.get(String(entry.course))?.code ?? 'A course';
+    if (!slot) {
+      add('Slots', `${code} has an assigned slot that no longer exists.`);
+      continue;
+    }
+    assignedSlots.push({ code, slot });
+
+    // ----- Capacity -----
+    if (slot.assignedCount > slot.capacity) {
+      add('Capacity', `${code} ${describeSlot(slot)} is over capacity (${slot.assignedCount} of ${slot.capacity} seats).`);
+    }
+  }
+
+  // ----- Timetable clashes -----
+  for (let i = 0; i < assignedSlots.length; i += 1) {
+    for (let j = i + 1; j < assignedSlots.length; j += 1) {
+      const a = assignedSlots[i];
+      const b = assignedSlots[j];
+      if (slotsClash(a.slot, b.slot)) {
+        add('Clashes', `${a.code} ${describeSlot(a.slot)} clashes with ${b.code} ${describeSlot(b.slot)}.`);
+      }
+    }
+  }
+
+  // ----- Allowed or approved credit hours (Req 59, 73) -----
+  const hours = await hoursSummary(student, term, schedule);
+  if (hours.over) {
+    add('Credit hours', `The courses use ${hours.selected} credit hours but only ${hours.total} are allowed.`);
+  }
+
+  return issues;
+}
+
+// GET /api/advising/students/:studentId/draft/validation
+// Req 79: every validation issue, and whether any of them blocks the next steps.
+export const getValidation = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+  const issues = await validationIssues(student, term, schedule);
+  const blocking = issues.filter((i) => i.blocking).length;
+  res.json({ issues, blocking, valid: blocking === 0 });
 };
