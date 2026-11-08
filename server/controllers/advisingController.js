@@ -539,3 +539,180 @@ export const saveMandatorySelection = async (req, res) => {
 
   res.json(await mandatoryResponse(student, term, schedule));
 };
+
+
+// ---------- Req 70-72: the other (non-mandatory) courses in the draft ----------
+// 70: list the courses the student is eligible for this term
+// 71: add one to the draft (only after the mandatory step, Req 63, and within the hours)
+// 72: remove a non-mandatory course (mandatory ones are changed in the Req 63 list)
+
+// Approved extra hours for this term (Razan's ExtraHoursRequest, Req 83: decision 'Approved'
+// and hoursApplied true). Returns 0 until that model exists; Req 73 plugs it in here.
+async function approvedExtraHours(/* student, term */) {
+  return 0;
+}
+
+// Selected / allowed / extra / remaining hours for a draft (courses must be populated)
+async function hoursSummary(student, term, schedule) {
+  const base = allowedHours(student);
+  const extra = await approvedExtraHours(student, term);
+  const sum = (list) => list.reduce((t, c) => t + (c.course?.creditHours ?? 0), 0);
+  const selected = sum(schedule.courses);
+  const allowed = base.allowed + extra;
+  return {
+    ...base,
+    extra,
+    allowed,
+    mandatory: sum(schedule.courses.filter((c) => c.isMandatory)),
+    selected,
+    remaining: Math.max(0, allowed - selected),
+  };
+}
+
+const COURSE_INFO = 'code name creditHours courseType majors recommendedSemester prerequisites offeringSeason';
+
+// Req 70: the non-mandatory courses this student may take this term
+async function eligibleCourses(student, term, schedule) {
+  const records = (await AcademicRecord.find({ student: student._id }).populate('course', 'code')).filter(
+    (r) => r.course
+  );
+  const passedCodes = new Set(records.filter((r) => r.status === 'passed').map((r) => r.course.code));
+  const currentIds = new Set(records.filter((r) => r.status === 'current').map((r) => String(r.course._id)));
+  // Failed / unattended and never passed: these are the mandatory courses (Req 61, 63), not "other" courses
+  const failedIds = new Set(
+    records
+      .filter((r) => (r.status === 'failed' || r.status === 'unattended') && !passedCodes.has(r.course.code))
+      .map((r) => String(r.course._id))
+  );
+  const inDraft = new Set(schedule.courses.map((c) => String(c.course?._id ?? c.course)));
+
+  const offerings = await Offering.find({ term: term._id, isPublished: true }).populate('course', COURSE_INFO);
+
+  return offerings
+    .filter((o) => {
+      const c = o.course;
+      if (!c) return false;
+      const id = String(c._id);
+      return (
+        c.majors.includes(student.major) && // the student's major
+        !passedCodes.has(c.code) && // not completed
+        !currentIds.has(id) && // not being taken now
+        !failedIds.has(id) && // mandatory courses are chosen in Req 63
+        c.prerequisites.every((p) => passedCodes.has(p)) && // prerequisites met
+        ['Any', term.season].includes(c.offeringSeason) && // offered in this season
+        (c.recommendedSemester == null || c.recommendedSemester <= student.currentSemester) // semester progression
+      );
+    })
+    .map((o) => ({
+      courseId: o.course._id,
+      offeringId: o._id,
+      code: o.course.code,
+      name: o.course.name,
+      creditHours: o.course.creditHours,
+      courseType: o.course.courseType,
+      recommendedSemester: o.course.recommendedSemester ?? null,
+      inDraft: inDraft.has(String(o.course._id)),
+    }))
+    .sort((a, b) => (a.recommendedSemester ?? 99) - (b.recommendedSemester ?? 99) || a.code.localeCompare(b.code));
+}
+
+// The response the "Other courses" card uses
+async function otherCoursesResponse(student, term, schedule) {
+  const eligible = await eligibleCourses(student, term, schedule);
+  const added = schedule.courses
+    .filter((c) => !c.isMandatory && c.course)
+    .map((c) => ({
+      courseId: c.course._id,
+      code: c.course.code,
+      name: c.course.name,
+      creditHours: c.course.creditHours,
+      isExtra: c.isExtra,
+    }));
+
+  return {
+    term: termInfo(term),
+    draft: draftResponse(schedule),
+    editable: schedule.status === 'Draft',
+    mandatoryDone: Boolean(schedule.mandatoryReviewedAt),
+    added,
+    eligible: eligible.filter((c) => !c.inDraft),
+    hours: await hoursSummary(student, term, schedule),
+  };
+}
+
+function assertEditable(schedule) {
+  if (schedule.status !== 'Draft') {
+    throw new AppError(`The schedule is "${schedule.status}", so its courses can no longer be changed`, 409);
+  }
+}
+
+// GET /api/advising/students/:studentId/draft/courses
+// Req 70: the eligible courses, and the non-mandatory courses already in the draft
+export const getOtherCourses = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+  res.json(await otherCoursesResponse(student, term, schedule));
+};
+
+// POST /api/advising/students/:studentId/draft/courses     body: { courseId }
+// Req 71: add one eligible course. Mandatory courses must be chosen first (Req 63), and the
+// course must fit in the remaining hours unless extra hours are approved.
+export const addOtherCourse = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+  assertEditable(schedule);
+
+  if (!schedule.mandatoryReviewedAt) {
+    throw new AppError('Save the mandatory courses first. They are chosen before any other course.', 409);
+  }
+
+  const { courseId } = req.body ?? {};
+  if (typeof courseId !== 'string' || !mongoose.isValidObjectId(courseId)) {
+    throw new AppError('courseId must be a course id', 400);
+  }
+
+  const eligible = await eligibleCourses(student, term, schedule);
+  const course = eligible.find((c) => String(c.courseId) === courseId);
+  if (!course) throw new AppError('This course is not one the student is eligible for this term', 400);
+  if (course.inDraft) throw new AppError(`${course.code} is already in the schedule`, 409);
+
+  const hours = await hoursSummary(student, term, schedule);
+  if (course.creditHours > hours.remaining) {
+    throw new AppError(
+      `${course.code} needs ${course.creditHours} credit hours but only ${hours.remaining} remain. ` +
+        'Approved extra hours are needed to add it.',
+      400
+    );
+  }
+
+  schedule.courses.push({ course: course.courseId, offering: course.offeringId, isMandatory: false, isExtra: false });
+  await schedule.save();
+  await schedule.populate('courses.course', 'code name creditHours');
+
+  res.status(201).json(await otherCoursesResponse(student, term, schedule));
+};
+
+// DELETE /api/advising/students/:studentId/draft/courses/:courseId
+// Req 72: remove a non-mandatory course, and any slots already assigned to it
+export const removeOtherCourse = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+  assertEditable(schedule);
+
+  const { courseId } = req.params;
+  const courseIdOf = (c) => String(c.course?._id ?? c.course);
+  const item = schedule.courses.find((c) => courseIdOf(c) === courseId);
+  if (!item) throw new AppError('This course is not in the schedule', 404);
+  if (item.isMandatory) {
+    throw new AppError('Mandatory courses are changed in the mandatory courses list, not here', 400);
+  }
+
+  schedule.courses = schedule.courses.filter((c) => courseIdOf(c) !== courseId);
+  schedule.entries = schedule.entries.filter((e) => String(e.course) !== courseId);
+  await schedule.save();
+
+  res.json(await otherCoursesResponse(student, term, schedule));
+};

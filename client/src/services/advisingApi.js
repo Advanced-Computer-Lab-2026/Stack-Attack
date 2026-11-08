@@ -44,3 +44,16 @@ export const getMandatorySelection = (studentId) =>
 // Req 63: set the draft's mandatory courses to exactly these course ids. Returns the same shape as above.
 export const saveMandatorySelection = (studentId, courseIds) =>
   api.put(`/advising/students/${studentId}/draft/mandatory`, { courseIds }).then((r) => r.data);
+
+// Req 70: eligible courses and the non-mandatory courses already in the draft
+// returns { term, draft, editable, mandatoryDone, added: [...], eligible: [...], hours }
+export const getOtherCourses = (studentId) =>
+  api.get(`/advising/students/${studentId}/draft/courses`).then((r) => r.data);
+
+// Req 71: add an eligible course. Returns the same shape as above.
+export const addOtherCourse = (studentId, courseId) =>
+  api.post(`/advising/students/${studentId}/draft/courses`, { courseId }).then((r) => r.data);
+
+// Req 72: remove a non-mandatory course. Returns the same shape as above.
+export const removeOtherCourse = (studentId, courseId) =>
+  api.delete(`/advising/students/${studentId}/draft/courses/${courseId}`).then((r) => r.data);
