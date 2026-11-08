@@ -20,6 +20,7 @@
 //   Req 70     GET    /api/advising/students/:studentId/draft/courses             eligible courses + those already added
 //   Req 71     POST   /api/advising/students/:studentId/draft/courses             body { courseId }: add one
 //   Req 72     DELETE /api/advising/students/:studentId/draft/courses/:courseId   remove a non-mandatory course
+//   Req 74     POST   /api/advising/students/:studentId/draft/save                save the incomplete schedule as a draft
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -40,6 +41,7 @@ import {
   getOtherCourses,
   addOtherCourse,
   removeOtherCourse,
+  saveDraft,
 } from '../controllers/advisingController.js';
 
 const router = Router();
@@ -84,5 +86,8 @@ router.put('/students/:studentId/draft/mandatory', ...staffForStudent, asyncHand
 router.get('/students/:studentId/draft/courses', ...staffForStudent, asyncHandler(getOtherCourses));
 router.post('/students/:studentId/draft/courses', ...staffForStudent, asyncHandler(addOtherCourse));
 router.delete('/students/:studentId/draft/courses/:courseId', ...staffForStudent, asyncHandler(removeOtherCourse));
+
+// Req 74: an advisor or coordinator saves the incomplete schedule as a draft
+router.post('/students/:studentId/draft/save', ...staffForStudent, asyncHandler(saveDraft));
 
 export default router;

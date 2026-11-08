@@ -57,3 +57,7 @@ export const addOtherCourse = (studentId, courseId) =>
 // Req 72: remove a non-mandatory course. Returns the same shape as above.
 export const removeOtherCourse = (studentId, courseId) =>
   api.delete(`/advising/students/${studentId}/draft/courses/${courseId}`).then((r) => r.data);
+
+// Req 74: save the incomplete schedule as a draft. returns { draft, hours }
+export const saveAdvisingDraft = (studentId) =>
+  api.post(`/advising/students/${studentId}/draft/save`).then((r) => r.data);

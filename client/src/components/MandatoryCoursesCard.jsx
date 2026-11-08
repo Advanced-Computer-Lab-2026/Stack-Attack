@@ -1,11 +1,14 @@
 // MandatoryCoursesCard.jsx — choose the mandatory courses in an advising draft
 // Owner: Member 6 — Advising Builder
 //
-//   <MandatoryCoursesCard studentId={id} onSaved={(draft) => ...} />
+//   <MandatoryCoursesCard studentId={id} reloadKey={n} onSaved={(draft, hours) => ...}
+//                         onPendingChange={(courseIds | null) => ...} />
 //
 // Req 63: failed and unattended courses (Req 61) are mandatory unless a removal was
 // approved. They are chosen BEFORE any other course and use up the credit hours first.
 // Only courses with a published offering this term can be chosen.
+// Req 74: onPendingChange reports ticks that are not saved yet, so "Save draft" can save them.
+// reloadKey: change it to reload the card from the server.
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
@@ -14,7 +17,7 @@ import { getMandatorySelection, saveMandatorySelection } from '../services/advis
 
 const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 
-export default function MandatoryCoursesCard({ studentId, onSaved }) {
+export default function MandatoryCoursesCard({ studentId, reloadKey, onSaved, onPendingChange }) {
   const [data, setData] = useState(null);
   const [chosen, setChosen] = useState(new Set());
   const [loading, setLoading] = useState(true);
@@ -39,7 +42,15 @@ export default function MandatoryCoursesCard({ studentId, onSaved }) {
     return () => {
       cancelled = true;
     };
-  }, [studentId]);
+  }, [studentId, reloadKey]);
+
+  // Req 74: tell the schedule card whether some ticks are not saved yet
+  useEffect(() => {
+    if (!data) return;
+    const saved = new Set(data.items.filter((i) => i.selected).map((i) => String(i.courseId)));
+    onPendingChange?.(sameSet(chosen, saved) ? null : [...chosen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen, data]);
 
   const toggle = (courseId) => {
     setSuccess('');
@@ -106,11 +117,12 @@ export default function MandatoryCoursesCard({ studentId, onSaved }) {
 
       {error && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
-      {overAllowance && <div className="alert alert-warning">Over the allowed hours.</div>}
+      {overAllowance && <div className="alert alert-error">Over the allowed hours.</div>}
 
       {items.length === 0 ? (
         <p className="muted">No mandatory courses.</p>
       ) : (
+        <div style={{ overflowX: 'auto' }}>
         <table className="table">
           <thead>
             <tr>
@@ -157,6 +169,7 @@ export default function MandatoryCoursesCard({ studentId, onSaved }) {
             })}
           </tbody>
         </table>
+        </div>
       )}
 
       {/* Space between the table and the button, so they don't touch */}

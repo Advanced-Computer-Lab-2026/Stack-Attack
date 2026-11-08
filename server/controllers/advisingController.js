@@ -10,6 +10,7 @@
 // Req 63  select the mandatory courses to include in the draft (before any other course)
 // Req 70-72  eligible non-mandatory courses: view, add, remove
 // Req 73  selected / allowed / extra / remaining credit hours (returned as `hours` with the draft)
+// Req 74  save an incomplete schedule as a draft and continue editing it later
 
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -725,4 +726,29 @@ export const removeOtherCourse = async (req, res) => {
   await schedule.save();
 
   res.json(await otherCoursesResponse(student, term, schedule));
+};
+
+
+
+// ---------- Req 74: save an incomplete schedule as a draft ----------
+// Every change above is already stored, so the draft can always be left and opened again
+// later (by the same advisor, another advisor or a coordinator) to continue editing.
+// This is the explicit "Save draft" action: it keeps the schedule in 'Draft', records the
+// save time (updatedAt, shown as "Last saved") and confirms it on the page.
+
+// POST /api/advising/students/:studentId/draft/save
+export const saveDraft = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+
+  if (schedule.status !== 'Draft') {
+    throw new AppError(`The schedule is "${schedule.status}", so it can no longer be saved as a draft`, 409);
+  }
+
+  // Nothing else changed, so mark the courses as touched: Mongoose then saves and updates updatedAt
+  schedule.markModified('courses');
+  await schedule.save();
+
+  res.json({ draft: draftResponse(schedule), hours: await hoursSummary(student, term, schedule) });
 };
