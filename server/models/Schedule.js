@@ -44,6 +44,7 @@ const scheduleSchema = new Schema(
     // ----- Sprint 2: advising schedules only (kind 'advising', Member 6) -----
     advisor: { type: Schema.Types.ObjectId, ref: 'User', default: null }, // who is building it
     courses: { type: [advisingCourseSchema], default: undefined },
+    mandatoryReviewedAt: { type: Date, default: null }, // Req 63: mandatory courses chosen; other courses (Req 71) only after this
     bachelorProject: {
       // Req 60: added for an eligible student, taken in Winter or Spring
       included: { type: Boolean, default: false },
