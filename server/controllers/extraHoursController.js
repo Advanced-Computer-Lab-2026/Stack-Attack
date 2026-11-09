@@ -91,6 +91,35 @@ async function reservedExtraHours(student, term) {
   return total;
 }
 
+// The schedule status is CALCULATED from all of the student's extra-hours requests this
+// term (never from one request alone), so one request cannot hide another:
+//   any request waiting for the Coordinator          -> 'Pending Approval'
+//   else any approved request waiting to be settled  -> 'Awaiting Payment Choice'
+//   else `settledAs` after a payment ('Draft') or a deferral ('Deferred to Next Installment'),
+//   or 'Draft' when the last open request was withdrawn or rejected.
+// Only the extra-hours statuses are replaced; a status another feature set is left alone.
+const EXTRA_HOURS_WORKFLOW = ['Pending Approval', 'Awaiting Payment Choice'];
+async function syncWorkflow(student, settledAs = null) {
+  const term = await Term.findOne({ isCurrent: true });
+  if (!term) return;
+  const open = await ExtraHoursRequest.find({
+    student: student._id,
+    term: term._id,
+    $or: [{ decision: 'Pending' }, { decision: 'Approved', hoursApplied: false }],
+  }).select('decision settlementStatus hoursApplied');
+
+  if (open.some((r) => r.decision === 'Pending')) {
+    return setWorkflowStatus(student, 'Pending Approval', 'Coordinator must approve extra hours');
+  }
+  for (const r of open) {
+    if (['Awaiting Payment Choice', 'Failed', 'Cancelled'].includes(r.settlementStatus) && !(await isReversed(r))) {
+      return setWorkflowStatus(student, 'Awaiting Payment Choice', 'Student must pay or defer the extra hours');
+    }
+  }
+  if (settledAs) return setWorkflowStatus(student, settledAs);
+  if (EXTRA_HOURS_WORKFLOW.includes(student.workflowStatus)) return setWorkflowStatus(student, 'Draft');
+}
+
 // ---------- Req 59: advising overview ----------
 // GET /api/extra-hours/students/:studentId/overview
 // The schedule status is the workflow status, which only utils/workflow.js changes
@@ -351,7 +380,7 @@ export const createRequest = async (req, res) => {
     history: [{ status: 'Pending', note: 'Requested by the Advisor', by: req.user._id }],
   });
 
-  await setWorkflowStatus(student, 'Pending Approval', 'Coordinator must approve extra hours');
+  await syncWorkflow(student);
 
   // Req 120: every Coordinator is told that a request needs action
   const coordinators = await User.find({ role: ROLES.COORDINATOR, isActive: true }).select('_id');
@@ -386,9 +415,8 @@ export const withdrawRequest = async (req, res) => {
   request.history.push({ status: 'Withdrawn', note: 'Withdrawn by the Advisor', by: req.user._id });
   await request.save();
 
-  // The schedule is back to being built, unless something else has moved it on since
   const student = await User.findById(request.student);
-  if (student?.workflowStatus === 'Pending Approval') await setWorkflowStatus(student, 'Draft');
+  if (student) await syncWorkflow(student);
 
   res.json(await requestResponse(request));
 };
@@ -508,11 +536,7 @@ export const decideRequest = async (req, res) => {
   }
   await request.save();
 
-  if (decision === 'Approved') {
-    await setWorkflowStatus(student, 'Awaiting Payment Choice', 'Student must pay or defer the extra hours');
-  } else if (student.workflowStatus === 'Pending Approval') {
-    await setWorkflowStatus(student, 'Draft');
-  }
+  await syncWorkflow(student);
 
   // Tell the requesting Advisor and the student
   const outcome = decision === 'Approved' ? 'approved' : 'rejected';
@@ -610,11 +634,6 @@ async function applyHours(request, student) {
   });
 }
 
-// The schedule moves on once settled: paid -> back to Draft so the Advisor can finish it,
-// deferred -> 'Deferred to Next Installment'. Only if nothing else has moved it on since approval.
-async function settledStatus(student, status) {
-  if (student.workflowStatus === 'Awaiting Payment Choice') await setWorkflowStatus(student, status);
-}
 
 // What the student's page shows for one payment record
 const paymentResponse = (p) => ({
@@ -713,7 +732,7 @@ export const payWithWallet = async (req, res) => {
   request.history.push({ status: 'Paid', note: `Wallet ${payment.transactionReference}`, by: student._id });
   await applyHours(request, student);
   await request.save();
-  await settledStatus(student, 'Draft');
+  await syncWorkflow(student, 'Draft');
 
   res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
 };
@@ -852,7 +871,7 @@ export const finishGatewayPayment = async (req, res) => {
   request.history.push({ status, note: `Gateway ${payment.transactionReference}`, by: req.user._id });
   if (status === 'Paid') await applyHours(request, req.user);
   await request.save();
-  if (status === 'Paid') await settledStatus(req.user, 'Draft');
+  if (status === 'Paid') await syncWorkflow(req.user, 'Draft');
 
   res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
 };
@@ -885,7 +904,7 @@ export const deferToInstallment = async (req, res) => {
   });
   await applyHours(request, req.user);
   await request.save();
-  await settledStatus(req.user, 'Deferred to Next Installment');
+  await syncWorkflow(req.user, 'Deferred to Next Installment');
 
   res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
 };
