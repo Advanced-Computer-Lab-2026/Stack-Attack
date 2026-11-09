@@ -25,6 +25,14 @@ import Preferences from '../models/Preferences.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import Notification from '../models/Notification.js';
 import ActivityLog from '../models/ActivityLog.js';
+import SwapRequest from '../models/SwapRequest.js';
+import SlotChangeRequest from '../models/SlotChangeRequest.js';
+import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import Payment from '../models/Payment.js';
+import GraduationPlan from '../models/GraduationPlan.js';
+import ExitExamRequest from '../models/ExitExamRequest.js';
+import { slotsClash } from '../models/Slot.js';
 import { DAYS, SLOT_TIMES } from '../utils/constants.js';
 import { initialWorkflowStatus } from '../utils/workflow.js';
 import { staff, advisingStudents, normalStudents, electives, humaSemesters } from './data/people.js';
@@ -33,10 +41,19 @@ export const SEED_PASSWORD = 'Password123!';
 
 const curriculum = JSON.parse(readFileSync(new URL('./data/curriculum.json', import.meta.url), 'utf8'));
 
+// Everything the seed wipes first. Sprint 2 collections are included so a
+// reseed never leaves old requests pointing at students that no longer exist.
 const ALL_MODELS = [
   User, Term, Course, Offering, ScheduleTemplate, Schedule,
   AcademicRecord, Preferences, WalletTransaction, Notification, ActivityLog,
+  SwapRequest, SlotChangeRequest, MandatoryRemovalRequest, ExtraHoursRequest,
+  Payment, GraduationPlan, ExitExamRequest,
 ];
+
+// "n days from now" as YYYY-MM-DD. The current term's deadlines are always in
+// the future after a reseed, on every laptop, so swaps (Req 35-39), advising
+// (Req 40, 57) and reminders (Req 121) can be tested and demonstrated.
+const daysFromNow = (n) => new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 // ---------- small helpers ----------
 
@@ -111,7 +128,7 @@ async function seedTerms() {
       academicYear: '2026/2027', season: 'Winter', isCurrent: true,
       startDate: '2026-09-12', endDate: '2027-01-23', teachingStart: '2026-09-19', teachingEnd: '2026-12-31',
       registrationStart: '2026-08-30', registrationEnd: '2026-09-17',
-      advisingStart: '2026-09-01', advisingDeadline: '2026-10-31', swapDeadline: '2026-10-15',
+      advisingStart: '2026-09-01', advisingDeadline: daysFromNow(30), swapDeadline: daysFromNow(30),
     },
   ]);
   return { previousWinter, previousSpring, current };
@@ -176,6 +193,96 @@ async function seedOfferings(term, coursesByCode) {
     });
   }
   return Offering.insertMany(offerings);
+}
+
+// Two published standard groups for every major + semester that has normal
+// students (Req 28-30), with the normal students split between them and their
+// schedules already Processed, so swaps (Req 35-39) work straight after a seed.
+// Both groups of a major + semester take exactly the same courses (Req 36);
+// they differ only in which tutorial/lab (and lecture) group they attend.
+async function seedGroups(term, offerings, normalDocs) {
+  const GROUPS_PER_COHORT = 2;
+  const cohorts = new Map(); // "CSEN 5" -> [students]
+  normalDocs.forEach((s) => {
+    const key = `${s.major} ${s.currentSemester}`;
+    if (!cohorts.has(key)) cohorts.set(key, []);
+    cohorts.get(key).push(s);
+  });
+
+  const templates = [];
+  const schedules = [];
+  for (const [key, students] of cohorts) {
+    const [major, semesterText] = key.split(' ');
+    const semester = Number(semesterText);
+    const cohortOfferings = offerings.filter((o) => o.eligibleGroups.some((g) => g.major === major && g.semester === semester));
+    if (cohortOfferings.length === 0) continue;
+
+    for (let groupNumber = 1; groupNumber <= GROUPS_PER_COHORT; groupNumber += 1) {
+      // For each course take one lecture, tutorial and lab group, starting from the
+      // group number and moving on until nothing clashes with what was already picked.
+      const picked = [];
+      const entries = [];
+      for (const offering of cohortOfferings) {
+        for (const type of ['lecture', 'tutorial', 'lab']) {
+          const groupNumbers = [...new Set(offering.slots.filter((s) => s.type === type).map((s) => s.groupNumber))].sort((a, b) => a - b);
+          if (groupNumbers.length === 0) continue;
+          const start = (groupNumber - 1) % groupNumbers.length;
+          const order = [...groupNumbers.slice(start), ...groupNumbers.slice(0, start)];
+          const choice = order.find((g) => {
+            const sessions = offering.slots.filter((s) => s.type === type && s.groupNumber === g);
+            return sessions.every((s) => !picked.some((p) => slotsClash(p, s)));
+          });
+          if (choice === undefined) throw new Error(`Seed: no clash-free ${type} for ${key} group ${groupNumber}`);
+          offering.slots
+            .filter((s) => s.type === type && s.groupNumber === choice)
+            .forEach((s) => {
+              picked.push(s);
+              entries.push({ offering: offering._id, course: offering.course, slotId: s._id });
+            });
+        }
+      }
+      templates.push({ term: term._id, major, semester, groupNumber, entries, isPublished: true });
+    }
+  }
+  const templateDocs = await ScheduleTemplate.insertMany(templates);
+
+  // Split each cohort's students between its groups and count the seats they take
+  const seats = new Map(); // "offeringId:slotId" -> students
+  for (const [key, students] of cohorts) {
+    const groups = templateDocs.filter((t) => `${t.major} ${t.semester}` === key);
+    students.forEach((student, i) => {
+      const template = groups[i % groups.length];
+      if (!template) return;
+      template.entries.forEach((e) => {
+        const k = `${e.offering}:${e.slotId}`;
+        seats.set(k, (seats.get(k) || 0) + 1);
+      });
+      schedules.push({
+        student: student._id, term: term._id, kind: 'standard', template: template._id,
+        entries: template.entries.map((e) => ({ offering: e.offering, course: e.course, slotId: e.slotId })),
+        status: 'Processed', processedAt: new Date(),
+      });
+      student.workflowStatus = 'Schedule Assigned';
+      student.workflowUpdatedAt = new Date();
+    });
+  }
+  await Schedule.insertMany(schedules);
+  await User.bulkWrite(normalDocs.filter((s) => s.workflowStatus === 'Schedule Assigned').map((s) => ({
+    updateOne: { filter: { _id: s._id }, update: { workflowStatus: s.workflowStatus, workflowUpdatedAt: s.workflowUpdatedAt } },
+  })));
+  // assignedCount must match the students actually placed in each slot (Req 22)
+  for (const offering of offerings) {
+    let changed = false;
+    offering.slots.forEach((s) => {
+      const taken = seats.get(`${offering._id}:${s._id}`);
+      if (taken) {
+        s.assignedCount = taken;
+        changed = true;
+      }
+    });
+    if (changed) await offering.save();
+  }
+  return { templates: templateDocs.length, schedules: schedules.length };
 }
 
 async function seedUsers(passwordHash) {
@@ -403,6 +510,7 @@ async function main() {
   const recordCount = await seedAcademicRecords(
     allStudents, [...advisingStudents, ...normalStudents], coursesByCode, terms.current
   );
+  const groups = await seedGroups(terms.current, offerings, normalDocs);
   await seedWallets(advisingDocs);
   await seedPreferences(advisingDocs, terms.current);
   const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
@@ -412,6 +520,8 @@ Done.
   Courses:         ${coursesByCode.size} (incl. ${electives.length} electives)
   Terms:           3 (current: Winter 2026/2027)
   Offerings:       ${offerings.length} published in the current term
+  Groups:          ${groups.templates} published, ${groups.schedules} normal students assigned
+  Deadlines:       advising and swaps close on ${terms.current.swapDeadline.toISOString().slice(0, 10)}
   Staff:           ${staffDocs.length}
   Students:        ${advisingDocs.length} advising + ${normalDocs.length} normal
   Academic records:${recordCount}
