@@ -24,6 +24,8 @@ import CourseCataloguePage from './pages/CourseCataloguePage';
 import OfferingManagerPage from './pages/OfferingManagerPage';
 import RequestsPage from './pages/RequestsPage';
 import GraduationPlanPage from './pages/GraduationPlanPage';
+import GraduationPlanBuilderPage from './pages/GraduationPlanBuilderPage';
+import MyExitExamsPage from './pages/MyExitExamsPage';
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ActivityHistoryPage from './pages/ActivityHistoryPage';
@@ -40,6 +42,7 @@ export const appRoutes = [
   { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences' },
   { path: '/academic-history', element: <AcademicHistoryPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Academic history' },
   { path: '/wallet', element: <PaymentsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Wallet' },
+  { path: '/exit-exams', element: <MyExitExamsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Exit exam' }, // Req 115
 
   // ----- advisors & coordinators -----
   { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students' },
@@ -47,7 +50,8 @@ export const appRoutes = [
   { path: '/advising/students/:studentId/history', element: <AcademicHistoryPage />, roles: STAFF_ADVISING },
   { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Pending work' }, // Req 122
   { path: '/requests', element: <RequestsPage />, roles: STAFF_ADVISING, nav: 'Requests', sprint: 2 },
-  { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans', sprint: 2 },
+  { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans' }, // Req 103-109
+  { path: '/graduation/students/:studentId', element: <GraduationPlanBuilderPage />, roles: ['advisor'] }, // Req 103-108
 
   // ----- coordinators & admins -----
   { path: '/students', element: <StudentDirectoryPage />, roles: ['coordinator', 'admin'], nav: 'Students' },
