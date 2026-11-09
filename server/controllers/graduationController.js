@@ -542,7 +542,7 @@ export const decideExitExam = async (req, res) => {
     title: `Your exit-exam request was ${decision.toLowerCase()}`,
     message: `Coordinator note: ${note}`,
     type: NOTIFICATION_TYPES.EXIT_EXAM,
-    link: '/graduation',
+    link: '/exit-exams', // the student's exit-exam page (Req 115)
   });
 
   res.json({ message: `Exit-exam request ${decision.toLowerCase()}`, request });
