@@ -2,10 +2,10 @@
 // Owner: Member 1 — Scrum & Integration
 //
 // Started once from server.js after the database connects. Each job runs
-// immediately and then every 24 hours. Add Req 121 (advising deadline
-// reminders) here once advising drafts exist.
+// immediately and then every 24 hours.
 
 import { sendProbationWarnings } from './probationWarning.js';
+import { sendAdvisingReminders } from './advisingReminders.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,4 +25,5 @@ function every(ms, name, task) {
 export default function startJobs() {
   if (process.env.DISABLE_JOBS === 'true') return;
   every(DAY, 'probation warnings (Req 118)', sendProbationWarnings);
+  every(DAY, 'advising deadline reminders (Req 121)', () => sendAdvisingReminders());
 }

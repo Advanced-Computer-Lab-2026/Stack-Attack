@@ -5,6 +5,8 @@
 // action, grouped by student type, request type and Advisor. Clicking a group
 // filters the student table below; clicking a student opens their details.
 // Everything is calculated by the server; nothing here can be edited.
+// Req 121: "Send deadline reminders" notifies advisors and coordinators about
+// advising schedules that are still open (they also go out daily near the deadline).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -12,7 +14,7 @@ import Table from '../components/Table';
 import FormInput from '../components/FormInput';
 import Button from '../components/Button';
 import { getErrorMessage } from '../services/api';
-import { getDashboard } from '../services/dashboardApi';
+import { getDashboard, sendAdvisingReminders } from '../services/dashboardApi';
 import { capitalize } from '../constants';
 
 const EMPTY = { search: '', studentType: '', advisor: '', status: '', request: '' };
@@ -32,6 +34,8 @@ export default function CoordinatorDashboardPage() {
   const [error, setError] = useState('');
   const [grouping, setGrouping] = useState('type');
   const [filters, setFilters] = useState(EMPTY);
+  const [reminding, setReminding] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -73,6 +77,23 @@ export default function CoordinatorDashboardPage() {
     });
   }, [data, filters]);
 
+  const remind = async () => {
+    setReminding(true);
+    setNotice('');
+    try {
+      const result = await sendAdvisingReminders();
+      const advisors = result.items.filter((i) => i.role === 'advisor').length;
+      setNotice(result.total
+        ? `Reminders sent to ${advisors} advisor${advisors === 1 ? '' : 's'} and ${result.total - advisors} coordinator${result.total - advisors === 1 ? '' : 's'}.`
+        : 'No reminders sent: every advising schedule is processed, or the advising deadline has passed.');
+      setError('');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setReminding(false);
+    }
+  };
+
   const change = (e) => setFilters((f) => ({ ...f, [e.target.name]: e.target.value }));
   const show = (patch) => setFilters({ ...EMPTY, ...patch });
   const hasFilters = Object.values(filters).some((v) => v !== '');
@@ -95,10 +116,12 @@ export default function CoordinatorDashboardPage() {
         <div className="row">
           <Link to="/home" className="btn btn-secondary">Back to home</Link>
           <Button variant="secondary" onClick={load} loading={loading && Boolean(data)}>Refresh</Button>
+          <Button onClick={remind} loading={reminding}>Send deadline reminders</Button>
         </div>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+      {notice && <div className="alert alert-success">{notice}</div>}
 
       {!data && loading && <div className="card muted">Loading the dashboard…</div>}
 

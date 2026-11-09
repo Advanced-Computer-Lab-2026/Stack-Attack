@@ -13,6 +13,7 @@ import {
   markAsRead,
   markAllAsRead,
   runProbationWarnings,
+  runAdvisingReminders,
 } from '../controllers/notificationController.js';
 
 const router = Router();
@@ -25,5 +26,8 @@ router.patch('/:id/read', asyncHandler(markAsRead));
 
 // Req 118: run the probation-warning check now (it also runs daily on its own)
 router.post('/probation-warnings', requireRole(ROLES.COORDINATOR, ROLES.ADMIN), asyncHandler(runProbationWarnings));
+
+// Req 121: send advising-deadline reminders now (they also go out daily near the deadline)
+router.post('/advising-reminders', requireRole(ROLES.COORDINATOR), asyncHandler(runAdvisingReminders));
 
 export default router;

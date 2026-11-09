@@ -9,6 +9,7 @@ import mongoose from 'mongoose';
 import Notification from '../models/Notification.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { sendProbationWarnings } from '../utils/probationWarning.js';
+import { sendAdvisingReminders } from '../utils/advisingReminders.js';
 
 // GET /api/notifications/me?limit=20&unreadOnly=true
 // -> { items, total, unreadCount }
@@ -53,5 +54,14 @@ export async function markAllAsRead(req, res) {
 // -> { items: [students who were emailed], total }
 export async function runProbationWarnings(req, res) {
   const items = await sendProbationWarnings();
+  res.json({ items, total: items.length });
+}
+
+// POST /api/notifications/advising-reminders  (Coordinator)
+// Req 121: remind advisors and coordinators about open advising schedules NOW,
+// instead of waiting for the daily job (which only sends in the last days).
+// -> { items: [{ user, role, openSchedules }], total }
+export async function runAdvisingReminders(req, res) {
+  const items = await sendAdvisingReminders({ force: true });
   res.json({ items, total: items.length });
 }
