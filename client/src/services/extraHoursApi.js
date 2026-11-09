@@ -36,6 +36,28 @@ export const getExtraHoursFilters = () => api.get('/extra-hours/filters').then((
 export const decideExtraHoursRequest = (requestId, decision, note) =>
   api.patch(`/extra-hours/${requestId}/decision`, { decision, note }).then((r) => r.data);
 
+// ----- the logged-in advising student -----
+
+// Req 88: my requests with their payments, and my wallet balance
+// returns { walletBalance, items: [{ ...request, payments, canSettle, openCheckout }] }
+export const getMyExtraHours = () => api.get('/extra-hours/me').then((r) => r.data);
+
+// Req 91: pay now from the wallet. returns { request, payment }
+export const payExtraHoursWithWallet = (requestId) =>
+  api.post(`/extra-hours/me/${requestId}/wallet`).then((r) => r.data);
+
+// Req 91, 93: start (or retry) a sandbox gateway checkout. returns { payment }
+export const startExtraHoursCheckout = (requestId) =>
+  api.post(`/extra-hours/me/${requestId}/gateway`).then((r) => r.data);
+
+// Req 92: add the amount to my next installment. returns { request, payment }
+export const deferExtraHours = (requestId) => api.post(`/extra-hours/me/${requestId}/defer`).then((r) => r.data);
+
+// The sandbox checkout page: its payment, and the outcome the tester picks
+export const getMyPayment = (paymentId) => api.get(`/extra-hours/me/payments/${paymentId}`).then((r) => r.data);
+export const finishCheckout = (paymentId, outcome) =>
+  api.post(`/extra-hours/me/payments/${paymentId}/result`, { outcome }).then((r) => r.data);
+
 // Req 96: the requesting Advisor withdraws a pending request
 export const withdrawExtraHoursRequest = (requestId) =>
   api.patch(`/extra-hours/${requestId}/withdraw`).then((r) => r.data);

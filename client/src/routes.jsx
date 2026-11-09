@@ -28,6 +28,8 @@ import GraduationPlanBuilderPage from './pages/GraduationPlanBuilderPage';
 import MyExitExamsPage from './pages/MyExitExamsPage';
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import ExtraHoursRequestsPage from './pages/ExtraHoursRequestsPage'; // Member 3: Req 84-87
+import MyExtraHoursPage from './pages/MyExtraHoursPage'; // Member 3: Req 88-93
+import SandboxCheckoutPage from './pages/SandboxCheckoutPage'; // Member 3: Req 91, 93
 import NotificationsPage from './pages/NotificationsPage';
 import ActivityHistoryPage from './pages/ActivityHistoryPage';
 
@@ -43,6 +45,8 @@ export const appRoutes = [
   { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences' },
   { path: '/academic-history', element: <AcademicHistoryPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Academic history' },
   { path: '/wallet', element: <PaymentsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Wallet' },
+  { path: '/my-extra-hours', element: <MyExtraHoursPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Extra hours' }, // Req 88-93
+  { path: '/my-extra-hours/checkout/:paymentId', element: <SandboxCheckoutPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 91, 93
   { path: '/exit-exams', element: <MyExitExamsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Exit exam' }, // Req 115
 
   // ----- advisors & coordinators -----

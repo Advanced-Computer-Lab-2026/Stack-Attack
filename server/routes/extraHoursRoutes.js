@@ -11,6 +11,12 @@
 //                                                               settlementOption, settlementStatus) — Coordinator
 //             GET /api/extra-hours/filters                       the choices for the filter drop-downs
 //   Req 87  PATCH /api/extra-hours/:requestId/decision           body { decision, note }: approve or reject
+//   Req 88  GET   /api/extra-hours/me                            the student's requests, payments, wallet balance
+//   Req 91  POST  /api/extra-hours/me/:requestId/wallet          pay now from the wallet
+//   Req 91, 93 POST /api/extra-hours/me/:requestId/gateway       start (or retry) a sandbox gateway checkout
+//           GET   /api/extra-hours/me/payments/:paymentId        the checkout page's payment
+//           POST  /api/extra-hours/me/payments/:paymentId/result body { outcome }: success / failed / cancelled
+//   Req 92  POST  /api/extra-hours/me/:requestId/defer           add the amount to the next installment
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -26,9 +32,25 @@ import {
   listRequests,
   getListFilters,
   decideRequest,
+  getMyExtraHours,
+  payWithWallet,
+  startGatewayPayment,
+  getMyPayment,
+  finishGatewayPayment,
+  deferToInstallment,
 } from '../controllers/extraHoursController.js';
 
 const router = Router();
+
+// Req 88, 90-93: the logged-in advising student's own requests (the controller checks
+// that they are an advising student and that the request is theirs)
+const student = [protect, requireRole(ROLES.STUDENT)];
+router.get('/me', ...student, asyncHandler(getMyExtraHours));
+router.post('/me/:requestId/wallet', ...student, asyncHandler(payWithWallet));
+router.post('/me/:requestId/gateway', ...student, asyncHandler(startGatewayPayment));
+router.post('/me/:requestId/defer', ...student, asyncHandler(deferToInstallment));
+router.get('/me/payments/:paymentId', ...student, asyncHandler(getMyPayment));
+router.post('/me/payments/:paymentId/result', ...student, asyncHandler(finishGatewayPayment));
 
 // Req 84-87: Coordinators only
 const coordinator = [protect, requireRole(ROLES.COORDINATOR)];
