@@ -15,6 +15,11 @@ export const getFilterOptions = () => api.get('/advising/filters').then((r) => r
 // Req 53: one advising student's details (studentId is the student's _id)
 export const getAdvisingStudent = (studentId) => api.get(`/advising/students/${studentId}`).then((r) => r.data);
 
+// Req 59: advising reason, credit-hour allowance, schedule status and bachelor-project eligibility
+// (advisor, coordinator or admin). returns { advisingReason, workflowStatus, creditHours, bachelorProject, ... }
+export const getAdvisingOverview = (studentId) =>
+  api.get(`/advising/students/${studentId}/overview`).then((r) => r.data);
+
 // Req 57: the logged-in advising student's own scheduling preferences ("me" = myself)
 export const getMyPreferences = () => api.get('/advising/students/me/preferences').then((r) => r.data);
 

@@ -32,9 +32,8 @@ import {
   ADVISING_WORKFLOW,
   DAYS,
   RECORD_TERMS,
-  PROBATION_HOUR_REDUCTION,
-  standardAllowance,
 } from '../utils/constants.js';
+import { allowedHours, bachelorEligibility } from '../utils/creditHours.js';
 import { cleanPreferenceItems } from '../utils/preferenceValidation.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
 
@@ -179,6 +178,38 @@ export const getStudentDetails = async (req, res) => {
     workflowStatus: student.workflowStatus,
     blockingStep: student.blockingStep ?? null,
     workflowUpdatedAt: student.workflowUpdatedAt ?? null,
+  });
+};
+
+// ---------- Req 59: advising overview ----------
+// GET /api/advising/students/:studentId/overview   (Advisor / Coordinator / Administrator)
+// The advising reason, the system-calculated credit-hour allowance, the schedule
+// status and bachelor-project eligibility. The schedule status is the workflow
+// status, which only utils/workflow.js changes as actions complete (never by hand).
+export const getAdvisingOverview = async (req, res) => {
+  const student = req.targetStudent;
+  const base = allowedHours(student);
+
+  // Extra hours count only once approved AND paid or deferred (Req 87, 91, 92).
+  // With no current term set there are none yet, which is not an error here.
+  const term = await Term.findOne({ isCurrent: true });
+  const extra = term ? await approvedExtraHours(student, term) : 0;
+
+  res.json({
+    studentId: student._id,
+    term: term ? { _id: term._id, name: termName(term) } : null,
+    advisingReason: student.advisingReason ?? null,
+    workflowStatus: student.workflowStatus,
+    blockingStep: student.blockingStep ?? null,
+    workflowUpdatedAt: student.workflowUpdatedAt ?? null,
+    creditHours: {
+      semester: student.currentSemester,
+      ...base, // standard, allowed, probation
+      extra,
+      total: base.allowed + extra,
+      canRequestExtra: !base.probation, // probation students cannot receive an increase
+    },
+    bachelorProject: await bachelorEligibility(student),
   });
 };
 
@@ -384,18 +415,8 @@ export const createDraft = async (req, res) => {
 // (same rule as Req 61), unless a removal request was approved this term (Req 64-69).
 // They are chosen BEFORE any other course and use up the student's credit hours first.
 
-const isProbation = (student) => student.academicStanding?.toLowerCase().includes('probation');
-
-// The student's credit-hour allowance for the term.
-// Probation: 25% fewer hours, rounded up, never more than the standard allowance.
-// Approved extra hours (Razan's ExtraHoursRequest, Req 83) are added in Req 73.
-function allowedHours(student) {
-  const standard = standardAllowance(student.currentSemester);
-  const allowed = isProbation(student)
-    ? Math.min(standard, Math.ceil(standard * (1 - PROBATION_HOUR_REDUCTION)))
-    : standard;
-  return { standard, allowed, probation: Boolean(isProbation(student)) };
-}
+// The student's credit-hour allowance for the term is allowedHours() in utils/creditHours.js
+// (shared with Req 59 and 83). Approved extra hours (Req 83) are added in Req 73.
 
 // The student's advising draft for the current term, or a clear error if there is none yet
 async function loadDraft(student, term) {

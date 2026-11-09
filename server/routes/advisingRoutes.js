@@ -5,6 +5,8 @@
 //   Req 50-52  GET /api/advising/students                list + ?search= + filters
 //              GET /api/advising/filters                 choices for the filter drop-downs
 //   Req 53     GET /api/advising/students/:studentId    one student's advising details
+//   Req 59     GET /api/advising/students/:studentId/overview   allowance, status, bachelor eligibility
+//              (Member 3; administrators may view it too)
 //   Req 57     PUT /api/advising/students/:studentId/preferences           a student saves their preferences
 //              GET /api/advising/students/:studentId/preferences/options   courses and groups to choose from
 //   Req 57-58  GET /api/advising/students/:studentId/preferences           view preferences: a student their own,
@@ -32,6 +34,7 @@ import {
   listStudents,
   getFilterOptions,
   getStudentDetails,
+  getAdvisingOverview,
   getPreferences,
   savePreferences,
   getPreferenceOptions,
@@ -68,6 +71,17 @@ router.get('/filters', ...staff, asyncHandler(getFilterOptions));
 
 // Req 53
 router.get('/students/:studentId', ...staffForStudent, asyncHandler(getStudentDetails));
+
+// Req 59: advising reason, credit-hour allowance, schedule status, bachelor-project eligibility.
+// Administrators may view this too (read-only).
+router.get(
+  '/students/:studentId/overview',
+  protect,
+  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN),
+  requireActiveAdvisor,
+  loadAdvisingStudent,
+  asyncHandler(getAdvisingOverview)
+);
 
 // Req 57: only a student saves their preferences (never use the staff list for the PUT)
 router.get('/students/:studentId/preferences/options', ...ownStudent, asyncHandler(getPreferenceOptions));

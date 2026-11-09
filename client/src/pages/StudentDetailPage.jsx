@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
 import StudentScheduleCard from '../components/StudentScheduleCard';
 import AdvisingDraftCard from '../components/AdvisingDraftCard';
+import AdvisingOverviewCard from '../components/AdvisingOverviewCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import { getErrorMessage } from '../services/api';
 import { getStudent, setAccountActive } from '../services/studentApi';
@@ -116,6 +117,9 @@ export default function StudentDetailPage() {
               <div><dt>Account created</dt><dd>{formatDate(student.createdAt)}</dd></div>
             </dl>
           </div>
+
+          {/* Req 59: coordinators and admins see an advising student's allowance and bachelor eligibility */}
+          {student.studentType === 'advising' && <AdvisingOverviewCard studentId={student._id} />}
 
           {/* Req 62: the advising draft, with the student's preferences right below it */}
           {showAdvisingDraft && (
