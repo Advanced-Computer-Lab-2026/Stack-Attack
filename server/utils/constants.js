@@ -128,6 +128,8 @@ export const REMOVAL_REASONS = Object.freeze([
 export const MAX_TOTAL_CREDIT_HOURS = 34;
 export const PROBATION_HOUR_REDUCTION = 0.25; // probation students get 25% fewer hours, rounded up, never an increase
 export const EXTRA_HOURS_ABOVE_STANDARD = 3; // students NOT graduating within one year
+// Semesters 9-10 are the last year of the 10-semester programme: those students graduate within one year
+export const GRADUATING_WITHIN_YEAR_FROM_SEMESTER = 9;
 export function standardAllowance(semester) {
   if (semester <= 4) return 34; // semesters 3-4 (1-2 follow the standard plan)
   if (semester <= 6) return 30;

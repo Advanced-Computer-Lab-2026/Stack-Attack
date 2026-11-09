@@ -13,6 +13,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
 import AdvisingDraftCard from '../components/AdvisingDraftCard';
 import AdvisingOverviewCard from '../components/AdvisingOverviewCard';
+import ExtraHoursRequestCard from '../components/ExtraHoursRequestCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import StudentScheduleCard from '../components/StudentScheduleCard';
 import { getErrorMessage } from '../services/api';
@@ -155,6 +156,9 @@ export default function AdvisingStudentDetailPage() {
       {/* Req 62: the advising draft, with the student's preferences right below it */}
       <AdvisingDraftCard studentId={student._id} onCreated={handleDraftCreated} />
       <StudentPreferencesCard studentId={student._id} />
+
+      {/* Req 83, 96: extra credit hours for this student */}
+      <ExtraHoursRequestCard studentId={student._id} />
 
       {/* Req 31: advisors and coordinators see the student's schedule */}
       <StudentScheduleCard studentId={student._id} />

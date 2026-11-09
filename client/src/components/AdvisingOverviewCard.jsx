@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from 'react';
 import { getErrorMessage } from '../services/api';
-import { getAdvisingOverview } from '../services/advisingApi';
+import { getAdvisingOverview } from '../services/extraHoursApi';
 
 const courseList = (courses) => courses.map((c) => c.code).join(', ');
 
