@@ -17,7 +17,7 @@ import User from '../models/User.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import GraduationPlan from '../models/GraduationPlan.js';
 import ExitExamRequest from '../models/ExitExamRequest.js';
-import notify from '../utils/notify.js';
+import notify, { notifyMany } from '../utils/notify.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
   ROLES,
@@ -29,8 +29,9 @@ import {
   PROBATION_HOUR_REDUCTION,
 } from '../utils/constants.js';
 
-// A plan may only use the next 6 terms (2 academic years: Winter, Spring, Summer each year)
-const PLANNING_HORIZON = 6;
+// A plan may only use the next 3 terms (the next Winter, Spring and Summer),
+// because the student must be able to graduate within one year (Req 103, 113)
+const PLANNING_HORIZON = 3;
 
 // ---------- helpers ----------
 
@@ -66,11 +67,25 @@ function nextTerms(currentTerm, count = PLANNING_HORIZON) {
 
 const isProbation = (student) => Boolean(student.academicStanding?.toLowerCase().includes('probation'));
 
+// The semester the student will be in during a future term.
+// Winter and Spring each move the student up one semester; Summer does not,
+// so a Summer term uses the semester of the Spring before it.
+// Example: semester 9 in Winter 2026/2027 -> Spring 10, Summer 10, Winter 11.
+function semesterInTerm(student, currentTerm, term) {
+  let semester = student.currentSemester;
+  for (const t of nextTerms(currentTerm)) {
+    if (t.season !== 'Summer') semester += 1;
+    if (t.season === term.season && t.academicYear === term.academicYear) break;
+  }
+  return Math.min(semester, 10); // the system only knows semesters 1-10
+}
+
 // Credit-hour limit of ONE planned term:
-//  - the standard allowance of the student (25% less on probation, same rule as advising)
+//  - the standard allowance for the semester the student will be in then
+//    (25% less on probation, same rule as advising)
 //  - plus extra hours that were approved AND applied for exactly that term
-async function termLimit(student, term) {
-  const standard = standardAllowance(student.currentSemester);
+async function termLimit(student, currentTerm, term) {
+  const standard = standardAllowance(semesterInTerm(student, currentTerm, term));
   const base = isProbation(student)
     ? Math.min(standard, Math.ceil(standard * (1 - PROBATION_HOUR_REDUCTION)))
     : standard;
@@ -193,7 +208,7 @@ async function buildPlan(student, termsInput, { complete }) {
     if (exitCourseId && remainingById.has(exitCourseId)) done.add(remainingById.get(exitCourseId).code);
 
     for (const t of planned) {
-      const limit = await termLimit(student, t);
+      const limit = await termLimit(student, data.term, t);
       let hours = 0;
       for (const c of t.courses) {
         hours += c.creditHours;
@@ -230,6 +245,12 @@ async function findMyPlan(planId, advisor) {
   return plan;
 }
 
+// ids of every active Coordinator (for notifications)
+async function coordinatorIds() {
+  const coordinators = await User.find({ role: ROLES.COORDINATOR, isActive: true }).select('_id');
+  return coordinators.map((c) => c._id);
+}
+
 const invalid = (res, issues) => res.status(400).json({ message: 'The graduation plan is not valid', issues });
 
 // ---------- planning info (helps the advisor build a plan) ----------
@@ -242,7 +263,11 @@ export const getPlanningInfo = async (req, res) => {
 
   const upcomingTerms = [];
   for (const t of data.upcoming) {
-    upcomingTerms.push({ ...t, creditHourLimit: await termLimit(student, t) });
+    upcomingTerms.push({
+      ...t,
+      semester: semesterInTerm(student, data.term, t),
+      creditHourLimit: await termLimit(student, data.term, t),
+    });
   }
   const failedIds = new Set(data.failedRemaining.map((c) => String(c._id)));
   const exitExam = await ExitExamRequest.findOne({ student: student._id }).sort({ createdAt: -1 });
@@ -381,6 +406,14 @@ export const submitPlan = async (req, res) => {
   );
   if (!submitted) throw new AppError('This plan can no longer be submitted', 409);
 
+  // Req 107: tell every Coordinator there is a plan to review
+  await notifyMany(await coordinatorIds(), {
+    title: 'Graduation plan submitted',
+    message: `A graduation plan for ${student.fullName} is waiting for your decision.`,
+    type: NOTIFICATION_TYPES.GRADUATION,
+    link: '/graduation',
+  });
+
   res.json({ message: 'Graduation plan submitted', plan: submitted });
 };
 
@@ -440,15 +473,12 @@ export const createExitExam = async (req, res) => {
   });
 
   // tell the coordinators there is something to decide
-  const coordinators = await User.find({ role: ROLES.COORDINATOR, isActive: true }).select('_id');
-  for (const c of coordinators) {
-    await notify(c._id, {
-      title: 'New exit-exam request',
-      message: `An advisor requested an exit exam for ${student.fullName}.`,
-      type: NOTIFICATION_TYPES.EXIT_EXAM,
-      link: '/graduation-plans',
-    });
-  }
+  await notifyMany(await coordinatorIds(), {
+    title: 'New exit-exam request',
+    message: `An advisor requested an exit exam for ${student.fullName}.`,
+    type: NOTIFICATION_TYPES.EXIT_EXAM,
+    link: '/graduation',
+  });
 
   res.status(201).json({ message: 'Exit-exam request submitted', request });
 };
@@ -506,13 +536,13 @@ export const decideExitExam = async (req, res) => {
     title: `Exit-exam request ${decision.toLowerCase()}`,
     message: `${text} Note: ${note}`,
     type: NOTIFICATION_TYPES.EXIT_EXAM,
-    link: '/graduation-plans',
+    link: '/graduation',
   });
   await notify(request.student, {
     title: `Your exit-exam request was ${decision.toLowerCase()}`,
     message: `Coordinator note: ${note}`,
     type: NOTIFICATION_TYPES.EXIT_EXAM,
-    link: '/graduation-plans',
+    link: '/graduation',
   });
 
   res.json({ message: `Exit-exam request ${decision.toLowerCase()}`, request });

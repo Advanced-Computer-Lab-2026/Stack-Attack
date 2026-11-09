@@ -57,6 +57,12 @@ async function expireOverdueRequests(term) {
     if (expired) {
       const student = await User.findById(request.requester);
       if (student) await setWorkflowStatus(student, 'Swap Expired');
+      await notify(request.requester, {
+        title: 'Your swap request expired',
+        message: 'The swap deadline passed before anyone completed your swap request.',
+        type: NOTIFICATION_TYPES.SWAP,
+        link: '/swaps',
+      });
     }
   }
 }
@@ -166,6 +172,12 @@ export const createSwapRequest = async (req, res) => {
     desiredGroupNumbers: desiredTemplates.map((t) => t.groupNumber).sort((a, b) => a - b),
   });
   await setWorkflowStatus(req.user, 'Swap Request Open');
+  await notify(req.user._id, {
+    title: 'Swap request opened',
+    message: `Your swap request from group ${myTemplate.groupNumber} is open. You will be notified when it is completed.`,
+    type: NOTIFICATION_TYPES.SWAP,
+    link: '/swaps',
+  });
 
   const { calendar, daysOff } = await buildCalendarView(mySchedule, term);
   res.status(201).json({
@@ -323,6 +335,14 @@ export const completeSwap = async (req, res) => {
     link: '/my-schedule',
   });
 
+  // and the student who completed it
+  await notify(req.user._id, {
+    title: 'Swap completed',
+    message: `You completed a swap request. You are now in group ${newGroupNumber}.`,
+    type: NOTIFICATION_TYPES.SWAP,
+    link: '/my-schedule',
+  });
+
   res.json({ message: 'Swap completed', newGroupNumber });
 };
 
@@ -380,5 +400,11 @@ export const withdrawSwapRequest = async (req, res) => {
   if (!withdrawn) throw new AppError('This request is no longer open', 409);
 
   await setWorkflowStatus(req.user, 'Swap Withdrawn');
+  await notify(req.user._id, {
+    title: 'Swap request withdrawn',
+    message: 'Your swap request was withdrawn.',
+    type: NOTIFICATION_TYPES.SWAP,
+    link: '/swaps',
+  });
   res.json({ message: 'Swap request withdrawn', request: formatRequest(withdrawn) });
 };
