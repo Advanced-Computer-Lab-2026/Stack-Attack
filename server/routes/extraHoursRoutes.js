@@ -7,6 +7,10 @@
 //           GET   /api/extra-hours/students/:studentId           the student's requests this term
 //           POST  /api/extra-hours/students/:studentId           body { courses: [{ courseId, hours }] }: an Advisor requests
 //   Req 96  PATCH /api/extra-hours/:requestId/withdraw           the requesting Advisor withdraws a pending request
+//   Req 84-86 GET /api/extra-hours                               every request (?search, advisor, decision,
+//                                                               settlementOption, settlementStatus) — Coordinator
+//             GET /api/extra-hours/filters                       the choices for the filter drop-downs
+//   Req 87  PATCH /api/extra-hours/:requestId/decision           body { decision, note }: approve or reject
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -19,9 +23,18 @@ import {
   listStudentRequests,
   createRequest,
   withdrawRequest,
+  listRequests,
+  getListFilters,
+  decideRequest,
 } from '../controllers/extraHoursController.js';
 
 const router = Router();
+
+// Req 84-87: Coordinators only
+const coordinator = [protect, requireRole(ROLES.COORDINATOR)];
+router.get('/', ...coordinator, asyncHandler(listRequests));
+router.get('/filters', ...coordinator, asyncHandler(getListFilters));
+router.patch('/:requestId/decision', ...coordinator, asyncHandler(decideRequest));
 
 // Advisor / Coordinator, for one advising student (an advisor removed from advising is refused)
 const staffForStudent = [

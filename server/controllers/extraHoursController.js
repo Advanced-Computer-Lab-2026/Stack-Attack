@@ -6,6 +6,10 @@
 // Req 83  an Advisor requests extra credit hours for an advising student: chooses the
 //         courses, the system works out the hours, the itemized cost and the eligibility checks
 // Req 96  the requesting Advisor withdraws a request before the Coordinator decides
+// Req 84  the Coordinator views every extra-hours request with its details
+// Req 85  ... searched by student ID
+// Req 86  ... filtered by requesting Advisor, decision, settlement option and settlement status
+// Req 87  the Coordinator approves or rejects a request with a response note
 //
 // Rules from the requirements sheet (Req 83):
 //  - Probation students cannot receive extra hours.
@@ -22,7 +26,8 @@ import Schedule from '../models/Schedule.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { notifyMany } from '../utils/notify.js';
+import mongoose from 'mongoose';
+import notify, { notifyMany } from '../utils/notify.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
 import { allowedHours, bachelorEligibility } from '../utils/creditHours.js';
 import {
@@ -32,6 +37,9 @@ import {
   EXTRA_HOURS_ABOVE_STANDARD,
   EXTRA_HOUR_PRICE,
   GRADUATING_WITHIN_YEAR_FROM_SEMESTER,
+  EXTRA_HOURS_DECISIONS,
+  SETTLEMENT_OPTIONS,
+  SETTLEMENT_STATUSES,
 } from '../utils/constants.js';
 
 const termName = (term) => `${term.season} ${term.academicYear}`;
@@ -176,6 +184,7 @@ async function requestableCourses(student, term, schedule) {
 // What every screen shows for one request
 async function requestResponse(request) {
   await request.populate([
+    { path: 'student', select: 'studentId fullName email' },
     { path: 'courses.course', select: 'code name' },
     { path: 'advisor', select: 'fullName email' },
     { path: 'decidedBy', select: 'fullName' },
@@ -183,7 +192,14 @@ async function requestResponse(request) {
   ]);
   return {
     _id: request._id,
-    student: request.student,
+    student: request.student
+      ? {
+          _id: request.student._id,
+          studentId: request.student.studentId,
+          fullName: request.student.fullName,
+          email: request.student.email,
+        }
+      : null,
     term: request.term ? termName(request.term) : null,
     advisor: request.advisor ? { _id: request.advisor._id, fullName: request.advisor.fullName } : null,
     courses: request.courses.map((c) => ({
@@ -348,6 +364,150 @@ export const withdrawRequest = async (req, res) => {
   // The schedule is back to being built, unless something else has moved it on since
   const student = await User.findById(request.student);
   if (student?.workflowStatus === 'Pending Approval') await setWorkflowStatus(student, 'Draft');
+
+  res.json(await requestResponse(request));
+};
+
+// ---------- Req 84-86: the Coordinator's list ----------
+
+const pickFrom = (value, allowed, name) => {
+  if (value === undefined || value === '') return null;
+  if (!allowed.includes(value)) throw new AppError(`Unknown ${name}: ${value}`, 400);
+  return value;
+};
+
+// GET /api/extra-hours
+//   ?search=55-2       part of the student ID (Req 85)
+//   &advisor=<id>      the requesting Advisor (Req 86)
+//   &decision=Pending  Pending / Approved / Rejected / Withdrawn
+//   &settlementOption=Pay now | Next installment
+//   &settlementStatus=Awaiting Payment Choice | Paid | ...
+// Every filter can be combined. Newest first.
+export const listRequests = async (req, res) => {
+  const filter = {};
+
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const students = await User.find({ role: ROLES.STUDENT, studentId: { $regex: escaped, $options: 'i' } }).select(
+      '_id'
+    );
+    filter.student = { $in: students.map((s) => s._id) };
+  }
+
+  if (req.query.advisor) {
+    if (!mongoose.isValidObjectId(req.query.advisor)) throw new AppError('Invalid advisor id', 400);
+    filter.advisor = req.query.advisor;
+  }
+  const decision = pickFrom(req.query.decision, EXTRA_HOURS_DECISIONS, 'decision');
+  const option = pickFrom(req.query.settlementOption, Object.values(SETTLEMENT_OPTIONS), 'settlement option');
+  const status = pickFrom(req.query.settlementStatus, SETTLEMENT_STATUSES, 'settlement status');
+  if (decision) filter.decision = decision;
+  if (option) filter.settlementOption = option;
+  if (status) filter.settlementStatus = status;
+
+  const requests = await ExtraHoursRequest.find(filter).sort({ createdAt: -1 });
+  res.json({ items: await Promise.all(requests.map(requestResponse)) });
+};
+
+// GET /api/extra-hours/filters — the choices for the filter drop-downs
+export const getListFilters = async (req, res) => {
+  const advisorIds = await ExtraHoursRequest.distinct('advisor');
+  const advisors = await User.find({ _id: { $in: advisorIds } })
+    .select('fullName')
+    .sort({ fullName: 1 });
+  res.json({
+    advisors: advisors.map((a) => ({ _id: a._id, fullName: a.fullName })),
+    decisions: EXTRA_HOURS_DECISIONS,
+    settlementOptions: Object.values(SETTLEMENT_OPTIONS),
+    settlementStatuses: SETTLEMENT_STATUSES,
+  });
+};
+
+// ---------- Req 87: the Coordinator's decision ----------
+
+// Approval confirms the rules and the cost again, with the student's record as it is now:
+// probation, the hour limits, and that every course is still requestable at the same price.
+async function recheckRequest(request, student, term) {
+  const limits = await eligibility(student, term); // this request is not approved yet, so not counted
+  if (limits.probation) return 'The student is now on probation and cannot receive extra hours';
+  if (request.requestedHours > limits.maxRequestable) {
+    return `Only ${limits.maxRequestable} more hours are allowed now, but ${request.requestedHours} were requested`;
+  }
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).select('courses');
+  if (!schedule) return 'The student no longer has an advising draft';
+  const available = new Map((await requestableCourses(student, term, schedule)).map((c) => [String(c.courseId), c]));
+  for (const item of request.courses) {
+    const now = available.get(String(item.course));
+    if (!now) return 'One of the requested courses can no longer be requested for this student';
+    if (now.pricePerHour !== item.pricePerHour) return 'The price of one of the courses has changed';
+  }
+  return null;
+}
+
+// PATCH /api/extra-hours/:requestId/decision      body { decision: 'Approved' | 'Rejected', note }
+// Approval makes the request wait for the student's payment choice (Req 90). It does
+// NOT add the hours or the courses to the schedule yet; payment or deferral does (Req 91, 92).
+export const decideRequest = async (req, res) => {
+  const { decision } = req.body;
+  const note = typeof req.body.note === 'string' ? req.body.note.trim() : '';
+  if (!['Approved', 'Rejected'].includes(decision)) throw new AppError('Decision must be Approved or Rejected', 400);
+  if (decision === 'Rejected' && !note) throw new AppError('Give a response note explaining the rejection', 400);
+  if (note.length > 1000) throw new AppError('The response note is too long (1000 characters at most)', 400);
+
+  const request = mongoose.isValidObjectId(req.params.requestId)
+    ? await ExtraHoursRequest.findById(req.params.requestId)
+    : null;
+  if (!request) throw new AppError('Extra-hours request not found', 404);
+  if (request.decision !== 'Pending') {
+    throw new AppError(`This request is already ${request.decision.toLowerCase()}`, 409);
+  }
+
+  const student = await User.findById(request.student);
+  const term = await Term.findById(request.term);
+  if (!student || !term) throw new AppError('The student or term of this request no longer exists', 409);
+
+  if (decision === 'Approved') {
+    const problem = await recheckRequest(request, student, term);
+    if (problem) throw new AppError(`Cannot approve: ${problem}. Reject it so the Advisor can send a new one.`, 409);
+  }
+
+  request.decision = decision;
+  request.responseNote = note;
+  request.decidedBy = req.user._id;
+  request.decidedAt = new Date();
+  request.history.push({ status: decision, note, by: req.user._id });
+  if (decision === 'Approved') {
+    request.settlementStatus = 'Awaiting Payment Choice';
+    request.history.push({ status: 'Awaiting Payment Choice', note: '', by: req.user._id });
+  }
+  await request.save();
+
+  if (decision === 'Approved') {
+    await setWorkflowStatus(student, 'Awaiting Payment Choice', 'Student must pay or defer the extra hours');
+  } else if (student.workflowStatus === 'Pending Approval') {
+    await setWorkflowStatus(student, 'Draft');
+  }
+
+  // Tell the requesting Advisor and the student
+  const outcome = decision === 'Approved' ? 'approved' : 'rejected';
+  await notify(request.advisor, {
+    title: `Extra hours ${outcome}`,
+    message: `The ${request.requestedHours}-hour request for ${student.fullName} (${student.studentId}) was ${outcome}.${
+      note ? ` Note: ${note}` : ''
+    }`,
+    type: NOTIFICATION_TYPES.EXTRA_HOURS,
+    link: `/advising/students/${student._id}`,
+  });
+  await notify(student._id, {
+    title: `Extra hours ${outcome}`,
+    message:
+      decision === 'Approved'
+        ? `${request.requestedHours} extra hours (${request.totalCost.toLocaleString()} EGP) were approved. Choose to pay now or add the amount to your next installment.`
+        : `Your extra-hours request was rejected.${note ? ` Note: ${note}` : ''}`,
+    type: NOTIFICATION_TYPES.EXTRA_HOURS,
+    link: '/my-extra-hours',
+  });
 
   res.json(await requestResponse(request));
 };
