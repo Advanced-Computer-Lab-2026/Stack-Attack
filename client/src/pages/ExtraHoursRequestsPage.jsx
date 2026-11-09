@@ -5,12 +5,14 @@
 //         eligibility checks, itemized cost, decision, settlement status and submission date
 // Req 85: search by student ID
 // Req 86: filter by requesting Advisor, decision, settlement option and settlement status
+// Req 95: the status and decision history of the selected request
 // Req 87: approve or reject a pending request with a response note. Approval only makes the
 //         request ready for the student to settle; it does not add the hours yet.
 
 import { useCallback, useEffect, useState } from 'react';
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
+import ExtraHoursHistory from '../components/ExtraHoursHistory';
 import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import {
@@ -135,6 +137,10 @@ function RequestDetails({ request, onDecided, onClose }) {
           </tbody>
         </table>
       </div>
+
+      {/* Req 95 */}
+      <h3 style={sectionHeading}>Status and decision history</h3>
+      <ExtraHoursHistory history={request.history} />
 
       {request.decision !== 'Pending' && request.responseNote && (
         <p>

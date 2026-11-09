@@ -207,6 +207,7 @@ async function requestResponse(request) {
     { path: 'advisor', select: 'fullName email' },
     { path: 'decidedBy', select: 'fullName' },
     { path: 'term', select: 'season academicYear' },
+    { path: 'history.by', select: 'fullName role' },
   ]);
   return {
     _id: request._id,
@@ -238,7 +239,13 @@ async function requestResponse(request) {
     decidedAt: request.decidedAt,
     settlementOption: request.settlementOption,
     settlementStatus: request.settlementStatus,
-    history: request.history,
+    // Req 95: every decision and settlement change, oldest first
+    history: request.history.map((h) => ({
+      status: h.status,
+      note: h.note,
+      by: h.by ? { fullName: h.by.fullName, role: h.by.role } : null,
+      at: h.at,
+    })),
     withdrawnAt: request.withdrawnAt,
     createdAt: request.createdAt,
   };
@@ -741,6 +748,81 @@ export const getMyPayment = async (req, res) => {
     : null;
   if (!payment) throw new AppError('Payment not found', 404);
   res.json({ payment: paymentResponse(payment) });
+};
+
+// ---------- Req 97: payment and deferred-charge history ----------
+// GET /api/extra-hours/me/payments
+// Every payment attempt and deferred charge, newest first, with its settlement option and status
+export const listMyPayments = async (req, res) => {
+  assertAdvisingStudent(req.user);
+  const payments = await Payment.find({ student: req.user._id })
+    .sort({ createdAt: -1 })
+    .populate({
+      path: 'request',
+      select: 'requestedHours courses term',
+      populate: [
+        { path: 'courses.course', select: 'code' },
+        { path: 'term', select: 'season academicYear' },
+      ],
+    });
+  res.json({
+    items: payments.map((p) => ({
+      ...paymentResponse(p),
+      request: p.request
+        ? {
+            _id: p.request._id,
+            requestedHours: p.request.requestedHours,
+            term: p.request.term ? termName(p.request.term) : null,
+            courses: p.request.courses.map((c) => c.course?.code).filter(Boolean),
+          }
+        : null,
+      refundedAt: p.refundedAt,
+      // Req 94: which document this record has
+      document: p.status === 'Paid' || p.status === 'Refunded' ? 'receipt' : p.status === 'Outstanding' ? 'deferral' : null,
+    })),
+  });
+};
+
+// ---------- Req 94: receipt or deferred-payment confirmation ----------
+// GET /api/extra-hours/me/payments/:paymentId/document
+// A paid (or later refunded) payment has a RECEIPT with its method and transaction reference.
+// An outstanding deferred charge has a DEFERRED-PAYMENT CONFIRMATION with the installment,
+// the amount due and the confirmation date; it is never called a paid receipt.
+export const getPaymentDocument = async (req, res) => {
+  assertAdvisingStudent(req.user);
+  const payment = mongoose.isValidObjectId(req.params.paymentId)
+    ? await Payment.findOne({ _id: req.params.paymentId, student: req.user._id })
+    : null;
+  if (!payment) throw new AppError('Payment not found', 404);
+
+  let kind = null;
+  if (payment.status === 'Paid' || payment.status === 'Refunded') kind = 'receipt';
+  else if (payment.status === 'Outstanding') kind = 'deferral';
+  if (!kind) throw new AppError(`A ${payment.status.toLowerCase()} payment has no receipt or confirmation`, 409);
+
+  const request = await ExtraHoursRequest.findById(payment.request);
+  const view = request ? await requestResponse(request) : null;
+
+  res.json({
+    kind,
+    title: kind === 'receipt' ? 'Payment receipt' : 'Deferred-payment confirmation',
+    student: { fullName: req.user.fullName, studentId: req.user.studentId, email: req.user.email },
+    term: view?.term ?? null,
+    courses: view?.courses ?? [],
+    requestedHours: view?.requestedHours ?? null,
+    amount: payment.amount,
+    status: payment.status,
+    // receipt only
+    method: kind === 'receipt' ? payment.method : null,
+    transactionReference: kind === 'receipt' ? payment.transactionReference : null,
+    paidAt: kind === 'receipt' ? payment.paidAt : null,
+    refundedAt: payment.refundedAt,
+    // confirmation only
+    installment: kind === 'deferral' ? payment.installment : null,
+    deferredChargeReference: kind === 'deferral' ? payment.deferredChargeReference : null,
+    amountDue: kind === 'deferral' ? payment.amount : null,
+    confirmedAt: kind === 'deferral' ? payment.createdAt : null,
+  });
 };
 
 // POST /api/extra-hours/me/payments/:paymentId/result      body { outcome: 'success' | 'failed' | 'cancelled' }

@@ -17,6 +17,9 @@
 //           GET   /api/extra-hours/me/payments/:paymentId        the checkout page's payment
 //           POST  /api/extra-hours/me/payments/:paymentId/result body { outcome }: success / failed / cancelled
 //   Req 92  POST  /api/extra-hours/me/:requestId/defer           add the amount to the next installment
+//   Req 97  GET   /api/extra-hours/me/payments                   payment and deferred-charge history
+//   Req 94  GET   /api/extra-hours/me/payments/:paymentId/document  receipt or deferred-payment confirmation
+//   Req 95  the `history` of every request (in all the responses above), for student, Advisor and Coordinator
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -38,6 +41,8 @@ import {
   getMyPayment,
   finishGatewayPayment,
   deferToInstallment,
+  listMyPayments,
+  getPaymentDocument,
 } from '../controllers/extraHoursController.js';
 
 const router = Router();
@@ -49,7 +54,9 @@ router.get('/me', ...student, asyncHandler(getMyExtraHours));
 router.post('/me/:requestId/wallet', ...student, asyncHandler(payWithWallet));
 router.post('/me/:requestId/gateway', ...student, asyncHandler(startGatewayPayment));
 router.post('/me/:requestId/defer', ...student, asyncHandler(deferToInstallment));
+router.get('/me/payments', ...student, asyncHandler(listMyPayments)); // Req 97
 router.get('/me/payments/:paymentId', ...student, asyncHandler(getMyPayment));
+router.get('/me/payments/:paymentId/document', ...student, asyncHandler(getPaymentDocument)); // Req 94
 router.post('/me/payments/:paymentId/result', ...student, asyncHandler(finishGatewayPayment));
 
 // Req 84-87: Coordinators only

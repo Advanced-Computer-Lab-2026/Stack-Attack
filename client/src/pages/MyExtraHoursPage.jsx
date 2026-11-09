@@ -9,20 +9,28 @@
 //         the hours are applied only after a successful payment
 // Req 92: confirm the next-installment deferral: an outstanding charge, hours applied at once
 // Req 93: retry a failed or cancelled gateway payment
+// Req 94: view and download a payment receipt or deferred-payment confirmation
+// Req 95: the status and decision history of each request
+// Req 97: the payment and deferred-charge history, with each record's settlement option and status
 
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
+import ExtraHoursHistory from '../components/ExtraHoursHistory';
 import { getErrorMessage } from '../services/api';
 import {
   getMyExtraHours,
   payExtraHoursWithWallet,
   startExtraHoursCheckout,
   deferExtraHours,
+  listMyPayments,
+  getPaymentDocument,
 } from '../services/extraHoursApi';
+import { downloadPaymentDocument, METHOD_LABEL } from '../lib/extraHoursPdf';
 
 const egp = (amount) => `${Number(amount ?? 0).toLocaleString()} EGP`;
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
+const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 
 const DECISION_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger' };
 const SETTLEMENT_BADGE = {
@@ -208,19 +216,146 @@ function RequestCard({ request, walletBalance, onDone }) {
           The extra hours and courses are already in your schedule.
         </p>
       )}
+
+      {/* Req 95 */}
+      <details style={{ marginTop: '1rem' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Status and decision history</summary>
+        <div style={{ marginTop: '0.5rem' }}>
+          <ExtraHoursHistory history={request.history} />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+const PAYMENT_BADGE = {
+  Paid: 'badge-success',
+  Outstanding: 'badge-primary',
+  Pending: 'badge-warning',
+  Failed: 'badge-danger',
+  Cancelled: 'badge-danger',
+  Refunded: '',
+};
+
+// Req 94: a receipt or deferred-payment confirmation, on the page and as a PDF
+function PaymentDocument({ data, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const receipt = data.kind === 'receipt';
+  const download = async () => {
+    setBusy(true);
+    try {
+      await downloadPaymentDocument(data);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card">
+      <div className="card-header">
+        <h2>{data.title}</h2>
+        <div className="row">
+          <Button loading={busy} onClick={download}>
+            Download PDF
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      </div>
+      {!receipt && (
+        <div className="alert alert-info">This is not a payment receipt: the amount has not been paid yet.</div>
+      )}
+      <dl className="details">
+        <div><dt>Student</dt><dd>{data.student.fullName} ({data.student.studentId})</dd></div>
+        <div><dt>Term</dt><dd>{data.term ?? '—'}</dd></div>
+        <div><dt>Courses</dt><dd>{data.courses.map((c) => `${c.code} (${c.hours} h)`).join(', ')}</dd></div>
+        {receipt ? (
+          <>
+            <div><dt>Amount paid</dt><dd>{egp(data.amount)}</dd></div>
+            <div><dt>Payment method</dt><dd>{METHOD_LABEL[data.method] ?? data.method}</dd></div>
+            <div><dt>Transaction reference</dt><dd>{data.transactionReference}</dd></div>
+            <div><dt>Paid on</dt><dd>{formatDateTime(data.paidAt)}</dd></div>
+            {data.refundedAt && <div><dt>Refunded on</dt><dd>{formatDateTime(data.refundedAt)}</dd></div>}
+          </>
+        ) : (
+          <>
+            <div><dt>Amount due</dt><dd>{egp(data.amountDue)}</dd></div>
+            <div><dt>Installment</dt><dd>{data.installment}</dd></div>
+            <div><dt>Deferred-charge reference</dt><dd>{data.deferredChargeReference}</dd></div>
+            <div><dt>Confirmed on</dt><dd>{formatDateTime(data.confirmedAt)}</dd></div>
+          </>
+        )}
+      </dl>
+    </div>
+  );
+}
+
+// Req 97: every payment attempt and deferred charge
+function PaymentHistory({ payments, onOpen, openingId }) {
+  return (
+    <div className="card">
+      <h2>Payment and deferred-charge history</h2>
+      {payments.length === 0 ? (
+        <p className="muted">No payments yet.</p>
+      ) : (
+        <div style={{ overflowX: 'auto' }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Courses</th>
+                <th>Amount</th>
+                <th>Settlement option</th>
+                <th>Method</th>
+                <th>Status</th>
+                <th>Reference</th>
+                <th aria-label="Document" />
+              </tr>
+            </thead>
+            <tbody>
+              {payments.map((p) => (
+                <tr key={p._id}>
+                  <td>{formatDate(p.createdAt)}</td>
+                  <td>{p.request?.courses.join(', ') ?? '—'}</td>
+                  <td>{egp(p.amount)}</td>
+                  <td>{p.settlementOption}</td>
+                  <td>{p.method ? METHOD_LABEL[p.method] : '—'}</td>
+                  <td>
+                    <span className={`badge ${PAYMENT_BADGE[p.status] ?? ''}`}>{p.status}</span>
+                    {p.installment && <div className="muted">{p.installment}</div>}
+                  </td>
+                  <td>{p.transactionReference ?? p.deferredChargeReference ?? '—'}</td>
+                  <td>
+                    {p.document && (
+                      <Button size="sm" variant="secondary" loading={openingId === p._id} onClick={() => onOpen(p._id)}>
+                        {p.document === 'receipt' ? 'Receipt' : 'Confirmation'}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
 
 export default function MyExtraHoursPage() {
   const [data, setData] = useState(null);
+  const [payments, setPayments] = useState([]);
+  const [paymentDoc, setPaymentDoc] = useState(null);
+  const [openingId, setOpeningId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   const load = useCallback(async () => {
     try {
-      setData(await getMyExtraHours());
+      const [mine, history] = await Promise.all([getMyExtraHours(), listMyPayments()]);
+      setData(mine);
+      setPayments(history.items);
       setError('');
     } catch (err) {
       setError(getErrorMessage(err));
@@ -236,6 +371,18 @@ export default function MyExtraHoursPage() {
   const handleDone = (message) => {
     setSuccess(message);
     load();
+  };
+
+  const openDocument = async (paymentId) => {
+    setOpeningId(paymentId);
+    try {
+      setPaymentDoc(await getPaymentDocument(paymentId));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setOpeningId(null);
+    }
   };
 
   const approved = data?.items.filter((r) => r.decision === 'Approved') ?? [];
@@ -258,6 +405,8 @@ export default function MyExtraHoursPage() {
       {loading && <span className="spinner" aria-label="Loading" />}
       {error && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
+
+      {paymentDoc && <PaymentDocument data={paymentDoc} onClose={() => setPaymentDoc(null)} />}
 
       {data && approved.length === 0 && others.length === 0 && (
         <div className="card">
@@ -304,6 +453,8 @@ export default function MyExtraHoursPage() {
           </div>
         </div>
       )}
+
+      {data && <PaymentHistory payments={payments} onOpen={openDocument} openingId={openingId} />}
     </>
   );
 }

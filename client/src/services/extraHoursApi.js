@@ -58,6 +58,14 @@ export const getMyPayment = (paymentId) => api.get(`/extra-hours/me/payments/${p
 export const finishCheckout = (paymentId, outcome) =>
   api.post(`/extra-hours/me/payments/${paymentId}/result`, { outcome }).then((r) => r.data);
 
+// Req 97: my payment and deferred-charge history.
+// returns { items: [{ ...payment, request: { requestedHours, term, courses }, document: 'receipt' | 'deferral' | null }] }
+export const listMyPayments = () => api.get('/extra-hours/me/payments').then((r) => r.data);
+
+// Req 94: the data for a receipt (paid) or deferred-payment confirmation (outstanding)
+export const getPaymentDocument = (paymentId) =>
+  api.get(`/extra-hours/me/payments/${paymentId}/document`).then((r) => r.data);
+
 // Req 96: the requesting Advisor withdraws a pending request
 export const withdrawExtraHoursRequest = (requestId) =>
   api.patch(`/extra-hours/${requestId}/withdraw`).then((r) => r.data);

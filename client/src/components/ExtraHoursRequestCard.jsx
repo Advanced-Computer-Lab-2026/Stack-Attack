@@ -6,10 +6,12 @@
 // Req 83: an Advisor chooses courses and the extra hours each one needs; the
 //         server checks the rules and works out the itemized cost.
 // Req 96: the requesting Advisor can withdraw a request while it is still Pending.
+// Req 95: each request's status and decision history ("History" button).
 // Coordinators see the same card read-only (they decide requests in Req 87).
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import Button from './Button';
+import ExtraHoursHistory from './ExtraHoursHistory';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import {
@@ -38,6 +40,7 @@ export default function ExtraHoursRequestCard({ studentId }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState(null);
+  const [historyId, setHistoryId] = useState(null); // the request whose history is open (Req 95)
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -235,7 +238,8 @@ export default function ExtraHoursRequestCard({ studentId }) {
             </thead>
             <tbody>
               {requests.map((r) => (
-                <tr key={r._id}>
+                <Fragment key={r._id}>
+                <tr>
                   <td>{formatDate(r.createdAt)}</td>
                   <td>{r.advisor?.fullName ?? '—'}</td>
                   <td>{r.courses.map((c) => `${c.code} (${c.hours} h)`).join(', ')}</td>
@@ -246,19 +250,38 @@ export default function ExtraHoursRequestCard({ studentId }) {
                     {r.settlementStatus && <div className="muted">{r.settlementStatus}</div>}
                   </td>
                   <td>
-                    {/* Req 96: only the requesting Advisor, only while Pending */}
-                    {isAdvisor && r.decision === 'Pending' && String(r.advisor?._id) === String(user.id) && (
+                    <div className="row" style={{ flexWrap: 'nowrap' }}>
+                      {/* Req 95 */}
                       <Button
-                        variant="secondary"
-                        loading={withdrawingId === r._id}
-                        disabled={withdrawingId !== null}
-                        onClick={() => withdraw(r._id)}
+                        variant="ghost"
+                        size="sm"
+                        aria-expanded={historyId === r._id}
+                        onClick={() => setHistoryId(historyId === r._id ? null : r._id)}
                       >
-                        Withdraw
+                        History
                       </Button>
-                    )}
+                      {/* Req 96: only the requesting Advisor, only while Pending */}
+                      {isAdvisor && r.decision === 'Pending' && String(r.advisor?._id) === String(user.id) && (
+                        <Button
+                          variant="secondary"
+                          loading={withdrawingId === r._id}
+                          disabled={withdrawingId !== null}
+                          onClick={() => withdraw(r._id)}
+                        >
+                          Withdraw
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
+                {historyId === r._id && (
+                  <tr>
+                    <td colSpan={7}>
+                      <ExtraHoursHistory history={r.history} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
