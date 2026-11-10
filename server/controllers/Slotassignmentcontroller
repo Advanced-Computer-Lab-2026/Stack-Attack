@@ -107,6 +107,10 @@ function assertNoClash(slot, others) {
   if (hit) throw new AppError(`${label(slot)} overlaps with ${label(hit)}`, 400);
 }
 
+// Matches the schedule only if nobody changed it since we read it. A schedule inserted by hand
+// (Compass, mongosh) may have no __v at all, so that case is matched too.
+const versionLock = (schedule) => (schedule.__v === undefined ? { __v: { $exists: false } } : { __v: schedule.__v });
+
 const toEntry = (offering, slot) => ({ offering: offering._id, course: offering.course, slotId: slot._id });
 
 // Takes a seat in every slot, all or nothing. Returns the slots it took (to give back on a later failure).
@@ -253,7 +257,7 @@ export const assignSlots = async (req, res) => {
   try {
     // Version lock: the update only matches if nobody changed this schedule since we read it.
     const updated = await Schedule.findOneAndUpdate(
-      { _id: schedule._id, status: { $in: EDITABLE_STATUSES }, __v: schedule.__v },
+      { _id: schedule._id, status: { $in: EDITABLE_STATUSES }, ...versionLock(schedule) },
       { $push: { entries: { $each: newSlots.map((s) => toEntry(offering, s)) } }, $inc: { __v: 1 } },
       { new: true }
     );
@@ -312,7 +316,7 @@ export const changeSlot = async (req, res) => {
   try {
     // ONE update replaces the old group's entries with the new group's, so the schedule is never half-changed
     const updated = await Schedule.findOneAndUpdate(
-      { _id: schedule._id, status: { $in: EDITABLE_STATUSES }, __v: schedule.__v },
+      { _id: schedule._id, status: { $in: EDITABLE_STATUSES }, ...versionLock(schedule) },
       [
         {
           $set: {

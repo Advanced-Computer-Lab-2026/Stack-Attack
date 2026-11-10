@@ -1,23 +1,35 @@
-// requestRoutes.js — /api/requests — slot changes, exit exams
-// Owner: Member 7 — Requests, Payments & Graduation
+// requestRoutes.js — /api/requests (already mounted in server.js)
+// Req 60, 64-69. If this file already contains other routes, copy only the lines you are missing.
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { protect, requireRole } from '../middleware/auth.js';
-import { protect, restrictTo } from '../middleware/auth.js';
+import { requireActiveAdvisor } from '../middleware/advisingAccess.js';
 import { ROLES } from '../utils/constants.js';
-import { createRemovalRequest, listRemovalRequests, getRemovalRequest, decideRemovalRequest } from '../controllers/requestController.js';
+import {
+  getBachelorProjectInfo,
+  addBachelorProject,
+  createRemovalRequest,
+  listRemovalRequests,
+  getRemovalRequest,
+  decideRemovalRequest,
+} from '../controllers/requestController.js';
 
-router.post('/mandatory-removals', protect, restrictTo(ROLES.ADVISOR), wrap(createRemovalRequest));
-router.get('/mandatory-removals', protect, restrictTo(ROLES.COORDINATOR), wrap(listRemovalRequests));
-router.get('/mandatory-removals/:id', protect, restrictTo(ROLES.COORDINATOR), wrap(getRemovalRequest));
-router.patch('/mandatory-removals/:id/decision', protect, restrictTo(ROLES.COORDINATOR), wrap(decideRemovalRequest));
 const router = Router();
 
-// TODO (see docs/SPRINT1.md):
-//   Sprint 2 (Req 40-48, 64-69, 108-109)
-//
-// Example:
-//   router.get('/', protect, requireRole('admin'), asyncHandler(listThings));
+// An advisor removed from the advising system is refused (Req 12)
+const advisor = [protect, requireRole(ROLES.ADVISOR), requireActiveAdvisor];
+const staff = [protect, requireRole(ROLES.ADVISOR, ROLES.COORDINATOR), requireActiveAdvisor];
+const coordinator = [protect, requireRole(ROLES.COORDINATOR)];
+
+// Req 60 — bachelor project
+router.get('/bachelor-projects/:studentId', ...staff, asyncHandler(getBachelorProjectInfo));
+router.post('/bachelor-projects', ...staff, asyncHandler(addBachelorProject));
+
+// Req 64-69 — mandatory-course removal requests
+router.post('/mandatory-removals', ...advisor, asyncHandler(createRemovalRequest)); // 64
+router.get('/mandatory-removals', ...coordinator, asyncHandler(listRemovalRequests)); // 65, 66, 67
+router.get('/mandatory-removals/:id', ...coordinator, asyncHandler(getRemovalRequest)); // 68
+router.patch('/mandatory-removals/:id/decision', ...coordinator, asyncHandler(decideRemovalRequest)); // 69
 
 export default router;
