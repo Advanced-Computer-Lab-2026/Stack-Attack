@@ -1,0 +1,27 @@
+// seats.js — take / give back ONE seat in a slot, atomically
+// Used by the advising slot assignment (Req 76, 77, 78). Reuse it for slot-change approval (Req 48).
+//
+// Why not `slot.assignedCount += 1; await offering.save()`?
+// That reads the count, adds 1 in JavaScript and writes the result back. Two requests at the same
+// moment both read 4, both write 5, and the last seat is sold twice. Here the database itself checks
+// "assignedCount < capacity" and adds 1 in ONE step, so only one of two simultaneous requests wins.
+
+import Offering from '../models/Offering.js';
+
+// Returns true if a seat was taken, false if the slot is full.
+// `slot` is the slot subdocument you already loaded (we only need its _id and capacity).
+export async function takeSeat(offeringId, slot) {
+  const result = await Offering.updateOne(
+    { _id: offeringId, slots: { $elemMatch: { _id: slot._id, assignedCount: { $lt: slot.capacity } } } },
+    { $inc: { 'slots.$.assignedCount': 1 } }
+  );
+  return result.modifiedCount === 1;
+}
+
+// Gives one seat back. Never goes below 0.
+export async function releaseSeat(offeringId, slotId) {
+  await Offering.updateOne(
+    { _id: offeringId, slots: { $elemMatch: { _id: slotId, assignedCount: { $gt: 0 } } } },
+    { $inc: { 'slots.$.assignedCount': -1 } }
+  );
+}

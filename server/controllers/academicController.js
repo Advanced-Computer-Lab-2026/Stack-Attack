@@ -11,8 +11,10 @@
 
 import AcademicRecord from '../models/AcademicRecord.js';
 import Course from '../models/Course.js';
+import Term from '../models/Term.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { RECORD_TERMS } from '../utils/constants.js';
+import { getApprovedRemovalCourseIds } from '../utils/mandatoryRemovals.js';
 
 const COURSE_FIELDS = 'code name creditHours courseType prerequisites offeringSeason recommendedSemester';
 
@@ -150,10 +152,14 @@ export const getTranscript = async (req, res) => {
 
 // GET /api/academic/mandatory-courses/:studentId   (advisors and coordinators)
 // A course is a mandatory candidate if it was failed or unattended and has not been
-// passed since. (Approved removals come in Sprint 2.)
+// passed since — unless the coordinator approved its removal for the current term (Req 69).
 export const getMandatoryCourses = async (req, res) => {
   const student = req.targetStudent;
   const records = await loadRecords(student);
+
+  // Courses whose mandatory status was lifted by an approved removal request (Req 64-69)
+  const term = await Term.findOne({ isCurrent: true });
+  const removed = new Set(term ? (await getApprovedRemovalCourseIds(student._id, term._id)).map(String) : []);
 
   const byCourse = new Map();
   for (const r of records) {
@@ -167,6 +173,7 @@ export const getMandatoryCourses = async (req, res) => {
     if (attempts.some((a) => a.status === 'passed')) continue;
     const failedAttempts = attempts.filter((a) => a.status === 'failed' || a.status === 'unattended');
     if (failedAttempts.length === 0) continue;
+    if (removed.has(String(course._id))) continue; // removal approved for this term
 
     const last = failedAttempts[failedAttempts.length - 1]; // records are sorted oldest → newest
     items.push({

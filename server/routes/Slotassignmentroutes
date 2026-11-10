@@ -1,0 +1,30 @@
+// slotAssignmentRoutes.js — Req 75-78
+// Mount in server.js, next to the advisingRoutes line:
+//   import slotAssignmentRoutes from './routes/slotAssignmentRoutes.js';
+//   app.use('/api/advising-schedules', slotAssignmentRoutes);
+
+import { Router } from 'express';
+import asyncHandler from '../utils/asyncHandler.js';
+import { protect, requireRole } from '../middleware/auth.js';
+import { requireActiveAdvisor } from '../middleware/advisingAccess.js';
+import { ROLES } from '../utils/constants.js';
+import {
+  getOfferingSlots,
+  getCourseSlots,
+  assignSlots,
+  changeSlot,
+  removeSlot,
+} from '../controllers/slotAssignmentController.js';
+
+const router = Router();
+
+// Advisor / Coordinator. An advisor removed from the advising system is refused.
+const staff = [protect, requireRole(ROLES.ADVISOR, ROLES.COORDINATOR), requireActiveAdvisor];
+
+router.get('/offerings/:offeringId/slots', ...staff, asyncHandler(getOfferingSlots)); // Req 75
+router.get('/courses/:courseId/slots', ...staff, asyncHandler(getCourseSlots)); // Req 75, starting from a course
+router.post('/students/:studentId/slots', ...staff, asyncHandler(assignSlots)); // Req 76
+router.put('/students/:studentId/slots', ...staff, asyncHandler(changeSlot)); // Req 77
+router.delete('/students/:studentId/slots/:offeringId/:slotId', ...staff, asyncHandler(removeSlot)); // Req 78
+
+export default router;

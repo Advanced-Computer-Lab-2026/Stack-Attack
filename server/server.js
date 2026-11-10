@@ -27,11 +27,13 @@ import graduationRoutes from './routes/graduationRoutes.js';
 import academicRoutes from './routes/academicRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
-
+ import slotAssignmentRoutes from './routes/slotAssignmentRoutes.js';
+app.use('/api/advising-schedules', slotAssignmentRoutes); 
 const app = express();
 
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
-app.use(express.json({ limit: '2mb' }));
+
+   app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+   app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
