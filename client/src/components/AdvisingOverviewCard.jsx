@@ -1,0 +1,121 @@
+// AdvisingOverviewCard.jsx — an advising student's credit-hour allowance and bachelor-project eligibility
+// Owner: Member 3 — Extra hours & payments
+//
+//   <AdvisingOverviewCard studentId={id} />      (id = the student's _id)
+//
+// Req 59: advisors, coordinators and admins see the advising reason, the
+// system-calculated credit-hour allowance, the schedule status and whether the
+// student may take the bachelor project. Everything is calculated by the server;
+// nothing here can be edited.
+
+import { useEffect, useState } from 'react';
+import { getErrorMessage } from '../services/api';
+import { getAdvisingOverview } from '../services/extraHoursApi';
+
+const courseList = (courses) => courses.map((c) => c.code).join(', ');
+
+export default function AdvisingOverviewCard({ studentId }) {
+  const [overview, setOverview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    getAdvisingOverview(studentId)
+      .then((data) => {
+        if (!cancelled) {
+          setOverview(data);
+          setError('');
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId]);
+
+  const hours = overview?.creditHours;
+  const project = overview?.bachelorProject;
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <h2>Advising overview</h2>
+        {overview?.term && <span className="muted">{overview.term.name}</span>}
+      </div>
+
+      {loading && <span className="spinner" aria-label="Loading" />}
+      {error && <div className="alert alert-error">{error}</div>}
+
+      {overview && (
+        <>
+          <dl className="details">
+            <div>
+              <dt>Advising reason</dt>
+              <dd>{overview.advisingReason || '—'}</dd>
+            </div>
+            <div>
+              <dt>Schedule status</dt>
+              <dd>
+                <span className="badge badge-primary">{overview.workflowStatus}</span>
+                {overview.blockingStep && <div className="muted">{overview.blockingStep}</div>}
+              </dd>
+            </div>
+            <div>
+              <dt>Standard allowance</dt>
+              <dd>
+                {hours.standard} hours <span className="muted">(semester {hours.semester})</span>
+              </dd>
+            </div>
+            <div>
+              <dt>Credit-hour allowance</dt>
+              <dd>
+                <strong>{hours.allowed} hours</strong>
+                {hours.probation && <div className="muted">25% less on probation, rounded up</div>}
+              </dd>
+            </div>
+            <div>
+              <dt>Approved extra hours</dt>
+              <dd>
+                {hours.extra} hours
+                {!hours.canRequestExtra && <div className="muted">Probation students cannot receive extra hours</div>}
+              </dd>
+            </div>
+            <div>
+              <dt>Total usable hours</dt>
+              <dd>{hours.total} hours</dd>
+            </div>
+          </dl>
+
+          <h3 style={{ margin: '1.25rem 0 0.5rem' }}>Bachelor project</h3>
+          <p style={{ margin: '0 0 0.5rem' }}>
+            <span className={`badge ${project.eligible ? 'badge-success' : 'badge-danger'}`}>
+              {project.eligible ? 'Eligible' : 'Not eligible'}
+            </span>{' '}
+            {project.reason}
+          </p>
+          <dl className="details">
+            <div>
+              <dt>English courses (incl. RPW)</dt>
+              <dd>{project.englishComplete ? 'Complete' : `Missing ${courseList(project.missingEnglish)}`}</dd>
+            </div>
+            <div>
+              <dt>Failed semester 1-6 courses</dt>
+              <dd>{project.failedCourses.length ? courseList(project.failedCourses) : 'None'}</dd>
+            </div>
+            <div>
+              <dt>Other semester 1-6 courses left</dt>
+              <dd>{project.notTakenCourses.length ? courseList(project.notTakenCourses) : 'None'}</dd>
+            </div>
+          </dl>
+        </>
+      )}
+    </div>
+  );
+}

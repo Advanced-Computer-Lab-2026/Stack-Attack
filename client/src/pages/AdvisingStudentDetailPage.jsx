@@ -3,6 +3,7 @@
 //
 // Req 53: the advising details of the student chosen in the advising list
 // Req 58: the student's scheduling preferences (StudentPreferencesCard)
+// Req 59: credit-hour allowance and bachelor-project eligibility (AdvisingOverviewCard)
 // Req 62: create the student's advising draft (AdvisingDraftCard), with the preferences shown below it
 // Academic history, transcript and mandatory courses (Req 54-56, 61) are Member 1's
 // pages; the "Academic history" button opens them.
@@ -11,6 +12,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
 import AdvisingDraftCard from '../components/AdvisingDraftCard';
+import AdvisingOverviewCard from '../components/AdvisingOverviewCard';
+import ExtraHoursRequestCard from '../components/ExtraHoursRequestCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import StudentScheduleCard from '../components/StudentScheduleCard';
 import { getErrorMessage } from '../services/api';
@@ -147,9 +150,15 @@ export default function AdvisingStudentDetailPage() {
         </div>
       </div>
 
+      {/* Req 59: credit-hour allowance and bachelor-project eligibility */}
+      <AdvisingOverviewCard studentId={student._id} />
+
       {/* Req 62: the advising draft, with the student's preferences right below it */}
       <AdvisingDraftCard studentId={student._id} onCreated={handleDraftCreated} />
       <StudentPreferencesCard studentId={student._id} />
+
+      {/* Req 83, 96: extra credit hours for this student */}
+      <ExtraHoursRequestCard studentId={student._id} />
 
       {/* Req 31: advisors and coordinators see the student's schedule */}
       <StudentScheduleCard studentId={student._id} />

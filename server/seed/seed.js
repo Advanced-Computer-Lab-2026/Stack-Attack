@@ -34,7 +34,7 @@ import GraduationPlan from '../models/GraduationPlan.js';
 import ExitExamRequest from '../models/ExitExamRequest.js';
 import { slotsClash } from '../models/Slot.js';
 import { DAYS, SLOT_TIMES } from '../utils/constants.js';
-import { initialWorkflowStatus } from '../utils/workflow.js';
+import { initialWorkflowStatus, setWorkflowStatus } from '../utils/workflow.js';
 import { staff, advisingStudents, normalStudents, electives, humaSemesters } from './data/people.js';
 
 export const SEED_PASSWORD = 'Password123!';
@@ -522,6 +522,108 @@ async function seedNotifications(users) {
   return docs.length;
 }
 
+// Req 43-46: three advising students already have an advising schedule that is
+// 'Ready for Student Review' and have sent slot-change requests (as Req 40 does),
+// so the Advisor / Coordinator request lists have data. Salma belongs to
+// advisor A1 (Dina), Youssef and Nour to A2 (Sherif). The other advising
+// students keep no schedule, so advising drafts (Req 62) can still be created.
+async function seedSlotChangeRequests(term, offerings, advisingDocs) {
+  const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+  const plans = [
+    {
+      studentId: '53-11871', // Salma — advisor A1
+      requests: [
+        { course: 0, type: 'tutorial', status: 'Pending', days: 2, note: 'I work on Saturday mornings. Any Sunday tutorial group, please.' },
+        { course: 1, type: 'lab', status: 'Rejected', days: 6, note: 'Group 3 lab if possible.', response: 'No other lab group fits your schedule without a clash.' },
+      ],
+    },
+    {
+      studentId: '55-20417', // Youssef — advisor A2
+      requests: [
+        { course: 0, type: 'lecture', status: 'Pending', days: 1, note: 'The other lecture group finishes earlier on my long day.' },
+        { course: 1, type: 'tutorial', status: 'Approved', days: 8, note: 'Any later tutorial group.', response: 'Moved you to another tutorial group.' },
+        { course: 2, type: 'lab', status: 'Withdrawn', days: 4, note: 'Lab clashes with my part-time job.' },
+      ],
+    },
+    {
+      studentId: '55-21903', // Nour — advisor A2
+      requests: [
+        { course: 0, type: 'tutorial', status: 'Pending', days: 3, note: 'Prefer a tutorial right after the lecture.' },
+      ],
+    },
+  ];
+
+  let count = 0;
+  for (const plan of plans) {
+    const student = advisingDocs.find((s) => s.studentId === plan.studentId);
+    if (!student?.advisor) continue;
+
+    // Courses offered to this student's major + semester, one group of each slot type, no clashes
+    const theirs = offerings
+      .filter((o) => o.isPublished && o.eligibleGroups.some((g) => g.major === student.major && g.semester === student.currentSemester))
+      .slice(0, 3);
+    const chosen = []; // slots in the schedule
+    const courses = [];
+    for (const off of theirs) {
+      for (const type of ['lecture', 'tutorial', 'lab']) {
+        const groups = [...new Set(off.slots.filter((s) => s.type === type).map((s) => s.groupNumber))];
+        for (const g of groups) {
+          const slots = off.slots.filter((s) => s.type === type && s.groupNumber === g);
+          if (slots.every((s) => chosen.every((c) => !slotsClash(s, c.slot)))) {
+            slots.forEach((slot) => chosen.push({ offering: off, slot }));
+            break;
+          }
+        }
+      }
+      courses.push({ course: off.course, offering: off._id });
+    }
+    if (!chosen.length) continue;
+
+    const schedule = await Schedule.create({
+      student: student._id, term: term._id, kind: 'advising', status: 'Ready for Student Review',
+      advisor: student.advisor, courses, readyForReviewAt: daysAgo(10),
+      entries: chosen.map((c) => ({ offering: c.offering._id, course: c.offering.course, slotId: c.slot._id })),
+    });
+
+    const docs = [];
+    for (const r of plan.requests) {
+      const off = theirs[r.course] || theirs[0];
+      const current = chosen.find((c) => c.offering === off && c.slot.type === r.type)
+        || chosen.find((c) => c.offering === off) || chosen[0];
+      const other = current.offering.slots.find((s) => s.type === current.slot.type && s.groupNumber !== current.slot.groupNumber);
+      const doc = {
+        student: student._id, advisor: student.advisor, schedule: schedule._id, term: term._id,
+        course: current.offering.course, offering: current.offering._id,
+        componentType: current.slot.type, currentSlotId: current.slot._id,
+        preferenceNote: r.note, status: r.status, createdAt: daysAgo(r.days),
+      };
+      if (r.status === 'Approved' || r.status === 'Rejected') {
+        Object.assign(doc, { responseNote: r.response, respondedBy: student.advisor, respondedAt: daysAgo(r.days - 1) });
+      }
+      if (r.status === 'Approved' && other) {
+        doc.approvedSlotId = other._id;
+        // the approved change is already in the schedule
+        const entry = schedule.entries.find((e) => String(e.slotId) === String(current.slot._id));
+        entry.slotId = other._id;
+        current.slot = other;
+      }
+      if (r.status === 'Withdrawn') doc.withdrawnAt = daysAgo(r.days - 1);
+      docs.push(doc);
+    }
+    await schedule.save();
+    await SlotChangeRequest.insertMany(docs);
+    count += docs.length;
+
+    // seats taken by the schedule's slots
+    for (const c of chosen) {
+      await Offering.updateOne({ _id: c.offering._id, 'slots._id': c.slot._id }, { $inc: { 'slots.$.assignedCount': 1 } });
+    }
+    const pending = plan.requests.some((r) => r.status === 'Pending');
+    await setWorkflowStatus(student, pending ? 'Change Request Pending' : 'Ready for Student Review');
+  }
+  return count;
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -549,6 +651,7 @@ async function main() {
   const groups = await seedGroups(terms.current, offerings, normalDocs);
   await seedWallets(advisingDocs);
   await seedPreferences(advisingDocs, terms.current);
+  const slotChangeCount = await seedSlotChangeRequests(terms.current, offerings, advisingDocs);
   const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
 
   console.log(`
@@ -562,6 +665,7 @@ Done.
   Staff:           ${staffDocs.length}
   Students:        ${advisingDocs.length} advising + ${normalDocs.length} normal
   Academic records:${recordCount}
+  Slot changes:    ${slotChangeCount} requests from 3 advising students (Req 43-46)
   Notifications:   ${notificationCount}
 
 Log in with any of these (password for all: ${SEED_PASSWORD})`);
