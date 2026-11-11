@@ -37,14 +37,13 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import notify, { notifyMany } from '../utils/notify.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
-import { allowedHours, bachelorEligibility } from '../utils/creditHours.js';
+import { allowedHours, bachelorEligibility, graduatingWithinYear } from '../utils/creditHours.js';
 import {
   ROLES,
   NOTIFICATION_TYPES,
   MAX_TOTAL_CREDIT_HOURS,
   EXTRA_HOURS_ABOVE_STANDARD,
   EXTRA_HOUR_PRICE,
-  GRADUATING_WITHIN_YEAR_FROM_SEMESTER,
   EXTRA_HOURS_DECISIONS,
   SETTLEMENT_OPTIONS,
   SETTLEMENT_STATUSES,
@@ -152,13 +151,13 @@ export const getAdvisingOverview = async (req, res) => {
 
 // ---------- Req 83: what an extra-hours request may contain ----------
 
-const graduatingWithinYear = (student) => student.currentSemester >= GRADUATING_WITHIN_YEAR_FROM_SEMESTER;
-
 // The limits for a new request this term
 async function eligibility(student, term) {
   const base = allowedHours(student); // standard, allowed, probation
   const reserved = await reservedExtraHours(student, term);
-  const withinYear = graduatingWithinYear(student);
+  // Decided from the graduation plan, or else the remaining hours (utils/creditHours.js)
+  const graduation = await graduatingWithinYear(student, term);
+  const withinYear = graduation.value;
   const maxTotal = withinYear
     ? MAX_TOTAL_CREDIT_HOURS
     : Math.min(MAX_TOTAL_CREDIT_HOURS, base.standard + EXTRA_HOURS_ABOVE_STANDARD);
@@ -172,6 +171,7 @@ async function eligibility(student, term) {
     ...base,
     currentExtra: reserved,
     graduatingWithinYear: withinYear,
+    graduationBasis: graduation.detail, // why: the plan, or the remaining hours
     maxTotal,
     maxRequestable,
     canRequest: !blockedReason,
@@ -376,6 +376,7 @@ export const createRequest = async (req, res) => {
       currentHours: limits.allowed + limits.currentExtra,
       isProbation: limits.probation,
       graduatingWithinYear: limits.graduatingWithinYear,
+      graduationBasis: limits.graduationBasis,
     },
     history: [{ status: 'Pending', note: 'Requested by the Advisor', by: req.user._id }],
   });
@@ -505,7 +506,8 @@ export const decideRequest = async (req, res) => {
   const { decision } = req.body;
   const note = typeof req.body.note === 'string' ? req.body.note.trim() : '';
   if (!['Approved', 'Rejected'].includes(decision)) throw new AppError('Decision must be Approved or Rejected', 400);
-  if (decision === 'Rejected' && !note) throw new AppError('Give a response note explaining the rejection', 400);
+  // Req 87: "approve or reject ... and provide a response note", so both need one
+  if (!note) throw new AppError('Give a response note for the Advisor and the student', 400);
   if (note.length > 1000) throw new AppError('The response note is too long (1000 characters at most)', 400);
 
   const request = mongoose.isValidObjectId(req.params.requestId)
@@ -600,9 +602,47 @@ async function assertSettleable(request) {
   if (request.hoursApplied || !SETTLEABLE.includes(request.settlementStatus) || (await isReversed(request))) {
     throw new AppError(`This request is already ${String(request.settlementStatus).toLowerCase()}`, 409);
   }
-  if (await Payment.exists({ request: request._id, status: 'Pending' })) {
+  if (request.settlementLock === 'gateway') {
     throw new AppError('A gateway checkout for this request is still open. Finish or cancel it first.', 409);
   }
+}
+
+// A wallet or deferral claim lasts milliseconds; one older than this was left by a crash
+const LOCK_STALE_MS = 2 * 60 * 1000;
+
+// Claims the request for one settlement in a SINGLE atomic update, before any money moves.
+// Only one caller can win: the update matches only while the request is still unsettled and
+// unclaimed, so a second click, or wallet + defer at the same moment, gets a 409 instead of
+// charging twice. Returns the claimed request; call releaseClaim() if the settlement fails.
+async function claimForSettlement(req, kind) {
+  const request = await loadOwnRequest(req);
+  await assertSettleable(request); // clear messages for the usual cases, and the Req 102 reversal check
+  const now = new Date();
+  const claimed = await ExtraHoursRequest.findOneAndUpdate(
+    {
+      _id: request._id,
+      student: req.user._id,
+      decision: 'Approved',
+      hoursApplied: false,
+      settlementStatus: { $in: SETTLEABLE },
+      $or: [
+        { settlementLock: null }, // also matches requests saved before this field existed
+        { settlementLock: { $in: ['wallet', 'defer'] }, settlementLockedAt: { $lt: new Date(now - LOCK_STALE_MS) } },
+      ],
+    },
+    { $set: { settlementLock: kind, settlementLockedAt: now } },
+    { new: true }
+  );
+  if (!claimed) throw new AppError('Another payment for this request is already in progress. Refresh the page.', 409);
+  return claimed;
+}
+
+// Gives the request back when a claimed settlement did not go through
+async function releaseClaim(request, kind) {
+  await ExtraHoursRequest.updateOne(
+    { _id: request._id, settlementLock: kind },
+    { $set: { settlementLock: null, settlementLockedAt: null } }
+  );
 }
 
 // After payment or deferral: the hours count (Req 73 reads hoursApplied) and the courses
@@ -679,6 +719,7 @@ export const getMyExtraHours = async (req, res) => {
         r.decision === 'Approved' &&
         !r.hoursApplied &&
         SETTLEABLE.includes(r.settlementStatus) &&
+        !r.settlementLock &&
         !reqPayments.some((p) => p.status === 'Pending') &&
         !(await isReversed(r)),
       openCheckout: reqPayments.find((p) => p.status === 'Pending')?._id ?? null,
@@ -691,16 +732,17 @@ export const getMyExtraHours = async (req, res) => {
 // POST /api/extra-hours/me/:requestId/wallet
 // Req 91: pay now from the wallet. Needs the whole amount (no split payments).
 export const payWithWallet = async (req, res) => {
-  const request = await loadOwnRequest(req);
-  await assertSettleable(request);
+  // 1. Claim the request (only one settlement can win), 2. then take the money
+  const request = await claimForSettlement(req, 'wallet');
 
-  // Take the money only if the balance is enough, in one step (two clicks cannot pay twice)
+  // Take the money only if the balance is enough, in one step
   const student = await User.findOneAndUpdate(
     { _id: req.user._id, walletBalance: { $gte: request.totalCost } },
     { $inc: { walletBalance: -request.totalCost } },
     { new: true }
   );
   if (!student) {
+    await releaseClaim(request, 'wallet');
     throw new AppError(
       `Your wallet balance (${(req.user.walletBalance ?? 0).toLocaleString()} EGP) is less than ${request.totalCost.toLocaleString()} EGP`,
       400
@@ -729,6 +771,8 @@ export const payWithWallet = async (req, res) => {
 
   request.settlementOption = SETTLEMENT_OPTIONS.PAY_NOW;
   request.settlementStatus = 'Paid';
+  request.settlementLock = null; // settled for good: hoursApplied now keeps every other claim out
+  request.settlementLockedAt = null;
   request.history.push({ status: 'Paid', note: `Wallet ${payment.transactionReference}`, by: student._id });
   await applyHours(request, student);
   await request.save();
@@ -741,18 +785,24 @@ export const payWithWallet = async (req, res) => {
 // Req 91, 93: start a checkout on the sandbox gateway (a retry is just a new checkout).
 // Returns the Payment; the client opens the sandbox checkout page for it.
 export const startGatewayPayment = async (req, res) => {
-  const request = await loadOwnRequest(req);
-  await assertSettleable(request);
+  // The claim stays on the request while the checkout is open (released by its result)
+  const request = await claimForSettlement(req, 'gateway');
 
-  const payment = await Payment.create({
-    student: req.user._id,
-    request: request._id,
-    amount: request.totalCost,
-    settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
-    method: 'gateway',
-    status: 'Pending',
-    transactionReference: newReference('SBX'), // the gateway's own reference; no card data is ever stored
-  });
+  let payment;
+  try {
+    payment = await Payment.create({
+      student: req.user._id,
+      request: request._id,
+      amount: request.totalCost,
+      settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+      method: 'gateway',
+      status: 'Pending',
+      transactionReference: newReference('SBX'), // the gateway's own reference; no card data is ever stored
+    });
+  } catch (err) {
+    await releaseClaim(request, 'gateway');
+    throw err;
+  }
   request.settlementOption = SETTLEMENT_OPTIONS.PAY_NOW;
   await request.save();
 
@@ -868,6 +918,9 @@ export const finishGatewayPayment = async (req, res) => {
 
   const request = await ExtraHoursRequest.findById(payment.request);
   request.settlementStatus = status;
+  // The checkout is over: release the claim (after a failure or cancel the student may retry, Req 93)
+  request.settlementLock = null;
+  request.settlementLockedAt = null;
   request.history.push({ status, note: `Gateway ${payment.transactionReference}`, by: req.user._id });
   if (status === 'Paid') await applyHours(request, req.user);
   await request.save();
@@ -880,23 +933,31 @@ export const finishGatewayPayment = async (req, res) => {
 // Req 92: add the amount to the next university installment. Creates an outstanding
 // deferred charge and activates the hours and courses at once. Nothing is charged now.
 export const deferToInstallment = async (req, res) => {
-  const request = await loadOwnRequest(req);
-  await assertSettleable(request);
+  // Claimed first, so a wallet payment at the same moment cannot also go through
+  const request = await claimForSettlement(req, 'defer');
   const term = await Term.findById(request.term);
 
-  const payment = await Payment.create({
-    student: req.user._id,
-    request: request._id,
-    amount: request.totalCost,
-    settlementOption: SETTLEMENT_OPTIONS.DEFER,
-    method: null,
-    status: 'Outstanding',
-    deferredChargeReference: newReference('DEF'),
-    installment: term ? nextInstallment(term) : 'Next installment',
-  });
+  let payment;
+  try {
+    payment = await Payment.create({
+      student: req.user._id,
+      request: request._id,
+      amount: request.totalCost,
+      settlementOption: SETTLEMENT_OPTIONS.DEFER,
+      method: null,
+      status: 'Outstanding',
+      deferredChargeReference: newReference('DEF'),
+      installment: term ? nextInstallment(term) : 'Next installment',
+    });
+  } catch (err) {
+    await releaseClaim(request, 'defer');
+    throw err;
+  }
 
   request.settlementOption = SETTLEMENT_OPTIONS.DEFER;
   request.settlementStatus = 'Deferred to Next Installment';
+  request.settlementLock = null; // settled for good: hoursApplied now keeps every other claim out
+  request.settlementLockedAt = null;
   request.history.push({
     status: 'Deferred to Next Installment',
     note: `${payment.installment} (${payment.deferredChargeReference})`,

@@ -14,7 +14,9 @@
 
 import Course from '../models/Course.js';
 import AcademicRecord from '../models/AcademicRecord.js';
+import GraduationPlan from '../models/GraduationPlan.js';
 import {
+  TERM_SEASONS,
   standardAllowance,
   PROBATION_HOUR_REDUCTION,
   ENGLISH_COURSE_CODES,
@@ -29,11 +31,68 @@ const semesterFor = (course, major) => SEMESTER_BY_MAJOR_OVERRIDES[course.code]?
 export const isProbation = (student) => Boolean(student.academicStanding?.toLowerCase().includes('probation'));
 
 // { standard, allowed, probation }. `allowed` already has the probation cut applied.
-export function allowedHours(student) {
-  const standard = standardAllowance(student.currentSemester);
+// `semester` defaults to the student's current one (a later one is used for next term's capacity).
+export function allowedHours(student, semester = student.currentSemester) {
+  const standard = standardAllowance(semester);
   const probation = isProbation(student);
   const allowed = probation ? Math.min(standard, Math.ceil(standard * (1 - PROBATION_HOUR_REDUCTION))) : standard;
   return { standard, allowed, probation };
+}
+
+// The current term and the two after it: what "within one year" covers.
+// Winter 2026/2027 -> Winter 2026/2027, Spring 2026/2027, Summer 2026/2027.
+function termsWithinYear(term) {
+  const list = [{ season: term.season, academicYear: term.academicYear }];
+  let index = TERM_SEASONS.indexOf(term.season);
+  let [start, end] = term.academicYear.split('/').map(Number);
+  for (let i = 0; i < 2; i += 1) {
+    index += 1;
+    if (index === TERM_SEASONS.length) {
+      index = 0; // after Summer a new academic year starts with Winter
+      start += 1;
+      end += 1;
+    }
+    list.push({ season: TERM_SEASONS[index], academicYear: `${start}/${end}` });
+  }
+  return list;
+}
+
+// Req 83: whether the student graduates within one year, decided from their real record:
+//  1. A submitted or accepted graduation plan (Req 103-107) places every remaining course in a
+//     term, so it decides: within a year if its last planned term is in the window above.
+//  2. Without one, an estimate: the remaining curriculum hours (non-elective courses not passed
+//     and not being taken, counted like the graduation planner does) fit in this term's
+//     allowance plus the next term's.
+// Returns { value, basis, detail } so the Advisor and Coordinator can see why.
+export async function graduatingWithinYear(student, term) {
+  const window = termsWithinYear(term);
+  const inWindow = (t) => window.some((w) => w.season === t.season && w.academicYear === t.academicYear);
+
+  const plan = await GraduationPlan.findOne({ student: student._id, status: { $in: ['Submitted', 'Accepted'] } })
+    .sort({ updatedAt: -1 })
+    .select('status terms');
+  const planned = plan?.terms.filter((t) => t.courses?.length > 0) ?? [];
+  if (planned.length > 0) {
+    const order = (t) => Number(t.academicYear.slice(0, 4)) * 3 + TERM_SEASONS.indexOf(t.season);
+    const last = planned.reduce((a, b) => (order(b) > order(a) ? b : a));
+    const value = inWindow(last);
+    return {
+      value,
+      basis: 'graduation plan',
+      detail: `${plan.status} graduation plan ends in ${last.season} ${last.academicYear}`,
+    };
+  }
+
+  const records = await AcademicRecord.find({ student: student._id }).select('course status');
+  const done = new Set(records.filter((r) => r.status === 'passed' || r.status === 'current').map((r) => String(r.course)));
+  const curriculum = await Course.find({ majors: student.major, courseType: { $ne: 'elective' } }).select('creditHours');
+  const remainingHours = curriculum.filter((c) => !done.has(String(c._id))).reduce((t, c) => t + c.creditHours, 0);
+  const capacity = allowedHours(student).allowed + allowedHours(student, student.currentSemester + 1).allowed;
+  return {
+    value: remainingHours <= capacity,
+    basis: 'remaining hours',
+    detail: `${remainingHours} curriculum hours left; this term and the next allow ${capacity}`,
+  };
 }
 
 const courseInfo = (c) => ({ code: c.code, name: c.name, recommendedSemester: c.recommendedSemester ?? null });

@@ -136,6 +136,13 @@ export default function ExtraHoursRequestCard({ studentId }) {
             </dd>
           </div>
           <div>
+            <dt>Graduating within one year?</dt>
+            <dd>
+              {limits.graduatingWithinYear ? 'Yes' : 'No'}
+              {limits.graduationBasis && <div className="muted">{limits.graduationBasis}</div>}
+            </dd>
+          </div>
+          <div>
             <dt>Can still request</dt>
             <dd>
               <strong>{limits.maxRequestable} hours</strong>

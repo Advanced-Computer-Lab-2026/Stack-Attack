@@ -10,7 +10,7 @@
 //   Req 84-86 GET /api/extra-hours                               every request (?search, advisor, decision,
 //                                                               settlementOption, settlementStatus) — Coordinator
 //             GET /api/extra-hours/filters                       the choices for the filter drop-downs
-//   Req 87  PATCH /api/extra-hours/:requestId/decision           body { decision, note }: approve or reject
+//   Req 87  PATCH /api/extra-hours/:requestId/decision           body { decision, note }: approve or reject (note required)
 //   Req 88  GET   /api/extra-hours/me                            the student's requests, payments, wallet balance
 //   Req 91  POST  /api/extra-hours/me/:requestId/wallet          pay now from the wallet
 //   Req 91, 93 POST /api/extra-hours/me/:requestId/gateway       start (or retry) a sandbox gateway checkout

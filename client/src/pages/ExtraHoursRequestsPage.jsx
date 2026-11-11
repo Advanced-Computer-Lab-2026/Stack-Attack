@@ -103,7 +103,13 @@ function RequestDetails({ request, onDecided, onClose }) {
         <div><dt>Allowed hours</dt><dd>{e.allowedHours ?? '—'}</dd></div>
         <div><dt>Hours before this request</dt><dd>{e.currentHours ?? '—'}</dd></div>
         <div><dt>On probation</dt><dd>{yesNo(e.isProbation)}</dd></div>
-        <div><dt>Graduating within one year</dt><dd>{yesNo(e.graduatingWithinYear)}</dd></div>
+        <div>
+          <dt>Graduating within one year</dt>
+          <dd>
+            {yesNo(e.graduatingWithinYear)}
+            {e.graduationBasis && <div className="muted">{e.graduationBasis}</div>}
+          </dd>
+        </div>
       </dl>
 
       <h3 style={sectionHeading}>Itemized cost</h3>
@@ -161,14 +167,14 @@ function RequestDetails({ request, onDecided, onClose }) {
             value={note}
             maxLength={1000}
             onChange={(ev) => setNote(ev.target.value)}
-            hint="Required when rejecting. The Advisor and the student will see it."
+            hint="Required to approve or reject. The Advisor and the student will see it."
           />
           <p className="muted" style={{ marginTop: 0 }}>
             Approving checks the rules and cost again, then lets the student pay now or defer to the next
             installment. The hours are only added once the student settles.
           </p>
           <div className="row">
-            <Button loading={busy === 'Approved'} disabled={busy !== null} onClick={() => decide('Approved')}>
+            <Button loading={busy === 'Approved'} disabled={busy !== null || !note.trim()} onClick={() => decide('Approved')}>
               Approve
             </Button>
             <Button

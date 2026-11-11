@@ -56,6 +56,8 @@ const extraHoursRequestSchema = new Schema(
       currentHours: Number,
       isProbation: Boolean,
       graduatingWithinYear: Boolean,
+      graduationBasis: String, // why: the graduation plan, or the remaining hours
+
     },
 
     decision: { type: String, enum: EXTRA_HOURS_DECISIONS, default: 'Pending' },
@@ -67,6 +69,12 @@ const extraHoursRequestSchema = new Schema(
     settlementOption: { type: String, enum: [...Object.values(SETTLEMENT_OPTIONS), null], default: null },
     settlementStatus: { type: String, enum: [...SETTLEMENT_STATUSES, null], default: null },
     hoursApplied: { type: Boolean, default: false }, // true once paid or deferred; false again after refund/cancel
+
+    // Req 91-93: which settlement currently holds the request. It is CLAIMED in one atomic
+    // update before any money moves, so two clicks (or wallet + defer at the same moment)
+    // can never both charge. 'gateway' stays set while a checkout is open.
+    settlementLock: { type: String, enum: ['wallet', 'gateway', 'defer', null], default: null },
+    settlementLockedAt: { type: Date, default: null },
 
     history: { type: [historyEntrySchema], default: [] },
     withdrawnAt: { type: Date, default: null },

@@ -32,7 +32,7 @@ export const listExtraHoursRequests = (params) => api.get('/extra-hours', { para
 // returns { advisors: [{ _id, fullName }], decisions, settlementOptions, settlementStatuses }
 export const getExtraHoursFilters = () => api.get('/extra-hours/filters').then((r) => r.data);
 
-// Req 87 (Coordinator): decision is 'Approved' or 'Rejected'; a rejection needs a note
+// Req 87 (Coordinator): decision is 'Approved' or 'Rejected'; both need a response note
 export const decideExtraHoursRequest = (requestId, decision, note) =>
   api.patch(`/extra-hours/${requestId}/decision`, { decision, note }).then((r) => r.data);
 
