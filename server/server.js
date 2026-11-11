@@ -30,6 +30,7 @@ import academicRoutes from './routes/academicRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import calendarRoutes from './routes/calendarRoutes.js'; // Req 116
 
 const app = express();
 
@@ -56,6 +57,7 @@ app.use('/api/academic', academicRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/dashboard', dashboardRoutes); // Req 122
+app.use('/api/calendar', calendarRoutes); // Req 116
 
 app.use(notFound);
 app.use(errorHandler);

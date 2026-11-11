@@ -32,6 +32,7 @@ import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import Payment from '../models/Payment.js';
 import GraduationPlan from '../models/GraduationPlan.js';
 import ExitExamRequest from '../models/ExitExamRequest.js';
+import CalendarConnection from '../models/CalendarConnection.js';
 import { slotsClash } from '../models/Slot.js';
 import { DAYS, SLOT_TIMES } from '../utils/constants.js';
 import { initialWorkflowStatus } from '../utils/workflow.js';
@@ -47,7 +48,7 @@ const ALL_MODELS = [
   User, Term, Course, Offering, ScheduleTemplate, Schedule,
   AcademicRecord, Preferences, WalletTransaction, Notification, ActivityLog,
   SwapRequest, SlotChangeRequest, MandatoryRemovalRequest, ExtraHoursRequest,
-  Payment, GraduationPlan, ExitExamRequest,
+  Payment, GraduationPlan, ExitExamRequest, CalendarConnection,
 ];
 
 // "n days from now" as YYYY-MM-DD. The current term's deadlines are always in
