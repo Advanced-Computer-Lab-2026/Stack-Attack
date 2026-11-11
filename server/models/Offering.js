@@ -22,6 +22,12 @@ const offeringSchema = new Schema(
     },
     isPublished: { type: Boolean, default: false },
     slots: { type: [slotSchema], default: [] },
+
+    // Req 24: set when this offering was duplicated from a previous term.
+    // copyWarnings lists the room / instructor conflicts found during the
+    // copy, so the Administrator can fix them before publishing.
+    copiedFrom: { type: Schema.Types.ObjectId, ref: 'Term', default: null },
+    copyWarnings: { type: [String], default: [] },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );

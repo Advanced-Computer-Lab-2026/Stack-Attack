@@ -28,3 +28,8 @@ export const publishTerm = (termId, isPublished) => api.patch('/offerings/publis
 export const addSlot = (offeringId, slot) => api.post(`/offerings/${offeringId}/slots`, slot).then((r) => r.data);
 export const updateSlot = (offeringId, slotId, body) => api.patch(`/offerings/${offeringId}/slots/${slotId}`, body).then((r) => r.data);
 export const deleteSlot = (offeringId, slotId) => api.delete(`/offerings/${offeringId}/slots/${slotId}`).then((r) => r.data);
+
+// Req 24: copy a previous term's offerings into a target term as drafts
+// -> { source, target, created: [{ code, name, slots, warnings }], skipped: [{ code, name, reason }], conflicts: [{ type, text }] }
+export const duplicateOfferings = (academicYear, season, targetTermId) =>
+  api.post('/offerings/duplicate', { academicYear, season, targetTermId }).then((r) => r.data);

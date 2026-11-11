@@ -195,6 +195,41 @@ async function seedOfferings(term, coursesByCode) {
   return Offering.insertMany(offerings);
 }
 
+// Req 24: last year's Winter term had the same offerings, with instructors
+// and students in every slot, so the Administrator has a previous term to
+// duplicate. Instructors are spread so no one gives two lectures at once.
+async function seedPreviousOfferings(term, currentOfferings) {
+  const lecturers = [
+    'Dr. Amr Desouky', 'Dr. Nada Sharaf', 'Dr. Mervat Abuelkheir', 'Dr. Wael Abouelsaadat',
+    'Dr. Haythem Ismail', 'Dr. Rimon Elias', 'Dr. Seif Eldawlatly', 'Dr. Ayman Ezzat',
+    'Dr. Mohamed Karam', 'Dr. Noha Gamal', 'Dr. Tarek Abdelhamid', 'Dr. Mennatallah Hassan',
+    'Dr. Ahmed Abdelfattah', 'Dr. Yasmin Nour', 'Dr. Hesham Fouad', 'Dr. Dalia Mostafa',
+  ];
+  const lecturesOf = new Map(lecturers.map((name) => [name, []]));
+
+  const docs = currentOfferings.map((off, i) => {
+    const lectures = off.slots.filter((s) => s.type === 'lecture');
+    const free = lecturers.find((name) =>
+      lectures.every((l) => lecturesOf.get(name).every((other) => !slotsClash(l, other)))
+    ) || lecturers[i % lecturers.length];
+    lecturesOf.get(free).push(...lectures);
+
+    return {
+      course: off.course,
+      term: term._id,
+      instructors: [free],
+      eligibleGroups: off.eligibleGroups,
+      isPublished: true,
+      slots: off.slots.map((s, j) => ({
+        type: s.type, groupNumber: s.groupNumber, day: s.day, startTime: s.startTime, endTime: s.endTime,
+        room: s.room, capacity: s.capacity,
+        assignedCount: Math.max(0, s.capacity - 2 - (j % 5)), // last year's students
+      })),
+    };
+  });
+  return Offering.insertMany(docs);
+}
+
 // Two published standard groups for every major + semester that has normal
 // students (Req 28-30), with the normal students split between them and their
 // schedules already Processed, so swaps (Req 35-39) work straight after a seed.
@@ -607,6 +642,7 @@ async function main() {
   const coursesByCode = await seedCourses();
   const terms = await seedTerms();
   const offerings = await seedOfferings(terms.current, coursesByCode);
+  const previousOfferings = await seedPreviousOfferings(terms.previousWinter, offerings);
   const { staffDocs, advisingDocs, normalDocs } = await seedUsers(passwordHash);
   const allStudents = [...advisingDocs, ...normalDocs];
   const recordCount = await seedAcademicRecords(
@@ -623,6 +659,7 @@ Done.
   Courses:         ${coursesByCode.size} (incl. ${electives.length} electives)
   Terms:           3 (current: Winter 2026/2027)
   Offerings:       ${offerings.length} published in the current term
+                   ${previousOfferings.length} in Winter 2025/2026 (to duplicate, Req 24)
   Groups:          ${groups.templates} published, ${groups.schedules} normal students assigned
   Deadlines:       advising and swaps close on ${terms.current.swapDeadline.toISOString().slice(0, 10)}
   Staff:           ${staffDocs.length}
