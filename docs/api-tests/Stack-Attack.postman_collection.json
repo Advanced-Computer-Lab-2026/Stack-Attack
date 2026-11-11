@@ -1643,6 +1643,194 @@
               ]
             }
           }
+        },
+        {
+          "name": "Req 44 - Log in as coordinator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 44 - Search slot-change requests by student ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Finds the student's requests\", () => pm.expect(items.length).to.be.above(0));",
+                  "pm.test(\"Only that student\", () => items.forEach((i) => pm.expect(i.student.studentId).to.eql(\"55-20417\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?search=55-20417",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "55-20417"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 44 - Search slot-change requests by student name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Finds the student's requests\", () => pm.expect(items.length).to.be.above(0));",
+                  "pm.test(\"Every name matches (any case)\", () => items.forEach((i) => pm.expect(i.student.fullName.toLowerCase()).to.include(\"salma\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?search=salma",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "salma"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 44 - Search slot-change requests by course code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Finds requests for the course\", () => pm.expect(items.length).to.be.above(0));",
+                  "pm.test(\"Only CSEN 701 (spaces and case ignored)\", () => items.forEach((i) => pm.expect(i.course.code).to.eql(\"CSEN 701\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?search=csen701",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "csen701"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 44 - Search with no match returns an empty list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Empty list\", () => pm.expect(pm.response.json().items).to.have.length(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?search=zzzz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "zzzz"
+                }
+              ]
+            }
+          }
         }
       ]
     },

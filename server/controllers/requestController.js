@@ -5,11 +5,15 @@
 //   Req 43  listSlotChangeRequests: an Advisor sees the requests of the advising
 //           students assigned to them; a Coordinator sees every advising
 //           student's request.
+//   Req 44  the same list, searched by student ID, student name or course code
+//           (?search=).
 
 import SlotChangeRequest from '../models/SlotChangeRequest.js';
 import Offering from '../models/Offering.js';
 import User from '../models/User.js';
+import Course from '../models/Course.js';
 import { ROLES, STUDENT_TYPES } from '../utils/constants.js';
+import { AppError } from '../middleware/errorHandler.js';
 
 // ---------- slot-change requests ----------
 
@@ -42,11 +46,16 @@ function slotChangeResponse(request, offeringsById) {
   };
 }
 
+// text the user typed, safe to put inside a RegExp
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // GET /api/requests/slot-changes  (Advisor, Coordinator)
 // Req 43: Advisor -> only requests from the advising students assigned to them;
 //         Coordinator -> every advising student's request. Newest first.
+// Req 44: ?search=  matches part of the student ID, the student's name or the
+//         course code (case-insensitive; "csen701" also finds "CSEN 701").
 export async function listSlotChangeRequests(req, res) {
-  const filter = {};
+  const conditions = [];
 
   if (req.user.role === ROLES.ADVISOR) {
     const myStudents = await User.find({
@@ -54,9 +63,23 @@ export async function listSlotChangeRequests(req, res) {
       studentType: STUDENT_TYPES.ADVISING,
       advisor: req.user._id,
     }).distinct('_id');
-    filter.student = { $in: myStudents };
+    conditions.push({ student: { $in: myStudents } });
   }
 
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  if (search.length > 100) throw new AppError('The search text is too long', 400);
+  if (search) {
+    const text = new RegExp(escapeRegex(search), 'i');
+    // spaces are optional inside a course code: "csen701", "CSEN 701", "csen 7"
+    const code = new RegExp(search.replace(/\s+/g, '').split('').map(escapeRegex).join('\\s*'), 'i');
+    const [students, courses] = await Promise.all([
+      User.find({ role: ROLES.STUDENT, $or: [{ studentId: text }, { fullName: text }] }).distinct('_id'),
+      Course.find({ code }).distinct('_id'),
+    ]);
+    conditions.push({ $or: [{ student: { $in: students } }, { course: { $in: courses } }] });
+  }
+
+  const filter = conditions.length ? { $and: conditions } : {};
   const requests = await SlotChangeRequest.find(filter)
     .populate('student', 'fullName studentId major currentSemester')
     .populate('advisor', 'fullName')
