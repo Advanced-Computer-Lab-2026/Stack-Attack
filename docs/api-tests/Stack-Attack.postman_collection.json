@@ -2055,6 +2055,175 @@
               ]
             }
           }
+        },
+        {
+          "name": "Req 46 - Pick a request from the search results",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Search has results\", () => pm.expect(items.length).to.be.above(0));",
+                  "pm.collectionVariables.set(\"slotChangeId\", items[0]._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?search=55-20417",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "55-20417"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 46 - Open the selected request's details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"It is the selected request\", () => pm.expect(r._id).to.eql(pm.collectionVariables.get(\"slotChangeId\")));",
+                  "pm.test(\"Shows the student, course, slot, status and term\", () => { pm.expect(r.student.studentId).to.eql(\"55-20417\"); pm.expect(r.student).to.have.property(\"email\"); pm.expect(r.course).to.have.property(\"code\"); pm.expect(r.currentSlot).to.have.property(\"room\"); pm.expect(r).to.have.property(\"status\"); pm.expect(r.term).to.have.property(\"name\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/{{slotChangeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "{{slotChangeId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 46 - Unknown request id returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/000000000000000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "000000000000000000000000"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 46 - Log in as advisor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 46 - Advisor cannot open another advisor's student's request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/{{slotChangeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "{{slotChangeId}}"
+              ]
+            }
+          }
         }
       ]
     },
@@ -3420,6 +3589,10 @@
     },
     {
       "key": "slotChangeCourseId",
+      "value": ""
+    },
+    {
+      "key": "slotChangeId",
       "value": ""
     }
   ]
