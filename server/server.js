@@ -24,6 +24,7 @@ import swapRoutes from './routes/swapRoutes.js';
 import advisingRoutes from './routes/advisingRoutes.js';
 import requestRoutes from './routes/requestRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
+import extraHoursRoutes from './routes/extraHoursRoutes.js'; // Member 3: Req 59, 83-88, 95-96
 import graduationRoutes from './routes/graduationRoutes.js';
 import academicRoutes from './routes/academicRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
@@ -49,6 +50,7 @@ app.use('/api/swaps', swapRoutes);
 app.use('/api/advising', advisingRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/extra-hours', extraHoursRoutes);
 app.use('/api/graduation', graduationRoutes);
 app.use('/api/academic', academicRoutes);
 app.use('/api/notifications', notificationRoutes);

@@ -136,6 +136,16 @@ export function standardAllowance(semester) {
 }
 export const EXTRA_HOUR_PRICE = Object.freeze({ REPEATED: 1000, NEW: 800 }); // EGP per credit hour
 
+// Req 59 (Member 3): bachelor-project eligibility
+export const ENGLISH_COURSE_CODES = Object.freeze(['AS 102', 'SM 101', 'CPS 402', 'RPW 401']);
+export const BACHELOR_REQUIRED_UP_TO_SEMESTER = 6; // every course from semesters 1-6
+export const BACHELOR_MAX_FAILED_COURSES = 2; // still eligible with 1-2 failed, if English is complete
+// Courses whose semester differs by major. Course.recommendedSemester holds only one
+// semester, so the curriculum sheet's exceptions are listed here.
+export const SEMESTER_BY_MAJOR_OVERRIDES = Object.freeze({
+  'DMET 502': { CSEN: 7 }, // DMET semester 5, CSEN semester 7
+});
+
 // Req 83-97 (Member 3): extra-hours requests
 export const EXTRA_HOURS_DECISIONS = Object.freeze(['Pending', 'Approved', 'Rejected', 'Withdrawn']);
 export const SETTLEMENT_OPTIONS = Object.freeze({ PAY_NOW: 'Pay now', DEFER: 'Next installment' });

@@ -1,0 +1,971 @@
+// extraHoursController.js — logic for /api/extra-hours
+// Owner: Member 3 — Extra hours & payments
+//
+// Req 59  an advising student's advising reason, credit-hour allowance, schedule status
+//         and bachelor-project eligibility (Advisor / Coordinator / Administrator)
+// Req 83  an Advisor requests extra credit hours for an advising student: chooses the
+//         courses, the system works out the hours, the itemized cost and the eligibility checks
+// Req 96  the requesting Advisor withdraws a request before the Coordinator decides
+// Req 84  the Coordinator views every extra-hours request with its details
+// Req 85  ... searched by student ID
+// Req 86  ... filtered by requesting Advisor, decision, settlement option and settlement status
+// Req 87  the Coordinator approves or rejects a request with a response note
+// Req 88  the advising student views an approved request with its itemized cost
+// Req 90  ... chooses to pay now or add the amount to the next installment
+// Req 91  ... pays now by wallet or through the sandbox gateway; hours apply only after success
+// Req 92  ... confirms the next-installment deferral; hours apply at once, nothing is charged now
+// Req 93  ... retries a failed or cancelled gateway payment
+//
+// Rules from the requirements sheet (Req 83):
+//  - Probation students cannot receive extra hours.
+//  - Nobody may go above 34 total hours.
+//  - A student NOT graduating within one year: at most 3 hours above the standard allowance.
+//  - A student graduating within one year: up to the 34-hour maximum.
+//  - Repeated-course hours cost EGP 1,000 each, new-course hours EGP 800 each.
+// Approval (Req 87) does not add the hours yet; they count once paid or deferred (Req 91, 92).
+
+import Term from '../models/Term.js';
+import User from '../models/User.js';
+import Offering from '../models/Offering.js';
+import Schedule from '../models/Schedule.js';
+import AcademicRecord from '../models/AcademicRecord.js';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import Payment from '../models/Payment.js';
+import WalletTransaction from '../models/WalletTransaction.js';
+import { AppError } from '../middleware/errorHandler.js';
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
+import notify, { notifyMany } from '../utils/notify.js';
+import { setWorkflowStatus } from '../utils/workflow.js';
+import { allowedHours, bachelorEligibility, graduatingWithinYear } from '../utils/creditHours.js';
+import {
+  ROLES,
+  NOTIFICATION_TYPES,
+  MAX_TOTAL_CREDIT_HOURS,
+  EXTRA_HOURS_ABOVE_STANDARD,
+  EXTRA_HOUR_PRICE,
+  EXTRA_HOURS_DECISIONS,
+  SETTLEMENT_OPTIONS,
+  SETTLEMENT_STATUSES,
+} from '../utils/constants.js';
+
+const termName = (term) => `${term.season} ${term.academicYear}`;
+
+async function getCurrentTerm() {
+  const term = await Term.findOne({ isCurrent: true });
+  if (!term) throw new AppError('No current term is set yet. Ask the administrator to set one.', 409);
+  return term;
+}
+
+// Extra hours that are already added to the schedule (approved AND paid or deferred)
+async function appliedExtraHours(student, term) {
+  const requests = await ExtraHoursRequest.find({
+    student: student._id,
+    term: term._id,
+    decision: 'Approved',
+    hoursApplied: true,
+  }).select('requestedHours');
+  return requests.reduce((t, r) => t + r.requestedHours, 0);
+}
+
+// A request that was refunded, or whose deferred charge was cancelled (Req 102), is over.
+// A request whose GATEWAY checkout was cancelled or failed is not: the student can retry (Req 93).
+async function isReversed(request) {
+  if (request.settlementStatus === 'Refunded') return true;
+  if (request.settlementStatus !== 'Cancelled') return false;
+  return Boolean(await Payment.exists({ request: request._id, reversedBy: { $ne: null } }));
+}
+
+// Extra hours already promised to the student this term: approved requests that are
+// not over, paid or not. A new request must fit on top of these.
+async function reservedExtraHours(student, term) {
+  const requests = await ExtraHoursRequest.find({
+    student: student._id,
+    term: term._id,
+    decision: 'Approved',
+    settlementStatus: { $ne: 'Refunded' },
+  }).select('requestedHours settlementStatus');
+  let total = 0;
+  for (const r of requests) if (!(await isReversed(r))) total += r.requestedHours;
+  return total;
+}
+
+// The schedule status is CALCULATED from all of the student's extra-hours requests this
+// term (never from one request alone), so one request cannot hide another:
+//   any request waiting for the Coordinator          -> 'Pending Approval'
+//   else any approved request waiting to be settled  -> 'Awaiting Payment Choice'
+//   else `settledAs` after a payment ('Draft') or a deferral ('Deferred to Next Installment'),
+//   or 'Draft' when the last open request was withdrawn or rejected.
+// Only the extra-hours statuses are replaced; a status another feature set is left alone.
+const EXTRA_HOURS_WORKFLOW = ['Pending Approval', 'Awaiting Payment Choice'];
+async function syncWorkflow(student, settledAs = null) {
+  const term = await Term.findOne({ isCurrent: true });
+  if (!term) return;
+  const open = await ExtraHoursRequest.find({
+    student: student._id,
+    term: term._id,
+    $or: [{ decision: 'Pending' }, { decision: 'Approved', hoursApplied: false }],
+  }).select('decision settlementStatus hoursApplied');
+
+  if (open.some((r) => r.decision === 'Pending')) {
+    return setWorkflowStatus(student, 'Pending Approval', 'Coordinator must approve extra hours');
+  }
+  for (const r of open) {
+    if (['Awaiting Payment Choice', 'Failed', 'Cancelled'].includes(r.settlementStatus) && !(await isReversed(r))) {
+      return setWorkflowStatus(student, 'Awaiting Payment Choice', 'Student must pay or defer the extra hours');
+    }
+  }
+  if (settledAs) return setWorkflowStatus(student, settledAs);
+  if (EXTRA_HOURS_WORKFLOW.includes(student.workflowStatus)) return setWorkflowStatus(student, 'Draft');
+}
+
+// ---------- Req 59: advising overview ----------
+// GET /api/extra-hours/students/:studentId/overview
+// The schedule status is the workflow status, which only utils/workflow.js changes
+// as actions complete (an advisor never picks it by hand).
+export const getAdvisingOverview = async (req, res) => {
+  const student = req.targetStudent;
+  const base = allowedHours(student);
+
+  // With no current term set there are no extra hours yet, which is not an error here
+  const term = await Term.findOne({ isCurrent: true });
+  const extra = term ? await appliedExtraHours(student, term) : 0;
+
+  res.json({
+    studentId: student._id,
+    term: term ? { _id: term._id, name: termName(term) } : null,
+    advisingReason: student.advisingReason ?? null,
+    workflowStatus: student.workflowStatus,
+    blockingStep: student.blockingStep ?? null,
+    workflowUpdatedAt: student.workflowUpdatedAt ?? null,
+    creditHours: {
+      semester: student.currentSemester,
+      ...base, // standard, allowed, probation
+      extra,
+      total: base.allowed + extra,
+      canRequestExtra: !base.probation, // probation students cannot receive an increase
+    },
+    bachelorProject: await bachelorEligibility(student),
+  });
+};
+
+// ---------- Req 83: what an extra-hours request may contain ----------
+
+// The limits for a new request this term
+async function eligibility(student, term) {
+  const base = allowedHours(student); // standard, allowed, probation
+  const reserved = await reservedExtraHours(student, term);
+  // Decided from the graduation plan, or else the remaining hours (utils/creditHours.js)
+  const graduation = await graduatingWithinYear(student, term);
+  const withinYear = graduation.value;
+  const maxTotal = withinYear
+    ? MAX_TOTAL_CREDIT_HOURS
+    : Math.min(MAX_TOTAL_CREDIT_HOURS, base.standard + EXTRA_HOURS_ABOVE_STANDARD);
+  const maxRequestable = base.probation ? 0 : Math.max(0, maxTotal - base.allowed - reserved);
+
+  let blockedReason = null;
+  if (base.probation) blockedReason = 'Probation students cannot receive extra hours';
+  else if (maxRequestable === 0) blockedReason = `The student already has the maximum of ${maxTotal} hours`;
+
+  return {
+    ...base,
+    currentExtra: reserved,
+    graduatingWithinYear: withinYear,
+    graduationBasis: graduation.detail, // why: the plan, or the remaining hours
+    maxTotal,
+    maxRequestable,
+    canRequest: !blockedReason,
+    blockedReason,
+  };
+}
+
+// The student's advising draft for this term. Extra hours are requested while
+// building it (Req 83 follows Req 72), so there must be one.
+async function loadDraft(student, term) {
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).select(
+    'courses'
+  );
+  if (!schedule) throw new AppError('Create the advising draft first', 409);
+  return schedule;
+}
+
+// Courses that can go into a request: published this term, in the student's major,
+// not passed, not being taken now and not already in the draft.
+//  - Repeated courses: failed or unattended before (EGP 1,000 per hour)
+//  - New courses: prerequisites met and not ahead of the student's semester (EGP 800 per hour)
+async function requestableCourses(student, term, schedule) {
+  const records = (await AcademicRecord.find({ student: student._id }).populate('course', 'code')).filter(
+    (r) => r.course
+  );
+  const passed = new Set(records.filter((r) => r.status === 'passed').map((r) => r.course.code));
+  const current = new Set(records.filter((r) => r.status === 'current').map((r) => r.course.code));
+  const failed = new Set(
+    records.filter((r) => r.status === 'failed' || r.status === 'unattended').map((r) => r.course.code)
+  );
+  const inDraft = new Set(schedule.courses.map((c) => String(c.course?._id ?? c.course)));
+
+  const offerings = await Offering.find({ term: term._id, isPublished: true }).populate(
+    'course',
+    'code name creditHours courseType majors recommendedSemester prerequisites offeringSeason'
+  );
+
+  const list = [];
+  for (const o of offerings) {
+    const c = o.course;
+    if (!c || !c.majors.includes(student.major)) continue;
+    if (passed.has(c.code) || current.has(c.code) || inDraft.has(String(c._id))) continue;
+    if (!['Any', term.season].includes(c.offeringSeason)) continue;
+
+    const isRepeat = failed.has(c.code);
+    if (!isRepeat) {
+      if (!c.prerequisites.every((p) => passed.has(p))) continue;
+      if (c.recommendedSemester != null && c.recommendedSemester > student.currentSemester) continue;
+    }
+    const pricePerHour = isRepeat ? EXTRA_HOUR_PRICE.REPEATED : EXTRA_HOUR_PRICE.NEW;
+    list.push({ courseId: c._id, code: c.code, name: c.name, creditHours: c.creditHours, isRepeat, pricePerHour });
+  }
+  // Repeated courses first, then by code
+  return list.sort((a, b) => Number(b.isRepeat) - Number(a.isRepeat) || a.code.localeCompare(b.code));
+}
+
+// What every screen shows for one request
+async function requestResponse(request) {
+  await request.populate([
+    { path: 'student', select: 'studentId fullName email' },
+    { path: 'courses.course', select: 'code name' },
+    { path: 'advisor', select: 'fullName email' },
+    { path: 'decidedBy', select: 'fullName' },
+    { path: 'term', select: 'season academicYear' },
+    { path: 'history.by', select: 'fullName role' },
+  ]);
+  return {
+    _id: request._id,
+    student: request.student
+      ? {
+          _id: request.student._id,
+          studentId: request.student.studentId,
+          fullName: request.student.fullName,
+          email: request.student.email,
+        }
+      : null,
+    term: request.term ? termName(request.term) : null,
+    advisor: request.advisor ? { _id: request.advisor._id, fullName: request.advisor.fullName } : null,
+    courses: request.courses.map((c) => ({
+      courseId: c.course?._id ?? c.course,
+      code: c.course?.code,
+      name: c.course?.name,
+      hours: c.creditHours, // extra hours requested for this course
+      isRepeat: c.isRepeat,
+      pricePerHour: c.pricePerHour,
+      subtotal: c.subtotal,
+    })),
+    requestedHours: request.requestedHours,
+    totalCost: request.totalCost,
+    eligibility: request.eligibility,
+    decision: request.decision,
+    responseNote: request.responseNote,
+    decidedBy: request.decidedBy?.fullName ?? null,
+    decidedAt: request.decidedAt,
+    settlementOption: request.settlementOption,
+    settlementStatus: request.settlementStatus,
+    // Req 95: every decision and settlement change, oldest first
+    history: request.history.map((h) => ({
+      status: h.status,
+      note: h.note,
+      by: h.by ? { fullName: h.by.fullName, role: h.by.role } : null,
+      at: h.at,
+    })),
+    withdrawnAt: request.withdrawnAt,
+    createdAt: request.createdAt,
+  };
+}
+
+// GET /api/extra-hours/students/:studentId/options
+// The limits and the courses an Advisor may request for this student this term
+export const getRequestOptions = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).select(
+    'courses'
+  );
+  const limits = await eligibility(student, term);
+  const pending = await ExtraHoursRequest.exists({ student: student._id, term: term._id, decision: 'Pending' });
+
+  let blockedReason = limits.blockedReason;
+  if (!schedule) blockedReason = 'Create the advising draft first';
+  else if (pending) blockedReason = 'This student already has a pending extra-hours request';
+
+  res.json({
+    term: { _id: term._id, name: termName(term) },
+    eligibility: { ...limits, canRequest: !blockedReason, blockedReason },
+    prices: EXTRA_HOUR_PRICE,
+    courses: schedule && !limits.blockedReason ? await requestableCourses(student, term, schedule) : [],
+  });
+};
+
+// GET /api/extra-hours/students/:studentId
+// The student's extra-hours requests this term, newest first
+export const listStudentRequests = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const requests = await ExtraHoursRequest.find({ student: student._id, term: term._id }).sort({ createdAt: -1 });
+  res.json({
+    term: { _id: term._id, name: termName(term) },
+    requests: await Promise.all(requests.map(requestResponse)),
+  });
+};
+
+// POST /api/extra-hours/students/:studentId      body { courses: [{ courseId, hours }] }
+// Req 83: the Advisor chooses the courses and how many extra hours each one needs
+// (the part of the course that does not fit in the allowance, at most its credit hours).
+// Prices come from the server, never from the request body.
+export const createRequest = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+
+  const items = Array.isArray(req.body.courses) ? req.body.courses : [];
+  if (items.length === 0) throw new AppError('Choose at least one course', 400);
+  const ids = items.map((i) => String(i?.courseId));
+  if (new Set(ids).size !== ids.length) throw new AppError('Each course can be chosen only once', 400);
+
+  if (await ExtraHoursRequest.exists({ student: student._id, term: term._id, decision: 'Pending' })) {
+    throw new AppError('This student already has a pending extra-hours request', 409);
+  }
+
+  const limits = await eligibility(student, term);
+  if (!limits.canRequest) throw new AppError(limits.blockedReason, 400);
+
+  const available = new Map((await requestableCourses(student, term, schedule)).map((c) => [String(c.courseId), c]));
+  const chosen = items.map((item, i) => {
+    const course = available.get(ids[i]);
+    if (!course) throw new AppError('One of the chosen courses cannot be requested for this student this term', 400);
+    const hours = Number(item.hours);
+    if (!Number.isInteger(hours) || hours < 1 || hours > course.creditHours) {
+      throw new AppError(`Hours for ${course.code} must be a whole number from 1 to ${course.creditHours}`, 400);
+    }
+    return { ...course, hours, subtotal: hours * course.pricePerHour };
+  });
+
+  const requestedHours = chosen.reduce((t, c) => t + c.hours, 0);
+  if (requestedHours > limits.maxRequestable) {
+    const rule = limits.graduatingWithinYear
+      ? `the ${MAX_TOTAL_CREDIT_HOURS}-hour maximum`
+      : `${EXTRA_HOURS_ABOVE_STANDARD} hours above the standard allowance of ${limits.standard} (not graduating within one year)`;
+    throw new AppError(
+      `${requestedHours} hours requested, but only ${limits.maxRequestable} more are allowed: ${rule}`,
+      400
+    );
+  }
+
+  const request = await ExtraHoursRequest.create({
+    student: student._id,
+    advisor: req.user._id,
+    term: term._id,
+    courses: chosen.map((c) => ({
+      course: c.courseId,
+      creditHours: c.hours, // the extra hours requested for this course
+      isRepeat: c.isRepeat,
+      pricePerHour: c.pricePerHour,
+      subtotal: c.subtotal,
+    })),
+    requestedHours,
+    totalCost: chosen.reduce((t, c) => t + c.subtotal, 0),
+    eligibility: {
+      allowedHours: limits.allowed,
+      currentHours: limits.allowed + limits.currentExtra,
+      isProbation: limits.probation,
+      graduatingWithinYear: limits.graduatingWithinYear,
+      graduationBasis: limits.graduationBasis,
+    },
+    history: [{ status: 'Pending', note: 'Requested by the Advisor', by: req.user._id }],
+  });
+
+  await syncWorkflow(student);
+
+  // Req 120: every Coordinator is told that a request needs action
+  const coordinators = await User.find({ role: ROLES.COORDINATOR, isActive: true }).select('_id');
+  await notifyMany(
+    coordinators.map((c) => c._id),
+    {
+      title: 'Extra-hours request',
+      message: `${req.user.fullName} requested ${requestedHours} extra hours for ${student.fullName} (${student.studentId}).`,
+      type: NOTIFICATION_TYPES.EXTRA_HOURS,
+      link: '/extra-hours',
+    }
+  );
+
+  res.status(201).json(await requestResponse(request));
+};
+
+// PATCH /api/extra-hours/:requestId/withdraw
+// Req 96: only while Pending, and only by the Advisor who requested it. An approved,
+// rejected, paid or deferred request uses the cancellation or refund flow instead.
+export const withdrawRequest = async (req, res) => {
+  const request = await ExtraHoursRequest.findById(req.params.requestId).catch(() => null);
+  if (!request) throw new AppError('Extra-hours request not found', 404);
+  if (String(request.advisor) !== String(req.user._id)) {
+    throw new AppError('Only the Advisor who made this request can withdraw it', 403);
+  }
+  if (request.decision !== 'Pending') {
+    throw new AppError(`A request that is ${request.decision.toLowerCase()} cannot be withdrawn`, 409);
+  }
+
+  request.decision = 'Withdrawn';
+  request.withdrawnAt = new Date();
+  request.history.push({ status: 'Withdrawn', note: 'Withdrawn by the Advisor', by: req.user._id });
+  await request.save();
+
+  const student = await User.findById(request.student);
+  if (student) await syncWorkflow(student);
+
+  res.json(await requestResponse(request));
+};
+
+// ---------- Req 84-86: the Coordinator's list ----------
+
+const pickFrom = (value, allowed, name) => {
+  if (value === undefined || value === '') return null;
+  if (!allowed.includes(value)) throw new AppError(`Unknown ${name}: ${value}`, 400);
+  return value;
+};
+
+// GET /api/extra-hours
+//   ?search=55-2       part of the student ID (Req 85)
+//   &advisor=<id>      the requesting Advisor (Req 86)
+//   &decision=Pending  Pending / Approved / Rejected / Withdrawn
+//   &settlementOption=Pay now | Next installment
+//   &settlementStatus=Awaiting Payment Choice | Paid | ...
+// Every filter can be combined. Newest first.
+export const listRequests = async (req, res) => {
+  const filter = {};
+
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const students = await User.find({ role: ROLES.STUDENT, studentId: { $regex: escaped, $options: 'i' } }).select(
+      '_id'
+    );
+    filter.student = { $in: students.map((s) => s._id) };
+  }
+
+  if (req.query.advisor) {
+    if (!mongoose.isValidObjectId(req.query.advisor)) throw new AppError('Invalid advisor id', 400);
+    filter.advisor = req.query.advisor;
+  }
+  const decision = pickFrom(req.query.decision, EXTRA_HOURS_DECISIONS, 'decision');
+  const option = pickFrom(req.query.settlementOption, Object.values(SETTLEMENT_OPTIONS), 'settlement option');
+  const status = pickFrom(req.query.settlementStatus, SETTLEMENT_STATUSES, 'settlement status');
+  if (decision) filter.decision = decision;
+  if (option) filter.settlementOption = option;
+  if (status) filter.settlementStatus = status;
+
+  const requests = await ExtraHoursRequest.find(filter).sort({ createdAt: -1 });
+  res.json({ items: await Promise.all(requests.map(requestResponse)) });
+};
+
+// GET /api/extra-hours/filters — the choices for the filter drop-downs
+export const getListFilters = async (req, res) => {
+  const advisorIds = await ExtraHoursRequest.distinct('advisor');
+  const advisors = await User.find({ _id: { $in: advisorIds } })
+    .select('fullName')
+    .sort({ fullName: 1 });
+  res.json({
+    advisors: advisors.map((a) => ({ _id: a._id, fullName: a.fullName })),
+    decisions: EXTRA_HOURS_DECISIONS,
+    settlementOptions: Object.values(SETTLEMENT_OPTIONS),
+    settlementStatuses: SETTLEMENT_STATUSES,
+  });
+};
+
+// ---------- Req 87: the Coordinator's decision ----------
+
+// Approval confirms the rules and the cost again, with the student's record as it is now:
+// probation, the hour limits, and that every course is still requestable at the same price.
+async function recheckRequest(request, student, term) {
+  const limits = await eligibility(student, term); // this request is not approved yet, so not counted
+  if (limits.probation) return 'The student is now on probation and cannot receive extra hours';
+  if (request.requestedHours > limits.maxRequestable) {
+    return `Only ${limits.maxRequestable} more hours are allowed now, but ${request.requestedHours} were requested`;
+  }
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).select('courses');
+  if (!schedule) return 'The student no longer has an advising draft';
+  const available = new Map((await requestableCourses(student, term, schedule)).map((c) => [String(c.courseId), c]));
+  for (const item of request.courses) {
+    const now = available.get(String(item.course));
+    if (!now) return 'One of the requested courses can no longer be requested for this student';
+    if (now.pricePerHour !== item.pricePerHour) return 'The price of one of the courses has changed';
+  }
+  return null;
+}
+
+// PATCH /api/extra-hours/:requestId/decision      body { decision: 'Approved' | 'Rejected', note }
+// Approval makes the request wait for the student's payment choice (Req 90). It does
+// NOT add the hours or the courses to the schedule yet; payment or deferral does (Req 91, 92).
+export const decideRequest = async (req, res) => {
+  const { decision } = req.body;
+  const note = typeof req.body.note === 'string' ? req.body.note.trim() : '';
+  if (!['Approved', 'Rejected'].includes(decision)) throw new AppError('Decision must be Approved or Rejected', 400);
+  // Req 87: "approve or reject ... and provide a response note", so both need one
+  if (!note) throw new AppError('Give a response note for the Advisor and the student', 400);
+  if (note.length > 1000) throw new AppError('The response note is too long (1000 characters at most)', 400);
+
+  const request = mongoose.isValidObjectId(req.params.requestId)
+    ? await ExtraHoursRequest.findById(req.params.requestId)
+    : null;
+  if (!request) throw new AppError('Extra-hours request not found', 404);
+  if (request.decision !== 'Pending') {
+    throw new AppError(`This request is already ${request.decision.toLowerCase()}`, 409);
+  }
+
+  const student = await User.findById(request.student);
+  const term = await Term.findById(request.term);
+  if (!student || !term) throw new AppError('The student or term of this request no longer exists', 409);
+
+  if (decision === 'Approved') {
+    const problem = await recheckRequest(request, student, term);
+    if (problem) throw new AppError(`Cannot approve: ${problem}. Reject it so the Advisor can send a new one.`, 409);
+  }
+
+  request.decision = decision;
+  request.responseNote = note;
+  request.decidedBy = req.user._id;
+  request.decidedAt = new Date();
+  request.history.push({ status: decision, note, by: req.user._id });
+  if (decision === 'Approved') {
+    request.settlementStatus = 'Awaiting Payment Choice';
+    request.history.push({ status: 'Awaiting Payment Choice', note: '', by: req.user._id });
+  }
+  await request.save();
+
+  await syncWorkflow(student);
+
+  // Tell the requesting Advisor and the student
+  const outcome = decision === 'Approved' ? 'approved' : 'rejected';
+  await notify(request.advisor, {
+    title: `Extra hours ${outcome}`,
+    message: `The ${request.requestedHours}-hour request for ${student.fullName} (${student.studentId}) was ${outcome}.${
+      note ? ` Note: ${note}` : ''
+    }`,
+    type: NOTIFICATION_TYPES.EXTRA_HOURS,
+    link: `/advising/students/${student._id}`,
+  });
+  await notify(student._id, {
+    title: `Extra hours ${outcome}`,
+    message:
+      decision === 'Approved'
+        ? `${request.requestedHours} extra hours (${request.totalCost.toLocaleString()} EGP) were approved. Choose to pay now or add the amount to your next installment.`
+        : `Your extra-hours request was rejected.${note ? ` Note: ${note}` : ''}`,
+    type: NOTIFICATION_TYPES.EXTRA_HOURS,
+    link: '/my-extra-hours',
+  });
+
+  res.json(await requestResponse(request));
+};
+
+// ---------- Req 88, 90-93: the advising student settles an approved request ----------
+
+// Statuses in which the student may still settle (Req 90): no choice yet, or a gateway
+// payment that failed or was cancelled (Req 93). A reversed request (Req 102) is over.
+const SETTLEABLE = ['Awaiting Payment Choice', 'Failed', 'Cancelled'];
+
+const newReference = (prefix) => `${prefix}-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+
+// The installment after this term: Winter -> Spring of the same year, Spring/Summer -> next Winter
+function nextInstallment(term) {
+  const [start, end] = term.academicYear.split('/').map(Number);
+  return term.season === 'Winter'
+    ? `Spring ${start}/${end} — installment 1`
+    : `Winter ${start + 1}/${end + 1} — installment 1`;
+}
+
+// Only advising students, and only their own requests
+function assertAdvisingStudent(user) {
+  if (user.role !== ROLES.STUDENT || user.studentType !== 'advising') {
+    throw new AppError('Only advising students can do this', 403);
+  }
+}
+
+async function loadOwnRequest(req) {
+  assertAdvisingStudent(req.user);
+  const request = mongoose.isValidObjectId(req.params.requestId)
+    ? await ExtraHoursRequest.findOne({ _id: req.params.requestId, student: req.user._id })
+    : null;
+  if (!request) throw new AppError('Extra-hours request not found', 404);
+  return request;
+}
+
+async function assertSettleable(request) {
+  if (request.decision !== 'Approved') {
+    throw new AppError('Only a Coordinator-approved request can be paid or deferred', 409);
+  }
+  if (request.hoursApplied || !SETTLEABLE.includes(request.settlementStatus) || (await isReversed(request))) {
+    throw new AppError(`This request is already ${String(request.settlementStatus).toLowerCase()}`, 409);
+  }
+  if (request.settlementLock === 'gateway') {
+    throw new AppError('A gateway checkout for this request is still open. Finish or cancel it first.', 409);
+  }
+}
+
+// A wallet or deferral claim lasts milliseconds; one older than this was left by a crash
+const LOCK_STALE_MS = 2 * 60 * 1000;
+
+// Claims the request for one settlement in a SINGLE atomic update, before any money moves.
+// Only one caller can win: the update matches only while the request is still unsettled and
+// unclaimed, so a second click, or wallet + defer at the same moment, gets a 409 instead of
+// charging twice. Returns the claimed request; call releaseClaim() if the settlement fails.
+async function claimForSettlement(req, kind) {
+  const request = await loadOwnRequest(req);
+  await assertSettleable(request); // clear messages for the usual cases, and the Req 102 reversal check
+  const now = new Date();
+  const claimed = await ExtraHoursRequest.findOneAndUpdate(
+    {
+      _id: request._id,
+      student: req.user._id,
+      decision: 'Approved',
+      hoursApplied: false,
+      settlementStatus: { $in: SETTLEABLE },
+      $or: [
+        { settlementLock: null }, // also matches requests saved before this field existed
+        { settlementLock: { $in: ['wallet', 'defer'] }, settlementLockedAt: { $lt: new Date(now - LOCK_STALE_MS) } },
+      ],
+    },
+    { $set: { settlementLock: kind, settlementLockedAt: now } },
+    { new: true }
+  );
+  if (!claimed) throw new AppError('Another payment for this request is already in progress. Refresh the page.', 409);
+  return claimed;
+}
+
+// Gives the request back when a claimed settlement did not go through
+async function releaseClaim(request, kind) {
+  await ExtraHoursRequest.updateOne(
+    { _id: request._id, settlementLock: kind },
+    { $set: { settlementLock: null, settlementLockedAt: null } }
+  );
+}
+
+// After payment or deferral: the hours count (Req 73 reads hoursApplied) and the courses
+// go into the student's advising schedule as extra courses.
+async function applyHours(request, student) {
+  request.hoursApplied = true;
+  const schedule = await Schedule.findOne({ student: request.student, term: request.term, kind: 'advising' });
+  if (schedule) {
+    const inSchedule = new Set(schedule.courses.map((c) => String(c.course)));
+    const offerings = await Offering.find({
+      term: request.term,
+      isPublished: true,
+      course: { $in: request.courses.map((c) => c.course) },
+    }).select('course');
+    const offeringOf = new Map(offerings.map((o) => [String(o.course), o._id]));
+    for (const c of request.courses) {
+      const id = String(c.course);
+      if (inSchedule.has(id) || !offeringOf.has(id)) continue;
+      // isExtra marks it as paid-for extra hours; the mandatory-course step (Req 63) leaves it alone
+      schedule.courses.push({ course: c.course, offering: offeringOf.get(id), isMandatory: false, isExtra: true });
+    }
+    await schedule.save();
+  }
+  await notify(request.advisor, {
+    title: 'Extra hours settled',
+    message: `${student.fullName} (${student.studentId}) settled the ${request.requestedHours}-hour request (${request.settlementStatus}). The courses are in the schedule.`,
+    type: NOTIFICATION_TYPES.EXTRA_HOURS,
+    link: `/advising/students/${student._id}`,
+  });
+}
+
+
+// What the student's page shows for one payment record
+const paymentResponse = (p) => ({
+  _id: p._id,
+  request: p.request,
+  amount: p.amount,
+  settlementOption: p.settlementOption,
+  method: p.method,
+  status: p.status,
+  transactionReference: p.transactionReference,
+  deferredChargeReference: p.deferredChargeReference,
+  installment: p.installment,
+  paidAt: p.paidAt,
+  failedAt: p.failedAt,
+  cancelledAt: p.cancelledAt,
+  createdAt: p.createdAt,
+});
+
+// GET /api/extra-hours/me
+// Req 88: the student's requests the Coordinator has decided on or that are waiting, each
+// with its payments, plus the wallet balance (Req 91 needs it to choose).
+export const getMyExtraHours = async (req, res) => {
+  assertAdvisingStudent(req.user);
+  const requests = await ExtraHoursRequest.find({ student: req.user._id, decision: { $ne: 'Withdrawn' } }).sort({
+    createdAt: -1,
+  });
+  const payments = await Payment.find({ student: req.user._id }).sort({ createdAt: -1 });
+  const byRequest = new Map();
+  for (const p of payments) {
+    const key = String(p.request);
+    if (!byRequest.has(key)) byRequest.set(key, []);
+    byRequest.get(key).push(paymentResponse(p));
+  }
+
+  const items = [];
+  for (const r of requests) {
+    const view = await requestResponse(r);
+    const reqPayments = byRequest.get(String(r._id)) ?? [];
+    items.push({
+      ...view,
+      payments: reqPayments,
+      canSettle:
+        r.decision === 'Approved' &&
+        !r.hoursApplied &&
+        SETTLEABLE.includes(r.settlementStatus) &&
+        !r.settlementLock &&
+        !reqPayments.some((p) => p.status === 'Pending') &&
+        !(await isReversed(r)),
+      openCheckout: reqPayments.find((p) => p.status === 'Pending')?._id ?? null,
+    });
+  }
+
+  res.json({ walletBalance: req.user.walletBalance ?? 0, items });
+};
+
+// POST /api/extra-hours/me/:requestId/wallet
+// Req 91: pay now from the wallet. Needs the whole amount (no split payments).
+export const payWithWallet = async (req, res) => {
+  // 1. Claim the request (only one settlement can win), 2. then take the money
+  const request = await claimForSettlement(req, 'wallet');
+
+  // Take the money only if the balance is enough, in one step
+  const student = await User.findOneAndUpdate(
+    { _id: req.user._id, walletBalance: { $gte: request.totalCost } },
+    { $inc: { walletBalance: -request.totalCost } },
+    { new: true }
+  );
+  if (!student) {
+    await releaseClaim(request, 'wallet');
+    throw new AppError(
+      `Your wallet balance (${(req.user.walletBalance ?? 0).toLocaleString()} EGP) is less than ${request.totalCost.toLocaleString()} EGP`,
+      400
+    );
+  }
+
+  const payment = await Payment.create({
+    student: student._id,
+    request: request._id,
+    amount: request.totalCost,
+    settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+    method: 'wallet',
+    status: 'Paid',
+    transactionReference: newReference('WAL'),
+    paidAt: new Date(),
+  });
+  await WalletTransaction.create({
+    student: student._id,
+    type: 'debit',
+    amount: request.totalCost,
+    description: `Extra-hours payment (${request.requestedHours} hours)`,
+    relatedModel: 'Payment',
+    relatedId: payment._id,
+    balanceAfter: student.walletBalance,
+  });
+
+  request.settlementOption = SETTLEMENT_OPTIONS.PAY_NOW;
+  request.settlementStatus = 'Paid';
+  request.settlementLock = null; // settled for good: hoursApplied now keeps every other claim out
+  request.settlementLockedAt = null;
+  request.history.push({ status: 'Paid', note: `Wallet ${payment.transactionReference}`, by: student._id });
+  await applyHours(request, student);
+  await request.save();
+  await syncWorkflow(student, 'Draft');
+
+  res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
+};
+
+// POST /api/extra-hours/me/:requestId/gateway
+// Req 91, 93: start a checkout on the sandbox gateway (a retry is just a new checkout).
+// Returns the Payment; the client opens the sandbox checkout page for it.
+export const startGatewayPayment = async (req, res) => {
+  // The claim stays on the request while the checkout is open (released by its result)
+  const request = await claimForSettlement(req, 'gateway');
+
+  let payment;
+  try {
+    payment = await Payment.create({
+      student: req.user._id,
+      request: request._id,
+      amount: request.totalCost,
+      settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+      method: 'gateway',
+      status: 'Pending',
+      transactionReference: newReference('SBX'), // the gateway's own reference; no card data is ever stored
+    });
+  } catch (err) {
+    await releaseClaim(request, 'gateway');
+    throw err;
+  }
+  request.settlementOption = SETTLEMENT_OPTIONS.PAY_NOW;
+  await request.save();
+
+  res.status(201).json({ payment: paymentResponse(payment) });
+};
+
+// GET /api/extra-hours/me/payments/:paymentId — the checkout page loads its payment
+export const getMyPayment = async (req, res) => {
+  assertAdvisingStudent(req.user);
+  const payment = mongoose.isValidObjectId(req.params.paymentId)
+    ? await Payment.findOne({ _id: req.params.paymentId, student: req.user._id })
+    : null;
+  if (!payment) throw new AppError('Payment not found', 404);
+  res.json({ payment: paymentResponse(payment) });
+};
+
+// ---------- Req 97: payment and deferred-charge history ----------
+// GET /api/extra-hours/me/payments
+// Every payment attempt and deferred charge, newest first, with its settlement option and status
+export const listMyPayments = async (req, res) => {
+  assertAdvisingStudent(req.user);
+  const payments = await Payment.find({ student: req.user._id })
+    .sort({ createdAt: -1 })
+    .populate({
+      path: 'request',
+      select: 'requestedHours courses term',
+      populate: [
+        { path: 'courses.course', select: 'code' },
+        { path: 'term', select: 'season academicYear' },
+      ],
+    });
+  res.json({
+    items: payments.map((p) => ({
+      ...paymentResponse(p),
+      request: p.request
+        ? {
+            _id: p.request._id,
+            requestedHours: p.request.requestedHours,
+            term: p.request.term ? termName(p.request.term) : null,
+            courses: p.request.courses.map((c) => c.course?.code).filter(Boolean),
+          }
+        : null,
+      refundedAt: p.refundedAt,
+      // Req 94: which document this record has
+      document: p.status === 'Paid' || p.status === 'Refunded' ? 'receipt' : p.status === 'Outstanding' ? 'deferral' : null,
+    })),
+  });
+};
+
+// ---------- Req 94: receipt or deferred-payment confirmation ----------
+// GET /api/extra-hours/me/payments/:paymentId/document
+// A paid (or later refunded) payment has a RECEIPT with its method and transaction reference.
+// An outstanding deferred charge has a DEFERRED-PAYMENT CONFIRMATION with the installment,
+// the amount due and the confirmation date; it is never called a paid receipt.
+export const getPaymentDocument = async (req, res) => {
+  assertAdvisingStudent(req.user);
+  const payment = mongoose.isValidObjectId(req.params.paymentId)
+    ? await Payment.findOne({ _id: req.params.paymentId, student: req.user._id })
+    : null;
+  if (!payment) throw new AppError('Payment not found', 404);
+
+  let kind = null;
+  if (payment.status === 'Paid' || payment.status === 'Refunded') kind = 'receipt';
+  else if (payment.status === 'Outstanding') kind = 'deferral';
+  if (!kind) throw new AppError(`A ${payment.status.toLowerCase()} payment has no receipt or confirmation`, 409);
+
+  const request = await ExtraHoursRequest.findById(payment.request);
+  const view = request ? await requestResponse(request) : null;
+
+  res.json({
+    kind,
+    title: kind === 'receipt' ? 'Payment receipt' : 'Deferred-payment confirmation',
+    student: { fullName: req.user.fullName, studentId: req.user.studentId, email: req.user.email },
+    term: view?.term ?? null,
+    courses: view?.courses ?? [],
+    requestedHours: view?.requestedHours ?? null,
+    amount: payment.amount,
+    status: payment.status,
+    // receipt only
+    method: kind === 'receipt' ? payment.method : null,
+    transactionReference: kind === 'receipt' ? payment.transactionReference : null,
+    paidAt: kind === 'receipt' ? payment.paidAt : null,
+    refundedAt: payment.refundedAt,
+    // confirmation only
+    installment: kind === 'deferral' ? payment.installment : null,
+    deferredChargeReference: kind === 'deferral' ? payment.deferredChargeReference : null,
+    amountDue: kind === 'deferral' ? payment.amount : null,
+    confirmedAt: kind === 'deferral' ? payment.createdAt : null,
+  });
+};
+
+// POST /api/extra-hours/me/payments/:paymentId/result      body { outcome: 'success' | 'failed' | 'cancelled' }
+// The sandbox gateway's answer. A real gateway would call the server itself; this sandbox
+// lets the checkout page choose the outcome so every path can be tried.
+export const finishGatewayPayment = async (req, res) => {
+  assertAdvisingStudent(req.user);
+  const outcome = req.body.outcome;
+  if (!['success', 'failed', 'cancelled'].includes(outcome)) {
+    throw new AppError('Outcome must be success, failed or cancelled', 400);
+  }
+
+  // Only a Pending checkout can finish, once
+  const status = { success: 'Paid', failed: 'Failed', cancelled: 'Cancelled' }[outcome];
+  const time = { success: 'paidAt', failed: 'failedAt', cancelled: 'cancelledAt' }[outcome];
+  const payment = mongoose.isValidObjectId(req.params.paymentId)
+    ? await Payment.findOneAndUpdate(
+        { _id: req.params.paymentId, student: req.user._id, method: 'gateway', status: 'Pending' },
+        { $set: { status, [time]: new Date() } },
+        { new: true }
+      )
+    : null;
+  if (!payment) throw new AppError('This checkout is not open any more', 409);
+
+  const request = await ExtraHoursRequest.findById(payment.request);
+  request.settlementStatus = status;
+  // The checkout is over: release the claim (after a failure or cancel the student may retry, Req 93)
+  request.settlementLock = null;
+  request.settlementLockedAt = null;
+  request.history.push({ status, note: `Gateway ${payment.transactionReference}`, by: req.user._id });
+  if (status === 'Paid') await applyHours(request, req.user);
+  await request.save();
+  if (status === 'Paid') await syncWorkflow(req.user, 'Draft');
+
+  res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
+};
+
+// POST /api/extra-hours/me/:requestId/defer
+// Req 92: add the amount to the next university installment. Creates an outstanding
+// deferred charge and activates the hours and courses at once. Nothing is charged now.
+export const deferToInstallment = async (req, res) => {
+  // Claimed first, so a wallet payment at the same moment cannot also go through
+  const request = await claimForSettlement(req, 'defer');
+  const term = await Term.findById(request.term);
+
+  let payment;
+  try {
+    payment = await Payment.create({
+      student: req.user._id,
+      request: request._id,
+      amount: request.totalCost,
+      settlementOption: SETTLEMENT_OPTIONS.DEFER,
+      method: null,
+      status: 'Outstanding',
+      deferredChargeReference: newReference('DEF'),
+      installment: term ? nextInstallment(term) : 'Next installment',
+    });
+  } catch (err) {
+    await releaseClaim(request, 'defer');
+    throw err;
+  }
+
+  request.settlementOption = SETTLEMENT_OPTIONS.DEFER;
+  request.settlementStatus = 'Deferred to Next Installment';
+  request.settlementLock = null; // settled for good: hoursApplied now keeps every other claim out
+  request.settlementLockedAt = null;
+  request.history.push({
+    status: 'Deferred to Next Installment',
+    note: `${payment.installment} (${payment.deferredChargeReference})`,
+    by: req.user._id,
+  });
+  await applyHours(request, req.user);
+  await request.save();
+  await syncWorkflow(req.user, 'Deferred to Next Installment');
+
+  res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
+};

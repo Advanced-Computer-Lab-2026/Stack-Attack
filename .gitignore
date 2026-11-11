@@ -148,3 +148,4 @@ postman/
 
 # There is no package.json at the root, so no root lock file either
 /package-lock.json
+.claude/
