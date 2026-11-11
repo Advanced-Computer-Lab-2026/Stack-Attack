@@ -7,12 +7,15 @@
 //           student's request.
 //   Req 44  the same list, searched by student ID, student name or course code
 //           (?search=).
+//   Req 45  the same list, filtered by status, Advisor, course and submission
+//           date (?status= &advisor= &course= &from= &to=).
 
+import mongoose from 'mongoose';
 import SlotChangeRequest from '../models/SlotChangeRequest.js';
 import Offering from '../models/Offering.js';
 import User from '../models/User.js';
 import Course from '../models/Course.js';
-import { ROLES, STUDENT_TYPES } from '../utils/constants.js';
+import { ROLES, STUDENT_TYPES, SLOT_CHANGE_STATUSES } from '../utils/constants.js';
 import { AppError } from '../middleware/errorHandler.js';
 
 // ---------- slot-change requests ----------
@@ -49,13 +52,69 @@ function slotChangeResponse(request, offeringsById) {
 // text the user typed, safe to put inside a RegExp
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// one query value as text ("" when absent); ?status=a&status=b is refused
+function queryText(value, name) {
+  if (value === undefined) return '';
+  if (typeof value !== 'string') throw new AppError(`Give ${name} only once`, 400);
+  return value.trim();
+}
+
+// "2026-11-07" -> the start (or end) of that day; same rules as the activity history (Req 124)
+function parseDay(value, name, endOfDay = false) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new AppError(`${name} must be a date like 2026-11-07`, 400);
+  const date = new Date(`${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}`);
+  const [y, m, d] = value.split('-').map(Number);
+  if (Number.isNaN(date.getTime()) || date.getFullYear() !== y || date.getMonth() + 1 !== m || date.getDate() !== d) {
+    throw new AppError(`${name} is not a real date`, 400);
+  }
+  return date;
+}
+
+// Req 45: ?status= &advisor= &course= &from= &to=  (all optional, combined with AND)
+function slotChangeFilters(query) {
+  const status = queryText(query.status, 'status');
+  const advisor = queryText(query.advisor, 'advisor');
+  const course = queryText(query.course, 'course');
+  const from = queryText(query.from, 'from');
+  const to = queryText(query.to, 'to');
+  const filter = {};
+
+  if (status) {
+    if (!SLOT_CHANGE_STATUSES.includes(status)) {
+      throw new AppError(`status must be one of: ${SLOT_CHANGE_STATUSES.join(', ')}`, 400);
+    }
+    filter.status = status;
+  }
+  if (advisor) {
+    if (!mongoose.isValidObjectId(advisor)) throw new AppError('Invalid advisor id', 400);
+    filter.advisor = advisor;
+  }
+  if (course) {
+    if (!mongoose.isValidObjectId(course)) throw new AppError('Invalid course id', 400);
+    filter.course = course;
+  }
+  if (from || to) {
+    filter.createdAt = {};
+    if (from) filter.createdAt.$gte = parseDay(from, 'from');
+    if (to) filter.createdAt.$lte = parseDay(to, 'to', true);
+    if (from && to && filter.createdAt.$gte > filter.createdAt.$lte) {
+      throw new AppError('from must be on or before to', 400);
+    }
+  }
+  return filter;
+}
+
 // GET /api/requests/slot-changes  (Advisor, Coordinator)
 // Req 43: Advisor -> only requests from the advising students assigned to them;
 //         Coordinator -> every advising student's request. Newest first.
 // Req 44: ?search=  matches part of the student ID, the student's name or the
 //         course code (case-insensitive; "csen701" also finds "CSEN 701").
+// Req 45: ?status= &advisor= &course= &from= &to= (submission date, both days included).
+// The response also has `filters`: the statuses, and the advisors and courses
+// that appear in the requests this user may see (for the filter dropdowns).
 export async function listSlotChangeRequests(req, res) {
   const conditions = [];
+  const filters = slotChangeFilters(req.query); // validate before any database work
 
   if (req.user.role === ROLES.ADVISOR) {
     const myStudents = await User.find({
@@ -79,6 +138,18 @@ export async function listSlotChangeRequests(req, res) {
     conditions.push({ $or: [{ student: { $in: students } }, { course: { $in: courses } }] });
   }
 
+  // dropdown choices come from everything this user may see, before search/filters
+  const visible = req.user.role === ROLES.ADVISOR ? conditions[0] : {};
+  const [advisorIds, courseIds] = await Promise.all([
+    SlotChangeRequest.distinct('advisor', visible),
+    SlotChangeRequest.distinct('course', visible),
+  ]);
+  const [advisorChoices, courseChoices] = await Promise.all([
+    User.find({ _id: { $in: advisorIds } }).select('fullName').sort({ fullName: 1 }),
+    Course.find({ _id: { $in: courseIds } }).select('code name').sort({ code: 1 }),
+  ]);
+
+  if (Object.keys(filters).length) conditions.push(filters);
   const filter = conditions.length ? { $and: conditions } : {};
   const requests = await SlotChangeRequest.find(filter)
     .populate('student', 'fullName studentId major currentSemester')
@@ -92,5 +163,13 @@ export async function listSlotChangeRequests(req, res) {
   const offeringsById = new Map(offerings.map((o) => [String(o._id), o]));
 
   const items = requests.map((r) => slotChangeResponse(r, offeringsById));
-  res.json({ items, total: items.length });
+  res.json({
+    items,
+    total: items.length,
+    filters: {
+      statuses: SLOT_CHANGE_STATUSES,
+      advisors: advisorChoices.map((a) => ({ _id: a._id, fullName: a.fullName })),
+      courses: courseChoices.map((c) => ({ _id: c._id, code: c.code, name: c.name })),
+    },
+  });
 }

@@ -1831,6 +1831,230 @@
               ]
             }
           }
+        },
+        {
+          "name": "Req 45 - Filter choices (statuses, advisors, courses)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const f = pm.response.json().filters;",
+                  "pm.test(\"Lists the four statuses\", () => pm.expect(f.statuses).to.eql([\"Pending\", \"Approved\", \"Rejected\", \"Withdrawn\"]));",
+                  "pm.test(\"Lists advisors and courses\", () => { pm.expect(f.advisors.length).to.be.above(0); pm.expect(f.courses.length).to.be.above(0); });",
+                  "pm.collectionVariables.set(\"slotChangeAdvisorId\", f.advisors[0]._id);",
+                  "pm.collectionVariables.set(\"slotChangeCourseId\", f.courses[0]._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 45 - Filter slot-change requests by status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Has pending requests\", () => pm.expect(items.length).to.be.above(0));",
+                  "pm.test(\"Only Pending\", () => items.forEach((i) => pm.expect(i.status).to.eql(\"Pending\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?status=Pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "Pending"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 45 - Filter slot-change requests by advisor and course",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Only that advisor\", () => items.forEach((i) => pm.expect(i.advisor._id).to.eql(pm.collectionVariables.get(\"slotChangeAdvisorId\"))));",
+                  "pm.test(\"Only that course\", () => items.forEach((i) => pm.expect(i.course._id).to.eql(pm.collectionVariables.get(\"slotChangeCourseId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?advisor={{slotChangeAdvisorId}}&course={{slotChangeCourseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "advisor",
+                  "value": "{{slotChangeAdvisorId}}"
+                },
+                {
+                  "key": "course",
+                  "value": "{{slotChangeCourseId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 45 - Filter slot-change requests by submission date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Has requests in the range\", () => pm.expect(items.length).to.be.above(0));",
+                  "pm.test(\"All submitted inside the range\", () => items.forEach((i) => { const d = new Date(i.submittedAt); pm.expect(d >= new Date(\"2026-01-01T00:00:00\") && d <= new Date(\"2030-12-31T23:59:59.999\")).to.be.true; }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?from=2026-01-01&to=2030-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2030-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 45 - Unknown status is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?status=Done",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "Done"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 45 - Date range must be in order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?from=2026-11-10&to=2026-11-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-10"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-01"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -3188,6 +3412,14 @@
     },
     {
       "key": "allSlotChangeCount",
+      "value": ""
+    },
+    {
+      "key": "slotChangeAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "slotChangeCourseId",
       "value": ""
     }
   ]
