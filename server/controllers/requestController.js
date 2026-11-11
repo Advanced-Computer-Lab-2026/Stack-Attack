@@ -9,6 +9,7 @@
 //           (?search=).
 //   Req 45  the same list, filtered by status, Advisor, course and submission
 //           date (?status= &advisor= &course= &from= &to=).
+//   Req 46  getSlotChangeRequest: open one request from those results.
 
 import mongoose from 'mongoose';
 import SlotChangeRequest from '../models/SlotChangeRequest.js';
@@ -171,5 +172,43 @@ export async function listSlotChangeRequests(req, res) {
       advisors: advisorChoices.map((a) => ({ _id: a._id, fullName: a.fullName })),
       courses: courseChoices.map((c) => ({ _id: c._id, code: c.code, name: c.name })),
     },
+  });
+}
+
+// GET /api/requests/slot-changes/:id  (Advisor, Coordinator)
+// Req 46: open one request picked from the search / filter results (Req 44, 45).
+// Same rule as the list (Req 43): an Advisor may open only requests from the
+// advising students assigned to them; a Coordinator may open any.
+export async function getSlotChangeRequest(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid request id', 400);
+
+  const request = await SlotChangeRequest.findById(req.params.id)
+    .populate('student', 'fullName studentId major currentSemester email academicStanding workflowStatus advisor')
+    .populate('advisor', 'fullName')
+    .populate('respondedBy', 'fullName')
+    .populate('course', 'code name')
+    .populate('term', 'season academicYear')
+    .populate('schedule', 'status');
+  if (!request) throw new AppError('Slot-change request not found', 404);
+
+  if (req.user.role === ROLES.ADVISOR && String(request.student?.advisor) !== String(req.user._id)) {
+    throw new AppError('You can only open requests from your own advising students', 403);
+  }
+
+  const offering = await Offering.findById(request.offering).select('slots');
+  const offeringsById = new Map(offering ? [[String(offering._id), offering]] : []);
+  const details = slotChangeResponse(request, offeringsById);
+  const { student, term, schedule } = request;
+
+  res.json({
+    ...details,
+    student: details.student && {
+      ...details.student,
+      email: student.email,
+      academicStanding: student.academicStanding,
+      workflowStatus: student.workflowStatus,
+    },
+    term: term ? { _id: term._id, name: `${term.season} ${term.academicYear}` } : null,
+    scheduleStatus: schedule?.status ?? null,
   });
 }

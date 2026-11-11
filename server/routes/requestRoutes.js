@@ -17,8 +17,10 @@ const staffAdvising = [protect, requireRole('advisor', 'coordinator'), requireAc
 // Req 44: ?search= student ID, student name or course code
 // Req 45: ?status= &advisor= &course= &from= &to= (submission date, YYYY-MM-DD)
 router.get('/slot-changes', ...staffAdvising, asyncHandler(requestController.listSlotChangeRequests));
+// Req 46: open one request from the results (same Advisor / Coordinator rule)
+router.get('/slot-changes/:id', ...staffAdvising, asyncHandler(requestController.getSlotChangeRequest));
 
 // TODO (see docs/SPRINT1.md):
-//   Sprint 2 (Req 40-42, 46-48, 64-69, 108-109)
+//   Sprint 2 (Req 40-42, 47-48, 64-69, 108-109)
 
 export default router;
