@@ -1384,6 +1384,219 @@
           }
         },
         {
+          "name": "Req 24 - Create an empty target term (Spring 2026/2027)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"targetTermId\", pm.response.json()._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terms"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academicYear\": \"2026/2027\",\n  \"season\": \"Spring\",\n  \"startDate\": \"2027-02-06\",\n  \"endDate\": \"2027-06-26\",\n  \"teachingStart\": \"2027-02-13\",\n  \"teachingEnd\": \"2027-05-27\",\n  \"advisingDeadline\": \"2027-03-14\",\n  \"swapDeadline\": \"2027-02-28\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 24 - Duplicate Winter 2025/2026 offerings into the target term",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Copies the previous term's offerings\", () => pm.expect(body.created.length).to.be.above(0));",
+                  "pm.test(\"Nothing skipped in an empty term\", () => pm.expect(body.skipped).to.have.length(0));",
+                  "pm.test(\"Reports conflicts\", () => pm.expect(body.conflicts).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offerings/duplicate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offerings",
+                "duplicate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academicYear\": \"2025/2026\",\n  \"season\": \"Winter\",\n  \"targetTermId\": \"{{targetTermId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 24 - Copies are unpublished drafts with no students",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Every copy is an unpublished draft\", () => pm.expect(items.every((o) => o.isPublished === false)).to.be.true);",
+                  "pm.test(\"Instructors and slots were copied\", () => pm.expect(items.every((o) => o.instructors.length > 0 && o.slots.length > 0)).to.be.true);",
+                  "pm.test(\"No students copied, remaining capacity recalculated\", () => pm.expect(items.every((o) => o.slots.every((s) => s.assignedCount === 0 && s.remainingCapacity === s.capacity))).to.be.true);",
+                  "pm.test(\"Remembers the source term\", () => pm.expect(items[0].copiedFrom.season).to.eql(\"Winter\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/offerings?term={{targetTermId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offerings"
+              ],
+              "query": [
+                {
+                  "key": "term",
+                  "value": "{{targetTermId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 24 - Duplicating again skips existing offerings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Nothing is overwritten\", () => pm.expect(body.created).to.have.length(0));",
+                  "pm.test(\"Every course is skipped\", () => pm.expect(body.skipped.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offerings/duplicate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offerings",
+                "duplicate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academicYear\": \"2025/2026\",\n  \"season\": \"Winter\",\n  \"targetTermId\": \"{{targetTermId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 24 - Source must be an earlier term",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offerings/duplicate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offerings",
+                "duplicate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academicYear\": \"2026/2027\",\n  \"season\": \"Spring\",\n  \"targetTermId\": \"{{targetTermId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "name": "Security - Admin cannot add advisors (coordinator only)",
           "event": [
             {
@@ -2777,6 +2990,10 @@
     {
       "key": "unassignedStudentId",
       "value": "56-31427"
+    },
+    {
+      "key": "targetTermId",
+      "value": ""
     }
   ]
 }

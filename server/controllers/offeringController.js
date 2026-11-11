@@ -5,6 +5,7 @@ import Term from '../models/Term.js';
 import Schedule from '../models/Schedule.js';
 import { slotsClash } from '../models/Slot.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { TERM_SEASONS } from '../utils/constants.js';
 
 async function checkRoomClash(termId, slot, ignoreSlotId) {
   const others = await Offering.find({ term: termId, 'slots.room': slot.room });
@@ -28,7 +29,10 @@ async function findOffering(id) {
 
 export async function listOfferings(req, res) {
   const filter = req.query.term ? { term: req.query.term } : {};
-  const items = await Offering.find(filter).populate('course', 'code name creditHours').sort({ createdAt: 1 });
+  const items = await Offering.find(filter)
+    .populate('course', 'code name creditHours')
+    .populate('copiedFrom', 'academicYear season') // Req 24
+    .sort({ createdAt: 1 });
   res.json({ items, total: items.length });
 }
 
@@ -105,6 +109,138 @@ export async function publishOffering(req, res) {
 
   const result = await Offering.updateMany({ term: termId }, { isPublished });
   res.json({ updated: result.modifiedCount });
+}
+
+// ---------- Req 24: duplicate offerings from a previous term ----------
+//
+// POST /api/offerings/duplicate  { academicYear, season, targetTermId }
+//
+// Copies every offering of the source term (academicYear + season) into the
+// target term as an UNPUBLISHED draft. Copied: course, instructors, eligible
+// major/semester groups, and each lecture/tutorial/lab slot's group, day,
+// times, room and maximum capacity. NOT copied: students (assignedCount
+// starts at 0, so remaining capacity = the copied capacity again), schedule
+// entries, swap/change requests, publication status or history.
+// A course that is already offered in the target term is skipped, never
+// overwritten. Room and instructor clashes are flagged, not blocked: the
+// Administrator reviews and publishes the drafts afterwards (Req 27).
+
+const slotLabel = (s) => `${s.day} ${s.startTime}-${s.endTime}`;
+
+export async function duplicateOfferings(req, res) {
+  const { academicYear, season, targetTermId } = req.body;
+
+  if (!/^\d{4}\/\d{4}$/.test(academicYear || '')) {
+    throw new AppError('Choose the source academic year, e.g. 2025/2026', 400);
+  }
+  if (!TERM_SEASONS.includes(season)) {
+    throw new AppError(`Choose the source season: ${TERM_SEASONS.join(', ')}`, 400);
+  }
+  if (!mongoose.isValidObjectId(targetTermId)) throw new AppError('Choose a valid target term', 400);
+
+  const [source, target] = await Promise.all([
+    Term.findOne({ academicYear, season }),
+    Term.findById(targetTermId),
+  ]);
+  if (!source) throw new AppError(`There is no ${season} ${academicYear} term`, 404);
+  if (!target) throw new AppError('Target term not found', 404);
+  if (String(source._id) === String(target._id)) {
+    throw new AppError('The source and target terms must be different', 400);
+  }
+  if (source.startDate >= target.startDate) {
+    throw new AppError('The source must be a previous term (it has to start before the target term)', 400);
+  }
+
+  const sourceOfferings = await Offering.find({ term: source._id }).populate('course', 'code name');
+  if (sourceOfferings.length === 0) {
+    throw new AppError(`${season} ${academicYear} has no course offerings to copy`, 404);
+  }
+
+  // What is already in the target term: skip those courses, and check the
+  // copies against their slots for room / instructor conflicts.
+  const existing = await Offering.find({ term: target._id }).populate('course', 'code');
+  const alreadyOffered = new Set(existing.map((o) => String(o.course._id)));
+
+  // Every slot that will be in the target term, used for the clash checks.
+  // Each entry: { code, instructors, slot }
+  const placed = existing.flatMap((o) =>
+    o.slots.map((slot) => ({ code: o.course.code, instructors: o.instructors, slot }))
+  );
+
+  const skipped = [];
+  const toCreate = [];
+  const conflicts = [];
+
+  for (const off of sourceOfferings) {
+    if (!off.course) continue; // course was deleted from the catalogue
+    const { code, name } = off.course;
+    if (alreadyOffered.has(String(off.course._id))) {
+      skipped.push({ code, name, reason: 'Already offered in the target term' });
+      continue;
+    }
+
+    // Only the slot structure is copied. assignedCount defaults to 0.
+    const slots = off.slots.map((s) => ({
+      type: s.type,
+      groupNumber: s.groupNumber,
+      day: s.day,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      room: s.room,
+      capacity: s.capacity,
+    }));
+
+    const warnings = [];
+    for (const slot of slots) {
+      for (const other of placed) {
+        if (!slotsClash(slot, other.slot)) continue;
+        if (slot.room === other.slot.room) {
+          const text = `Room ${slot.room} on ${slotLabel(slot)} is also used by ${other.code} ${other.slot.type} group ${other.slot.groupNumber}`;
+          warnings.push(text);
+          conflicts.push({ type: 'room', code, otherCode: other.code, room: slot.room, day: slot.day, time: `${slot.startTime}-${slot.endTime}`, text });
+        }
+        // An instructor gives the lectures, so two lectures that share an
+        // instructor cannot run at the same time.
+        if (slot.type === 'lecture' && other.slot.type === 'lecture') {
+          for (const person of off.instructors.filter((i) => other.instructors.includes(i))) {
+            const text = `${person} lectures ${code} and ${other.code} at the same time (${slotLabel(slot)})`;
+            warnings.push(text);
+            conflicts.push({ type: 'instructor', code, otherCode: other.code, instructor: person, day: slot.day, time: `${slot.startTime}-${slot.endTime}`, text });
+          }
+        }
+      }
+    }
+
+    toCreate.push({
+      course: off.course._id,
+      term: target._id,
+      instructors: off.instructors,
+      eligibleGroups: off.eligibleGroups,
+      isPublished: false, // every copy is a draft
+      slots,
+      copiedFrom: source._id,
+      copyWarnings: warnings,
+    });
+    // later copies are checked against this one too
+    slots.forEach((slot) => placed.push({ code, instructors: off.instructors, slot }));
+  }
+
+  const created = toCreate.length ? await Offering.insertMany(toCreate) : [];
+  const codeOf = new Map(sourceOfferings.filter((o) => o.course).map((o) => [String(o.course._id), o.course]));
+
+  res.status(201).json({
+    source: { _id: source._id, name: `${source.season} ${source.academicYear}` },
+    target: { _id: target._id, name: `${target.season} ${target.academicYear}` },
+    created: created.map((o) => ({
+      _id: o._id,
+      code: codeOf.get(String(o.course)).code,
+      name: codeOf.get(String(o.course)).name,
+      slots: o.slots.length,
+      warnings: o.copyWarnings.length,
+    })),
+    skipped,
+    conflicts,
+  });
 }
 
 export async function addSlot(req, res) {

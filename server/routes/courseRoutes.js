@@ -26,8 +26,9 @@ router.patch('/courses/:id', ...admin, asyncHandler(courseController.updateCours
 router.delete('/courses/:id', ...admin, asyncHandler(courseController.deleteCourse));
 
 // ================= OFFERING ROUTES =================
-// Publish must come BEFORE /:id
+// Publish and duplicate must come BEFORE /:id
 router.patch('/offerings/publish', ...admin, asyncHandler(offeringController.publishOffering));
+router.post('/offerings/duplicate', ...admin, asyncHandler(offeringController.duplicateOfferings)); // Req 24
 router.get('/offerings', ...staff, asyncHandler(offeringController.listOfferings));
 router.post('/offerings', ...admin, asyncHandler(offeringController.createOffering));
 router.get('/offerings/:id', ...staff, asyncHandler(offeringController.getOfferingById));
