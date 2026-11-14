@@ -55,7 +55,7 @@ export const appRoutes = [
   { path: '/advising/students/:studentId/history', element: <AcademicHistoryPage />, roles: STAFF_ADVISING },
   { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Pending work' }, // Req 122
   { path: '/extra-hours', element: <ExtraHoursRequestsPage />, roles: ['coordinator'], nav: 'Extra hours' }, // Req 84-87
-  { path: '/requests', element: <RequestsPage />, roles: STAFF_ADVISING, nav: 'Requests', sprint: 2 },
+  { path: '/requests', element: <RequestsPage />, roles: STAFF_ADVISING, nav: 'Slot changes' }, // Req 43-46
   { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans' }, // Req 103-109
   { path: '/graduation/students/:studentId', element: <GraduationPlanBuilderPage />, roles: ['advisor'] }, // Req 103-108
 

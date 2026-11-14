@@ -5,6 +5,7 @@
 // Req 32: registered courses and total credit hours
 // Req 33: click a course (in the list or the timetable) to see its slots
 // Req 49: print the schedule (uses the browser's print / Save as PDF)
+// Req 116: connect Google Calendar and sync the processed schedule (CalendarSyncCard)
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,6 +14,7 @@ import Button from '../components/Button';
 import Table from '../components/Table';
 import Timetable, { TimetableLegend } from '../components/Timetable';
 import Icon from '../components/Icons';
+import CalendarSyncCard from '../components/CalendarSyncCard';
 import { getErrorMessage } from '../services/api';
 import { getMySchedule, getMyCourses, getMyCourse, getPrintSchedule } from '../services/scheduleApi';
 import { termLabel, capitalize } from '../constants';
@@ -94,6 +96,7 @@ export default function MySchedulePage() {
           <p>{error}</p>
           {user.studentType === 'advising' && <p>Your advisor builds your schedule after you send your preferences.</p>}
         </div>
+        <CalendarSyncCard />
       </>
     );
   }
@@ -192,6 +195,8 @@ export default function MySchedulePage() {
           )}
         </div>
       </div>
+
+      <CalendarSyncCard />
     </>
   );
 }
