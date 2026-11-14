@@ -1,5 +1,5 @@
 // seats.js — take or give back ONE seat in a slot, in a single atomic database step
-// Owner: Member 7 — Requests, Payments & Graduation
+// Owner: Member 2 — Slot assignment
 //
 // Why not `slot.assignedCount += 1; await offering.save()`?
 // That reads the count, adds 1 in JavaScript and writes the result back. Two requests at the same

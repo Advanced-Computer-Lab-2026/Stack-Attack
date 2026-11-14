@@ -1,5 +1,5 @@
 // slotAssignmentRoutes.js — /api/advising — the slots of an advising draft
-// Owner: Member 7 — Requests, Payments & Graduation
+// Owner: Member 2 — Slot assignment
 //
 // Mounted in server.js at /api/advising, right after advisingRoutes (Member 6):
 //   Req 75   GET    /api/advising/students/:studentId/draft/courses/:courseId/slots

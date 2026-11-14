@@ -515,9 +515,12 @@ async function loadBachelorDraft(student, term) {
 // pending or approved but not yet applied (they join the schedule after payment). Returns the problem
 // as text, or null when the new courses fit (or the schedule has no bachelor project).
 // Used by Req 71 (add a course), Req 83 (extra-hours request) and the bachelor PUT.
-export async function bachelorLimitProblem(scheduleId, newCourseIds = []) {
+// withProject: true when the bachelor project is being added now (the PUT), so the limits apply
+// even though the schedule does not have the project yet.
+export async function bachelorLimitProblem(scheduleId, newCourseIds = [], { withProject = false } = {}) {
   const schedule = await Schedule.findById(scheduleId).select('student term courses bachelorProject');
-  if (!schedule?.bachelorProject?.included) return null;
+  if (!schedule) return null;
+  if (!withProject && !schedule.bachelorProject?.included) return null;
   const waiting = await ExtraHoursRequest.find({
     student: schedule.student,
     term: schedule.term,
@@ -666,8 +669,8 @@ export const saveBachelorProject = async (req, res) => {
     }
 
     // also counts courses of extra-hours requests approved but not yet paid (they join the schedule later)
-    const waitingProblem = await bachelorLimitProblem(schedule._id, chosen.map((c) => c.courseId));
-    if (waitingProblem && schedule.bachelorProject?.included) throw new AppError(waitingProblem, 400);
+    const waitingProblem = await bachelorLimitProblem(schedule._id, chosen.map((c) => c.courseId), { withProject: true });
+    if (waitingProblem) throw new AppError(waitingProblem, 400);
 
     const limits = await eligibility(student, term);
     const requestedHours = chosen.reduce((t, c) => t + c.hours, 0);

@@ -582,7 +582,21 @@ export async function decideRemovalRequest(req, res) {
     throw new AppError(`This request is already ${existing.status.toLowerCase()}`, 409);
   }
 
-  const outcome = decision === 'Approved' ? await removeFromUnprocessedSchedule(decided) : { courseRemoved: false, slotsRemoved: 0 };
+  let outcome = { courseRemoved: false, slotsRemoved: 0 };
+  if (decision === 'Approved') {
+    try {
+      outcome = await removeFromUnprocessedSchedule(decided);
+    } catch (err) {
+      // The course could not be taken out of the draft: put the request back to Pending so it is not
+      // left "Approved" with the course still in the schedule, and the Coordinator can try again.
+      await MandatoryRemovalRequest.updateOne(
+        { _id: decided._id, status: 'Approved', decidedBy: req.user._id },
+        { $set: { status: 'Pending', responseNote: '', decidedBy: null, decidedAt: null } }
+      );
+      console.error('Mandatory removal approval failed, request set back to Pending:', err.message);
+      throw new AppError('The course could not be removed from the student\'s schedule, so the request is still pending. Please try again.', 409);
+    }
+  }
 
   const request = await populateRemoval(MandatoryRemovalRequest.findById(decided._id));
   const what = `${request.course?.code ?? 'the course'} for ${request.student?.fullName} (${request.student?.studentId})`;

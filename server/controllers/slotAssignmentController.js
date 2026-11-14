@@ -1,5 +1,5 @@
 // slotAssignmentController.js — logic for the slots of an advising draft
-// Owner: Member 7 — Requests, Payments & Graduation (built on Member 6's draft builder)
+// Owner: Member 2 — Slot assignment (built on Member 6's draft builder)
 //
 // Req 75  view a chosen course's lecture, tutorial and lab slots with remaining capacity
 // Req 76  assign a student's lecture, tutorial and lab slots for a course
