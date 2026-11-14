@@ -15,6 +15,9 @@
 // Req 91  ... pays now by wallet or through the sandbox gateway; hours apply only after success
 // Req 92  ... confirms the next-installment deferral; hours apply at once, nothing is charged now
 // Req 93  ... retries a failed or cancelled gateway payment
+// Req 60  an Advisor / Coordinator adds the bachelor project to an eligible student's
+//         schedule (Winter or Spring) with up to four courses: at most two core and two
+//         humanities. Those courses are extra hours and go through the Req 83-93 flow.
 //
 // Rules from the requirements sheet (Req 83):
 //  - Probation students cannot receive extra hours.
@@ -47,6 +50,7 @@ import {
   EXTRA_HOURS_DECISIONS,
   SETTLEMENT_OPTIONS,
   SETTLEMENT_STATUSES,
+  TERM_SEASONS,
 } from '../utils/constants.js';
 
 const termName = (term) => `${term.season} ${term.academicYear}`;
@@ -249,6 +253,7 @@ async function requestResponse(request) {
         }
       : null,
     term: request.term ? termName(request.term) : null,
+    reason: request.reason, // 'Over allowance' or 'Bachelor project' (Req 60)
     advisor: request.advisor ? { _id: request.advisor._id, fullName: request.advisor.fullName } : null,
     courses: request.courses.map((c) => ({
       courseId: c.course?._id ?? c.course,
@@ -398,6 +403,309 @@ export const createRequest = async (req, res) => {
   res.status(201).json(await requestResponse(request));
 };
 
+// ---------- Req 60: the bachelor project ----------
+// Rules from the requirements sheet:
+//  - Only an eligible student (Req 59, bachelorEligibility) can have the project.
+//  - It is taken in Winter or Spring.
+//  - With the project the student takes at most four courses: at most two core and at most
+//    two humanities. Humanities are German, Seminar, Introduction to Management and Project
+//    Management. The limits count every course in the advising schedule plus the new ones.
+//  - Those courses are extra hours: they go through the normal approval and payment flow
+//    (Req 87-93) as an ExtraHoursRequest with reason 'Bachelor project'. The usual extra-hours
+//    cap (Req 83) does not apply to them, but probation students still cannot get extra hours.
+
+const BACHELOR_REASON = 'Bachelor project';
+const BACHELOR_SEASONS = TERM_SEASONS.filter((s) => s !== 'Summer'); // Winter, Spring
+const BACHELOR_LIMITS = Object.freeze({ maxCourses: 4, maxCore: 2, maxHumanities: 2 });
+
+// German courses and Project Management are type 'huma' in the catalogue; Introduction to
+// Management (MNGT 601) is stored as 'core' and Seminar courses are found by name.
+const HUMANITIES_CODES = ['MNGT 601'];
+const isHumanities = (course) =>
+  course.courseType === 'huma' || HUMANITIES_CODES.includes(course.code) || /seminar/i.test(course.name ?? '');
+
+// 'humanities', 'core' or null (electives fit neither group)
+function bachelorCategory(course) {
+  if (!course) return null;
+  if (isHumanities(course)) return 'humanities';
+  return course.courseType === 'core' ? 'core' : null;
+}
+
+// Courses that can be taken with the project this term: published, in the student's major,
+// offered this season, not passed, not being taken and not already in the draft. New
+// courses need their prerequisites; failed ones are repeats (higher price). Unlike Req 83
+// there is no "not ahead of your semester" check: bachelor students take final-year courses.
+async function bachelorCourses(student, term, schedule) {
+  const records = (await AcademicRecord.find({ student: student._id }).populate('course', 'code')).filter(
+    (r) => r.course
+  );
+  const passed = new Set(records.filter((r) => r.status === 'passed').map((r) => r.course.code));
+  const current = new Set(records.filter((r) => r.status === 'current').map((r) => r.course.code));
+  const failed = new Set(
+    records.filter((r) => r.status === 'failed' || r.status === 'unattended').map((r) => r.course.code)
+  );
+  const inDraft = new Set(schedule.courses.map((c) => String(c.course?._id ?? c.course)));
+
+  const offerings = await Offering.find({ term: term._id, isPublished: true }).populate(
+    'course',
+    'code name creditHours courseType majors prerequisites offeringSeason'
+  );
+
+  const all = [];
+  for (const o of offerings) {
+    const c = o.course;
+    if (!c || !c.majors.includes(student.major)) continue;
+    if (passed.has(c.code) || current.has(c.code) || inDraft.has(String(c._id))) continue;
+    if (!['Any', term.season].includes(c.offeringSeason)) continue;
+    const category = bachelorCategory(c);
+    if (!category) continue;
+    const isRepeat = failed.has(c.code);
+    if (!isRepeat && !c.prerequisites.every((p) => passed.has(p))) continue;
+    const pricePerHour = isRepeat ? EXTRA_HOUR_PRICE.REPEATED : EXTRA_HOUR_PRICE.NEW;
+    all.push({ courseId: c._id, code: c.code, name: c.name, creditHours: c.creditHours, category, isRepeat, pricePerHour });
+  }
+  all.sort((a, b) => a.code.localeCompare(b.code));
+  return {
+    all,
+    core: all.filter((c) => c.category === 'core'),
+    humanities: all.filter((c) => c.category === 'humanities'),
+  };
+}
+
+// How many courses the draft already holds, per group (the draft's courses must be populated)
+function draftCounts(schedule) {
+  const counts = { total: 0, core: 0, humanities: 0 };
+  for (const c of schedule.courses) {
+    counts.total += 1;
+    const category = bachelorCategory(c.course);
+    if (category) counts[category] += 1;
+  }
+  return counts;
+}
+
+// The bachelor requests this term that still hold courses: Pending, or Approved and not reversed
+async function activeBachelorRequests(student, term) {
+  const requests = await ExtraHoursRequest.find({
+    student: student._id,
+    term: term._id,
+    reason: BACHELOR_REASON,
+    decision: { $in: ['Pending', 'Approved'] },
+  }).sort({ createdAt: -1 });
+  const active = [];
+  for (const r of requests) if (r.decision === 'Pending' || !(await isReversed(r))) active.push(r);
+  return active;
+}
+
+async function loadBachelorDraft(student, term) {
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).populate(
+    'courses.course',
+    'code name creditHours courseType'
+  );
+  if (!schedule) throw new AppError('Create the advising draft first', 409);
+  return schedule;
+}
+
+// GET /api/extra-hours/students/:studentId/bachelor   (Advisor / Coordinator)
+// Eligibility, what is in the schedule now, the courses that can be added and the requests made.
+export const getBachelorProject = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).populate(
+    'courses.course',
+    'code name creditHours courseType'
+  );
+  const bachelor = await bachelorEligibility(student);
+  const active = await activeBachelorRequests(student, term);
+  const pendingOther = await ExtraHoursRequest.exists({
+    student: student._id,
+    term: term._id,
+    decision: 'Pending',
+    reason: { $ne: BACHELOR_REASON },
+  });
+  const probation = allowedHours(student).probation;
+  const counts = schedule ? draftCounts(schedule) : { total: 0, core: 0, humanities: 0 };
+
+  // Why the project (or its courses) cannot be added right now, if so
+  let blockedReason = null;
+  if (!bachelor.eligible) blockedReason = `Not eligible: ${bachelor.reason}`;
+  else if (!schedule) blockedReason = 'Create the advising draft first';
+  else if (schedule.status !== 'Draft') blockedReason = `The schedule is "${schedule.status}", so it can no longer be changed`;
+
+  let coursesBlockedReason = blockedReason;
+  if (!coursesBlockedReason) {
+    if (probation) coursesBlockedReason = 'Probation students cannot receive extra hours';
+    else if (active.length) coursesBlockedReason = 'Bachelor-project courses were already requested this term';
+    else if (pendingOther) coursesBlockedReason = 'This student already has a pending extra-hours request';
+  }
+
+  const empty = { all: [], core: [], humanities: [] };
+  const options = schedule && !coursesBlockedReason ? await bachelorCourses(student, term, schedule) : empty;
+
+  const allRequests = await ExtraHoursRequest.find({ student: student._id, term: term._id, reason: BACHELOR_REASON }).sort({
+    createdAt: -1,
+  });
+
+  res.json({
+    term: { _id: term._id, name: termName(term), season: term.season },
+    eligibility: bachelor,
+    draft: schedule ? { _id: schedule._id, status: schedule.status, editable: schedule.status === 'Draft' } : null,
+    bachelorProject: {
+      included: Boolean(schedule?.bachelorProject?.included),
+      season: schedule?.bachelorProject?.season ?? null,
+    },
+    seasons: BACHELOR_SEASONS,
+    limits: BACHELOR_LIMITS,
+    inSchedule: counts, // courses already in the draft, per group
+    remaining: {
+      courses: Math.max(0, BACHELOR_LIMITS.maxCourses - counts.total),
+      core: Math.max(0, BACHELOR_LIMITS.maxCore - counts.core),
+      humanities: Math.max(0, BACHELOR_LIMITS.maxHumanities - counts.humanities),
+    },
+    prices: EXTRA_HOUR_PRICE,
+    canAddProject: !blockedReason,
+    blockedReason,
+    canRequestCourses: !coursesBlockedReason,
+    coursesBlockedReason,
+    courses: { core: options.core, humanities: options.humanities },
+    requests: await Promise.all(allRequests.map(requestResponse)),
+  });
+};
+
+// PUT /api/extra-hours/students/:studentId/bachelor   (Advisor / Coordinator)
+// body { season: 'Winter' | 'Spring', courseIds?: ['<course _id>', ...] }
+// Adds the bachelor project to the draft (or changes its season). Chosen courses become one
+// extra-hours request with reason 'Bachelor project' that the Coordinator approves (Req 87)
+// and the student pays or defers (Req 90-92); only then do they join the schedule.
+export const saveBachelorProject = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+
+  const { season } = req.body ?? {};
+  if (!BACHELOR_SEASONS.includes(season)) {
+    throw new AppError(`season must be one of: ${BACHELOR_SEASONS.join(', ')}`, 400);
+  }
+  const courseIds = req.body?.courseIds ?? [];
+  if (!Array.isArray(courseIds) || courseIds.some((id) => typeof id !== 'string' || !mongoose.isValidObjectId(id))) {
+    throw new AppError('courseIds must be a list of course ids', 400);
+  }
+  if (new Set(courseIds).size !== courseIds.length) throw new AppError('Each course can be chosen only once', 400);
+
+  const bachelor = await bachelorEligibility(student);
+  if (!bachelor.eligible) throw new AppError(`Not eligible for the bachelor project: ${bachelor.reason}`, 400);
+
+  const schedule = await loadBachelorDraft(student, term);
+  if (schedule.status !== 'Draft') {
+    throw new AppError(`The schedule is "${schedule.status}", so it can no longer be changed`, 409);
+  }
+
+  let request = null;
+  if (courseIds.length > 0) {
+    if (allowedHours(student).probation) throw new AppError('Probation students cannot receive extra hours', 400);
+    if ((await activeBachelorRequests(student, term)).length) {
+      throw new AppError('Bachelor-project courses were already requested this term', 409);
+    }
+    if (await ExtraHoursRequest.exists({ student: student._id, term: term._id, decision: 'Pending' })) {
+      throw new AppError('This student already has a pending extra-hours request', 409);
+    }
+
+    const available = new Map((await bachelorCourses(student, term, schedule)).all.map((c) => [String(c.courseId), c]));
+    const chosen = courseIds.map((id) => {
+      const course = available.get(id);
+      if (!course) throw new AppError('One of the chosen courses cannot be taken with the bachelor project this term', 400);
+      return { ...course, hours: course.creditHours, subtotal: course.creditHours * course.pricePerHour };
+    });
+
+    // The four / two core / two humanities limits cover the whole schedule
+    const counts = draftCounts(schedule);
+    const total = counts.total + chosen.length;
+    const core = counts.core + chosen.filter((c) => c.category === 'core').length;
+    const humanities = counts.humanities + chosen.filter((c) => c.category === 'humanities').length;
+    const already = `(the schedule already has ${counts.total} course${counts.total === 1 ? '' : 's'})`;
+    if (total > BACHELOR_LIMITS.maxCourses) {
+      throw new AppError(`With the bachelor project at most ${BACHELOR_LIMITS.maxCourses} courses are allowed ${already}`, 400);
+    }
+    if (core > BACHELOR_LIMITS.maxCore) {
+      throw new AppError(`With the bachelor project at most ${BACHELOR_LIMITS.maxCore} core courses are allowed`, 400);
+    }
+    if (humanities > BACHELOR_LIMITS.maxHumanities) {
+      throw new AppError(`With the bachelor project at most ${BACHELOR_LIMITS.maxHumanities} humanities are allowed`, 400);
+    }
+
+    const limits = await eligibility(student, term);
+    const requestedHours = chosen.reduce((t, c) => t + c.hours, 0);
+    request = await ExtraHoursRequest.create({
+      student: student._id,
+      advisor: req.user._id,
+      term: term._id,
+      reason: BACHELOR_REASON,
+      courses: chosen.map((c) => ({
+        course: c.courseId,
+        creditHours: c.hours,
+        isRepeat: c.isRepeat,
+        pricePerHour: c.pricePerHour,
+        subtotal: c.subtotal,
+      })),
+      requestedHours,
+      totalCost: chosen.reduce((t, c) => t + c.subtotal, 0),
+      eligibility: {
+        allowedHours: limits.allowed,
+        currentHours: limits.allowed + limits.currentExtra,
+        isProbation: limits.probation,
+        graduatingWithinYear: limits.graduatingWithinYear,
+        graduationBasis: limits.graduationBasis,
+      },
+      history: [{ status: 'Pending', note: `Bachelor project (${season}): requested by ${req.user.fullName}`, by: req.user._id }],
+    });
+  }
+
+  schedule.bachelorProject = { included: true, season };
+  await schedule.save();
+
+  if (request) {
+    await syncWorkflow(student);
+    const coordinators = await User.find({ role: ROLES.COORDINATOR, isActive: true }).select('_id');
+    await notifyMany(
+      coordinators.map((c) => c._id),
+      {
+        title: 'Bachelor-project extra hours',
+        message: `${req.user.fullName} added the bachelor project (${season}) for ${student.fullName} (${student.studentId}) and requested ${request.requestedHours} extra hours for ${request.courses.length} course${request.courses.length === 1 ? '' : 's'}.`,
+        type: NOTIFICATION_TYPES.EXTRA_HOURS,
+        link: '/extra-hours',
+      }
+    );
+  }
+
+  res.json({
+    bachelorProject: { included: true, season },
+    request: request ? await requestResponse(request) : null,
+  });
+};
+
+// DELETE /api/extra-hours/students/:studentId/bachelor   (Advisor / Coordinator)
+// Takes the project off the draft. Refused while its courses are requested or approved:
+// a pending request is withdrawn first (Req 96); approved ones use the refund/cancel flow.
+export const removeBachelorProject = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadBachelorDraft(student, term);
+  if (schedule.status !== 'Draft') {
+    throw new AppError(`The schedule is "${schedule.status}", so it can no longer be changed`, 409);
+  }
+  if (!schedule.bachelorProject?.included) throw new AppError('The bachelor project is not in this schedule', 404);
+
+  const active = await activeBachelorRequests(student, term);
+  if (active.some((r) => r.decision === 'Pending')) {
+    throw new AppError('Withdraw the pending bachelor-project extra-hours request first', 409);
+  }
+  if (active.length) {
+    throw new AppError('The bachelor-project courses were already approved, so the project cannot be removed', 409);
+  }
+
+  schedule.bachelorProject = { included: false, season: null };
+  await schedule.save();
+  res.json({ bachelorProject: { included: false, season: null } });
+};
+
 // PATCH /api/extra-hours/:requestId/withdraw
 // Req 96: only while Pending, and only by the Advisor who requested it. An approved,
 // rejected, paid or deferred request uses the cancellation or refund flow instead.
@@ -482,15 +790,27 @@ export const getListFilters = async (req, res) => {
 
 // Approval confirms the rules and the cost again, with the student's record as it is now:
 // probation, the hour limits, and that every course is still requestable at the same price.
+// Bachelor-project requests (Req 60) skip the hour cap, but the student must still be
+// eligible, the project must still be in the schedule and the courses still allowed.
 async function recheckRequest(request, student, term) {
+  const isBachelor = request.reason === BACHELOR_REASON;
   const limits = await eligibility(student, term); // this request is not approved yet, so not counted
   if (limits.probation) return 'The student is now on probation and cannot receive extra hours';
-  if (request.requestedHours > limits.maxRequestable) {
+  if (!isBachelor && request.requestedHours > limits.maxRequestable) {
     return `Only ${limits.maxRequestable} more hours are allowed now, but ${request.requestedHours} were requested`;
   }
-  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).select('courses');
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' })
+    .select('courses bachelorProject')
+    .populate('courses.course', 'code name courseType');
   if (!schedule) return 'The student no longer has an advising draft';
-  const available = new Map((await requestableCourses(student, term, schedule)).map((c) => [String(c.courseId), c]));
+  if (isBachelor) {
+    if (!(await bachelorEligibility(student)).eligible) return 'The student is no longer eligible for the bachelor project';
+    if (!schedule.bachelorProject?.included) return 'The bachelor project is no longer in the schedule';
+  }
+  const options = isBachelor
+    ? (await bachelorCourses(student, term, schedule)).all
+    : await requestableCourses(student, term, schedule);
+  const available = new Map(options.map((c) => [String(c.courseId), c]));
   for (const item of request.courses) {
     const now = available.get(String(item.course));
     if (!now) return 'One of the requested courses can no longer be requested for this student';

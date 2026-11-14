@@ -30,7 +30,6 @@
 // carries a version lock (`__v`), so a decision made on data someone else just changed is refused with
 // 409 instead of being applied.
 
-import mongoose from 'mongoose';
 import Term from '../models/Term.js';
 import Schedule from '../models/Schedule.js';
 import Offering from '../models/Offering.js';
@@ -235,7 +234,7 @@ export const getCourseSlots = async (req, res) => {
 // Assigns a group of each type given. Give at least one slot id per group; every session of that group is
 // assigned. You may assign lecture, tutorial and lab together or one type at a time (Req 79 reports what is missing).
 export const assignSlots = async (req, res) => {
-  const { student, schedule, course, offering } = await loadContext(req);
+  const { schedule, course, offering } = await loadContext(req);
   assertEditable(schedule);
   assertPublished(course, offering);
 
