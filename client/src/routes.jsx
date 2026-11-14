@@ -32,6 +32,7 @@ import MyExtraHoursPage from './pages/MyExtraHoursPage'; // Member 3: Req 88-93
 import SandboxCheckoutPage from './pages/SandboxCheckoutPage'; // Member 3: Req 91, 93
 import NotificationsPage from './pages/NotificationsPage';
 import ActivityHistoryPage from './pages/ActivityHistoryPage';
+import MandatoryRemovalsPage from './pages/MandatoryRemovalsPage'; // Req 65-69
 
 const STAFF_ADVISING = ['advisor', 'coordinator'];
 
@@ -54,6 +55,8 @@ export const appRoutes = [
   { path: '/advising/students/:studentId', element: <AdvisingStudentDetailPage />, roles: STAFF_ADVISING },
   { path: '/advising/students/:studentId/history', element: <AcademicHistoryPage />, roles: STAFF_ADVISING },
   { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Pending work' }, // Req 122
+  { path: '/mandatory-removals', element: <MandatoryRemovalsPage />, roles: ['coordinator'], nav: 'Course removals' }, // Req 65-67
+  { path: '/mandatory-removals/:id', element: <MandatoryRemovalsPage />, roles: ['coordinator'] }, // Req 68-69 (notification link)
   { path: '/extra-hours', element: <ExtraHoursRequestsPage />, roles: ['coordinator'], nav: 'Extra hours' }, // Req 84-87
   { path: '/requests', element: <RequestsPage />, roles: STAFF_ADVISING, nav: 'Requests', sprint: 2 },
   { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans' }, // Req 103-109

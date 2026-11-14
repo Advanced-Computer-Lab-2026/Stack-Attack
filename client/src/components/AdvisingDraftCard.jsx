@@ -10,11 +10,13 @@
 // Req 74: "Save draft" saves everything (including unsaved mandatory ticks), so the
 //         incomplete schedule can be left and edited again later by anyone.
 // Req 79: the validation issues, checked again after every course change.
+// Req 75-78: the slots of each course (SlotAssignmentCard), after the courses are chosen.
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
 import MandatoryCoursesCard from './MandatoryCoursesCard';
 import OtherCoursesCard from './OtherCoursesCard';
+import SlotAssignmentCard from './SlotAssignmentCard';
 import ValidationCard from './ValidationCard';
 import { getErrorMessage } from '../services/api';
 import {
@@ -47,6 +49,8 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
   const [savedAt, setSavedAt] = useState(null); // shows "Draft saved" after the button is used
   // Req 79: goes up on any course change, so the validation card checks again
   const [coursesVersion, setCoursesVersion] = useState(0);
+  // Req 75-78: goes up on any slot change, so the validation card checks again
+  const [slotsVersion, setSlotsVersion] = useState(0);
 
   // Both course cards report the updated draft and hours after each change
   const handleCoursesChanged = (updatedDraft, updatedHours) => {
@@ -223,8 +227,13 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
         <OtherCoursesCard studentId={studentId} reloadKey={mandatoryVersion} onChanged={handleCoursesChanged} />
       )}
 
-      {/* Req 79: step 3, everything that is still wrong before review and processing */}
-      {!loading && draft && <ValidationCard studentId={studentId} reloadKey={coursesVersion} />}
+      {/* Req 75-78: step 3, the lecture, tutorial and lab groups of each course */}
+      {!loading && draft && (
+        <SlotAssignmentCard studentId={studentId} reloadKey={coursesVersion} onChanged={() => setSlotsVersion((v) => v + 1)} />
+      )}
+
+      {/* Req 79: step 4, everything that is still wrong before review and processing */}
+      {!loading && draft && <ValidationCard studentId={studentId} reloadKey={`${coursesVersion}-${slotsVersion}`} />}
     </>
   );
 }

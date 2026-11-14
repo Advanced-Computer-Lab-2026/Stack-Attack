@@ -24,3 +24,11 @@ export const termLabel = (term) => (term ? `${term.season} ${term.academicYear}`
 export const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 export const capitalize = (text = '') => text.charAt(0).toUpperCase() + text.slice(1);
+
+// Req 64: valid reasons for removing a mandatory course (server/utils/constants.js REMOVAL_REASONS)
+export const REMOVAL_REASONS = [
+  { value: 'First makeup eligible', hint: 'Marked mandatory by mistake: the first makeup of this course was not used' },
+  { value: 'Second makeup eligible', hint: 'Only when the student has one or two failed courses' },
+  { value: 'Completed more than 157 hours', hint: 'Deferral: the student completed more than 157 credit hours' },
+  { value: 'Restricted CS/Math/Physics pair', hint: 'Deferral: a restricted CS / Math / Physics pair in the planned schedule' },
+];
