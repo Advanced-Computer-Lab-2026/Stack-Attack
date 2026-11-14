@@ -31,6 +31,7 @@ import Term from '../models/Term.js';
 import User from '../models/User.js';
 import Offering from '../models/Offering.js';
 import Schedule from '../models/Schedule.js';
+import Course from '../models/Course.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import Payment from '../models/Payment.js';
@@ -352,6 +353,10 @@ export const createRequest = async (req, res) => {
     return { ...course, hours, subtotal: hours * course.pricePerHour };
   });
 
+  // Req 60: a bachelor-project student keeps to four courses (two core, two humanities)
+  const bachelorProblem = await bachelorLimitProblem(schedule._id, chosen.map((c) => c.courseId));
+  if (bachelorProblem) throw new AppError(bachelorProblem, 400);
+
   const requestedHours = chosen.reduce((t, c) => t + c.hours, 0);
   if (requestedHours > limits.maxRequestable) {
     const rule = limits.graduatingWithinYear
@@ -505,6 +510,35 @@ async function loadBachelorDraft(student, term) {
   return schedule;
 }
 
+// Req 60: with the bachelor project the student takes at most four courses: two core and two
+// humanities. Counted over the schedule's courses PLUS the courses of extra-hours requests that are
+// pending or approved but not yet applied (they join the schedule after payment). Returns the problem
+// as text, or null when the new courses fit (or the schedule has no bachelor project).
+// Used by Req 71 (add a course), Req 83 (extra-hours request) and the bachelor PUT.
+export async function bachelorLimitProblem(scheduleId, newCourseIds = []) {
+  const schedule = await Schedule.findById(scheduleId).select('student term courses bachelorProject');
+  if (!schedule?.bachelorProject?.included) return null;
+  const waiting = await ExtraHoursRequest.find({
+    student: schedule.student,
+    term: schedule.term,
+    $or: [{ decision: 'Pending' }, { decision: 'Approved', hoursApplied: false }],
+  }).select('courses settlementStatus decision');
+  const waitingIds = [];
+  for (const r of waiting) if (!(await isReversed(r))) waitingIds.push(...r.courses.map((c) => String(c.course)));
+  const ids = [...new Set([...schedule.courses.map((c) => String(c.course)), ...waitingIds, ...newCourseIds.map(String)])];
+  const courses = await Course.find({ _id: { $in: ids } }).select('code name courseType');
+  const total = courses.length;
+  const core = courses.filter((c) => bachelorCategory(c) === 'core').length;
+  const humanities = courses.filter((c) => bachelorCategory(c) === 'humanities').length;
+  const rule = 'With the bachelor project the student may take at most';
+  if (total > BACHELOR_LIMITS.maxCourses) return `${rule} ${BACHELOR_LIMITS.maxCourses} courses (this would make ${total})`;
+  if (core > BACHELOR_LIMITS.maxCore) return `${rule} ${BACHELOR_LIMITS.maxCore} core courses (this would make ${core})`;
+  if (humanities > BACHELOR_LIMITS.maxHumanities) {
+    return `${rule} ${BACHELOR_LIMITS.maxHumanities} humanities (this would make ${humanities})`;
+  }
+  return null;
+}
+
 // GET /api/extra-hours/students/:studentId/bachelor   (Advisor / Coordinator)
 // Eligibility, what is in the schedule now, the courses that can be added and the requests made.
 export const getBachelorProject = async (req, res) => {
@@ -630,6 +664,10 @@ export const saveBachelorProject = async (req, res) => {
     if (humanities > BACHELOR_LIMITS.maxHumanities) {
       throw new AppError(`With the bachelor project at most ${BACHELOR_LIMITS.maxHumanities} humanities are allowed`, 400);
     }
+
+    // also counts courses of extra-hours requests approved but not yet paid (they join the schedule later)
+    const waitingProblem = await bachelorLimitProblem(schedule._id, chosen.map((c) => c.courseId));
+    if (waitingProblem && schedule.bachelorProject?.included) throw new AppError(waitingProblem, 400);
 
     const limits = await eligibility(student, term);
     const requestedHours = chosen.reduce((t, c) => t + c.hours, 0);

@@ -6,6 +6,7 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { protect, requireRole } from '../middleware/auth.js';
 import { requireActiveAdvisor } from '../middleware/advisingAccess.js';
 import * as requestController from '../controllers/requestController.js';
+import { loadAdvisingStudent } from '../middleware/advisingAccess.js';
 
 const router = Router();
 
@@ -19,6 +20,22 @@ const staffAdvising = [protect, requireRole('advisor', 'coordinator'), requireAc
 router.get('/slot-changes', ...staffAdvising, asyncHandler(requestController.listSlotChangeRequests));
 // Req 46: open one request from the results (same Advisor / Coordinator rule)
 router.get('/slot-changes/:id', ...staffAdvising, asyncHandler(requestController.getSlotChangeRequest));
+
+// ================= MANDATORY-COURSE REMOVAL REQUESTS (Req 64-69) =================
+// Req 64: an Advisor (still in the advising system) asks to remove a mandatory course
+//         POST /mandatory-removals/students/:studentId   body { courseId, reasonType, reason }
+//         GET  /mandatory-removals/students/:studentId   the student's requests this term (Advisor / Coordinator)
+// Req 65-67: GET   /mandatory-removals   ?search= &status= &advisor= &from= &to=   (Coordinator)
+// Req 68:    GET   /mandatory-removals/:id                                         (Coordinator)
+// Req 69:    PATCH /mandatory-removals/:id/decision   body { decision, responseNote } (Coordinator)
+const advisorForStudent = [protect, requireRole('advisor'), requireActiveAdvisor, loadAdvisingStudent];
+const staffForStudent = [...staffAdvising, loadAdvisingStudent];
+const coordinatorOnly = [protect, requireRole('coordinator')];
+router.post('/mandatory-removals/students/:studentId', ...advisorForStudent, asyncHandler(requestController.createRemovalRequest));
+router.get('/mandatory-removals/students/:studentId', ...staffForStudent, asyncHandler(requestController.listStudentRemovalRequests));
+router.get('/mandatory-removals', ...coordinatorOnly, asyncHandler(requestController.listRemovalRequests));
+router.get('/mandatory-removals/:id', ...coordinatorOnly, asyncHandler(requestController.getRemovalRequest));
+router.patch('/mandatory-removals/:id/decision', ...coordinatorOnly, asyncHandler(requestController.decideRemovalRequest));
 
 // TODO (see docs/SPRINT1.md):
 //   Sprint 2 (Req 40-42, 47-48, 64-69, 108-109)
