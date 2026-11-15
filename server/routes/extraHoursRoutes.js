@@ -6,6 +6,11 @@
 //   Req 83  GET   /api/extra-hours/students/:studentId/options   limits + courses that can be requested
 //           GET   /api/extra-hours/students/:studentId           the student's requests this term
 //           POST  /api/extra-hours/students/:studentId           body { courses: [{ courseId, hours }] }: an Advisor requests
+//   Req 60  GET    /api/extra-hours/students/:studentId/bachelor  eligibility, season, courses that can be added
+//           PUT    /api/extra-hours/students/:studentId/bachelor  body { season, courseIds }: add the bachelor project;
+//                                                                 the courses become a 'Bachelor project' extra-hours request
+//           DELETE /api/extra-hours/students/:studentId/bachelor  take the project off the draft
+//                                                                 (Advisor / Coordinator)
 //   Req 96  PATCH /api/extra-hours/:requestId/withdraw           the requesting Advisor withdraws a pending request
 //   Req 84-86 GET /api/extra-hours                               every request (?search, advisor, decision,
 //                                                               settlementOption, settlementStatus) — Coordinator
@@ -43,6 +48,9 @@ import {
   deferToInstallment,
   listMyPayments,
   getPaymentDocument,
+  getBachelorProject,
+  saveBachelorProject,
+  removeBachelorProject,
 } from '../controllers/extraHoursController.js';
 
 const router = Router();
@@ -84,6 +92,11 @@ router.get(
   loadAdvisingStudent,
   asyncHandler(getAdvisingOverview)
 );
+
+// Req 60: an Advisor or Coordinator adds the bachelor project to the draft
+router.get('/students/:studentId/bachelor', ...staffForStudent, asyncHandler(getBachelorProject));
+router.put('/students/:studentId/bachelor', ...staffForStudent, asyncHandler(saveBachelorProject));
+router.delete('/students/:studentId/bachelor', ...staffForStudent, asyncHandler(removeBachelorProject));
 
 // Req 83
 router.get('/students/:studentId/options', ...staffForStudent, asyncHandler(getRequestOptions));

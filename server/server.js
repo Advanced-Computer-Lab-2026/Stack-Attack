@@ -22,6 +22,7 @@ import courseRoutes from './routes/courseRoutes.js';
 import scheduleRoutes from './routes/scheduleRoutes.js';
 import swapRoutes from './routes/swapRoutes.js';
 import advisingRoutes from './routes/advisingRoutes.js';
+import slotAssignmentRoutes from './routes/slotAssignmentRoutes.js'; // Req 75-78
 import requestRoutes from './routes/requestRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import extraHoursRoutes from './routes/extraHoursRoutes.js'; // Member 3: Req 59, 83-88, 95-96
@@ -49,6 +50,7 @@ app.use('/api', courseRoutes); // defines /api/terms, /api/courses, /api/offerin
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/swaps', swapRoutes);
 app.use('/api/advising', advisingRoutes);
+app.use('/api/advising', slotAssignmentRoutes); // Req 75-78: the slots of an advising draft
 app.use('/api/requests', requestRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/extra-hours', extraHoursRoutes);

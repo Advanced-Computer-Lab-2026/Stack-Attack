@@ -37,6 +37,8 @@ import {
 } from '../utils/constants.js';
 import { cleanPreferenceItems } from '../utils/preferenceValidation.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
+import { releaseEntrySeats } from '../utils/seats.js';
+import { bachelorLimitProblem } from './extraHoursController.js';
 
 // Req 52 "pending-request type". Slot-change and extra-hours requests are built in
 // Sprint 2, so for now a request counts as pending when the student's workflow
@@ -532,10 +534,12 @@ export const saveMandatorySelection = async (req, res) => {
 
   // Drop slots of courses that are no longer in the draft
   const kept = new Set(schedule.courses.map(courseIdOf));
+  const dropped = schedule.entries.filter((e) => !kept.has(String(e.course)));
   schedule.entries = schedule.entries.filter((e) => kept.has(String(e.course)));
 
   schedule.mandatoryReviewedAt = new Date();
   await schedule.save();
+  await releaseEntrySeats(dropped); // their seats go back to the slots (Req 78 rule)
   await schedule.populate('courses.course', 'code name creditHours');
 
   res.json(await mandatoryResponse(student, term, schedule));
@@ -701,6 +705,10 @@ export const addOtherCourse = async (req, res) => {
     );
   }
 
+  // Req 60: with the bachelor project the schedule holds at most four courses (two core, two humanities)
+  const bachelorProblem = await bachelorLimitProblem(schedule._id, [course.courseId]);
+  if (bachelorProblem) throw new AppError(bachelorProblem, 400);
+
   schedule.courses.push({ course: course.courseId, offering: course.offeringId, isMandatory: false, isExtra: false });
   await schedule.save();
   await schedule.populate('courses.course', 'code name creditHours');
@@ -725,8 +733,10 @@ export const removeOtherCourse = async (req, res) => {
   }
 
   schedule.courses = schedule.courses.filter((c) => courseIdOf(c) !== courseId);
+  const dropped = schedule.entries.filter((e) => String(e.course) === courseId);
   schedule.entries = schedule.entries.filter((e) => String(e.course) !== courseId);
   await schedule.save();
+  await releaseEntrySeats(dropped); // their seats go back to the slots (Req 78 rule)
 
   res.json(await otherCoursesResponse(student, term, schedule));
 };
@@ -879,3 +889,5 @@ export const getValidation = async (req, res) => {
   const blocking = issues.filter((i) => i.blocking).length;
   res.json({ issues, blocking, valid: blocking === 0 });
 };
+// Req 64: the removal requests (requestController.js) use the same mandatory list as Req 63
+export { mandatoryCandidates };

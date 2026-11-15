@@ -10,14 +10,33 @@
 //   Req 45  the same list, filtered by status, Advisor, course and submission
 //           date (?status= &advisor= &course= &from= &to=).
 //   Req 46  getSlotChangeRequest: open one request from those results.
+//
+// Mandatory-course removal requests (Req 64-69) — Member 2:
+//   Req 64  createRemovalRequest: an Advisor asks to remove one of an advising student's
+//           mandatory courses this term, with a reason type and an explanation.
+//   Req 65  listRemovalRequests: the Coordinator sees every request, newest first,
+//   Req 66  ... searched by student ID, course code, Advisor name or GUC email (?search=),
+//   Req 67  ... filtered by Advisor, status and submission date (?advisor= &status= &from= &to=).
+//   Req 68  getRemovalRequest: open one request with what the Coordinator needs to decide.
+//   Req 69  decideRemovalRequest: approve or reject with a response note. Approval removes the
+//           course from the mandatory list (advisingController.mandatoryCandidates skips approved
+//           removals) and from any unprocessed advising schedule; rejection leaves it mandatory.
 
 import mongoose from 'mongoose';
 import SlotChangeRequest from '../models/SlotChangeRequest.js';
 import Offering from '../models/Offering.js';
 import User from '../models/User.js';
 import Course from '../models/Course.js';
+import Term from '../models/Term.js';
+import Schedule from '../models/Schedule.js';
+import AcademicRecord from '../models/AcademicRecord.js';
+import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
 import { ROLES, STUDENT_TYPES, SLOT_CHANGE_STATUSES } from '../utils/constants.js';
+import { REMOVAL_STATUSES, REMOVAL_REASONS, NOTIFICATION_TYPES } from '../utils/constants.js';
 import { AppError } from '../middleware/errorHandler.js';
+import notify, { notifyMany } from '../utils/notify.js';
+import { releaseEntrySeats } from '../utils/seats.js';
+import { mandatoryCandidates } from './advisingController.js';
 
 // ---------- slot-change requests ----------
 
@@ -211,4 +230,385 @@ export async function getSlotChangeRequest(req, res) {
     term: term ? { _id: term._id, name: `${term.season} ${term.academicYear}` } : null,
     scheduleStatus: schedule?.status ?? null,
   });
+}
+
+// ---------- mandatory-course removal requests (Req 64-69) ----------
+
+// A schedule is "unprocessed" until it is processed (Req 81); approval clears the course from it
+const UNPROCESSED_SCHEDULE_STATUSES = ['Draft', 'Ready for Student Review', 'Reopened'];
+const SECOND_MAKEUP_MAX_FAILED = 2; // a second makeup only with one or two failed courses
+const DEFERRAL_MIN_HOURS = 157; // a deferral: the student completed MORE than 157 hours
+
+async function currentTerm() {
+  const term = await Term.findOne({ isCurrent: true });
+  if (!term) throw new AppError('No current term is set yet. Ask the administrator to set one.', 409);
+  return term;
+}
+
+// Facts the reason rules (Req 64) and the Coordinator's detail page (Req 68) use, all from the record:
+//   failedCourses  courses with a failed attempt that were never passed afterwards
+//   makeups        for this course, whether the first / second makeup of its latest year was used
+async function removalFacts(student, courseId) {
+  const records = await AcademicRecord.find({ student: student._id }).populate('course', 'code name');
+  const passed = new Set(records.filter((r) => r.status === 'passed' && r.course).map((r) => String(r.course._id)));
+  const failedCourses = [
+    ...new Map(
+      records
+        .filter((r) => r.status === 'failed' && r.course && !passed.has(String(r.course._id)))
+        .map((r) => [String(r.course._id), { code: r.course.code, name: r.course.name }])
+    ).values(),
+  ].sort((a, b) => a.code.localeCompare(b.code));
+
+  const attempts = records
+    .filter((r) => r.course && String(r.course._id) === String(courseId))
+    .map((r) => ({ academicYear: r.academicYear, term: r.term, grade: r.grade, status: r.status }));
+  const latestYear = attempts.map((a) => a.academicYear).sort().at(-1) ?? null;
+  const inLatestYear = attempts.filter((a) => a.academicYear === latestYear);
+
+  return {
+    failedCourses,
+    failedCourseCount: failedCourses.length,
+    completedHours: student.completedHours ?? 0,
+    attempts,
+    makeups: {
+      academicYear: latestYear,
+      firstUsed: inLatestYear.some((a) => a.term === 'First Makeup'),
+      secondUsed: inLatestYear.some((a) => a.term === 'Second Makeup'),
+    },
+  };
+}
+
+// Req 64: the cases the sheet lists as valid. The restricted CS / Math / Physics pair depends on the
+// student's planned schedule, so it is accepted on the Advisor's explanation.
+function checkReason(reasonType, facts) {
+  switch (reasonType) {
+    case 'First makeup eligible':
+      if (facts.makeups.firstUsed) return `The first makeup of this course was already used (${facts.makeups.academicYear})`;
+      return null;
+    case 'Second makeup eligible':
+      if (facts.failedCourseCount < 1 || facts.failedCourseCount > SECOND_MAKEUP_MAX_FAILED) {
+        return `A second makeup is only available with one or two failed courses (the student has ${facts.failedCourseCount})`;
+      }
+      if (facts.makeups.secondUsed) return `The second makeup of this course was already used (${facts.makeups.academicYear})`;
+      return null;
+    case 'Completed more than 157 hours':
+      if (facts.completedHours <= DEFERRAL_MIN_HOURS) {
+        return `A deferral on this ground needs more than ${DEFERRAL_MIN_HOURS} completed hours (the student has ${facts.completedHours})`;
+      }
+      return null;
+    default:
+      return null;
+  }
+}
+
+const personInfo = (u) => (u ? { _id: u._id, fullName: u.fullName, email: u.email } : null);
+
+// One output format for the list, the detail page and the responses to Req 64 / 69
+function removalResponse(r) {
+  return {
+    _id: r._id,
+    status: r.status,
+    submittedAt: r.createdAt,
+    student: r.student?.fullName
+      ? {
+          _id: r.student._id,
+          studentId: r.student.studentId,
+          fullName: r.student.fullName,
+          email: r.student.email,
+          major: r.student.major,
+          currentSemester: r.student.currentSemester,
+        }
+      : null,
+    course: r.course?.code ? { _id: r.course._id, code: r.course.code, name: r.course.name, creditHours: r.course.creditHours } : null,
+    term: r.term?.season ? { _id: r.term._id, name: `${r.term.season} ${r.term.academicYear}` } : null,
+    advisor: personInfo(r.advisor?.fullName ? r.advisor : null),
+    reasonType: r.reasonType,
+    reason: r.reason,
+    responseNote: r.responseNote,
+    decidedBy: personInfo(r.decidedBy?.fullName ? r.decidedBy : null),
+    decidedAt: r.decidedAt,
+  };
+}
+
+const populateRemoval = (query) =>
+  query
+    .populate('student', 'studentId fullName email major currentSemester completedHours academicStanding advisor workflowStatus')
+    .populate('course', 'code name creditHours')
+    .populate('term', 'season academicYear')
+    .populate('advisor', 'fullName email')
+    .populate('decidedBy', 'fullName email');
+
+// POST /api/requests/mandatory-removals/students/:studentId      (Advisor)
+// body { courseId, reasonType, reason }
+// Req 64: the course must be one of the student's mandatory courses this term (Req 61, 63),
+// the reason type one of REMOVAL_REASONS, and the explanation is required. Every Coordinator is told.
+export async function createRemovalRequest(req, res) {
+  const student = req.targetStudent; // loaded and access-checked by loadAdvisingStudent
+  const { courseId, reasonType } = req.body ?? {};
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+
+  if (typeof courseId !== 'string' || !mongoose.isValidObjectId(courseId)) throw new AppError('courseId must be a course id', 400);
+  if (!REMOVAL_REASONS.includes(reasonType)) {
+    throw new AppError(`reasonType must be one of: ${REMOVAL_REASONS.join(', ')}`, 400);
+  }
+  if (!reason) throw new AppError('Explain the reason for the removal', 400);
+  if (reason.length > 1000) throw new AppError('The reason is too long (1000 characters at most)', 400);
+
+  const term = await currentTerm();
+  // Same list as the draft's mandatory step; courses whose removal is already approved are not in it
+  const candidate = (await mandatoryCandidates(student, term)).find((c) => String(c.courseId) === courseId);
+  if (!candidate) {
+    const approved = await MandatoryRemovalRequest.exists({ student: student._id, term: term._id, course: courseId, status: 'Approved' });
+    throw new AppError(
+      approved
+        ? 'The removal of this course was already approved for this term'
+        : 'This course is not a mandatory course for the student (no failed or unattended attempt that was not passed since)',
+      approved ? 409 : 400
+    );
+  }
+
+  const problem = checkReason(reasonType, await removalFacts(student, courseId));
+  if (problem) throw new AppError(problem, 400);
+
+  const pending = 'A removal request for this course is already waiting for the Coordinator';
+  if (await MandatoryRemovalRequest.exists({ student: student._id, term: term._id, course: courseId, status: 'Pending' })) {
+    throw new AppError(pending, 409);
+  }
+
+  let request;
+  try {
+    request = await MandatoryRemovalRequest.create({
+      student: student._id,
+      term: term._id,
+      course: courseId,
+      advisor: req.user._id,
+      reasonType,
+      reason,
+    });
+  } catch (err) {
+    if (err.code === 11000) throw new AppError(pending, 409); // two clicks at once: the unique index lets one through
+    throw err;
+  }
+
+  // Req 120: every Coordinator is told that a request needs action
+  const coordinators = await User.find({ role: ROLES.COORDINATOR, isActive: true }).select('_id');
+  await notifyMany(
+    coordinators.map((c) => c._id),
+    {
+      title: 'Mandatory-course removal request',
+      message: `${req.user.fullName} asked to remove ${candidate.code} from the mandatory courses of ${student.fullName} (${student.studentId}): ${reasonType}.`,
+      type: NOTIFICATION_TYPES.REMOVAL,
+      link: `/mandatory-removals/${request._id}`,
+    }
+  );
+
+  res.status(201).json(removalResponse(await populateRemoval(MandatoryRemovalRequest.findById(request._id))));
+}
+
+// GET /api/requests/mandatory-removals/students/:studentId      (Advisor, Coordinator)
+// The student's removal requests this term, so the draft page can show which are waiting or decided.
+export async function listStudentRemovalRequests(req, res) {
+  const term = await currentTerm();
+  const requests = await populateRemoval(
+    MandatoryRemovalRequest.find({ student: req.targetStudent._id, term: term._id }).sort({ createdAt: -1 })
+  );
+  res.json({ term: { _id: term._id, name: `${term.season} ${term.academicYear}` }, items: requests.map(removalResponse) });
+}
+
+// Req 67: ?status= &advisor= &from= &to=  (all optional, combined with AND)
+function removalFilters(query) {
+  const status = queryText(query.status, 'status');
+  const advisor = queryText(query.advisor, 'advisor');
+  const from = queryText(query.from, 'from');
+  const to = queryText(query.to, 'to');
+  const filter = {};
+
+  if (status) {
+    if (!REMOVAL_STATUSES.includes(status)) throw new AppError(`status must be one of: ${REMOVAL_STATUSES.join(', ')}`, 400);
+    filter.status = status;
+  }
+  if (advisor) {
+    if (!mongoose.isValidObjectId(advisor)) throw new AppError('Invalid advisor id', 400);
+    filter.advisor = advisor;
+  }
+  if (from || to) {
+    filter.createdAt = {};
+    if (from) filter.createdAt.$gte = parseDay(from, 'from');
+    if (to) filter.createdAt.$lte = parseDay(to, 'to', true);
+    if (from && to && filter.createdAt.$gte > filter.createdAt.$lte) throw new AppError('from must be on or before to', 400);
+  }
+  return filter;
+}
+
+// GET /api/requests/mandatory-removals      (Coordinator)
+// Req 65: every request, newest first.
+// Req 66: ?search= part of the student ID, the course code ("csen701" finds "CSEN 701"),
+//         the Advisor's name, or a GUC email (the student's or the Advisor's).
+// Req 67: ?status= &advisor= &from= &to= (submission date, both days included).
+// `filters` holds the choices for the drop-downs (statuses and the Advisors who sent requests).
+export async function listRemovalRequests(req, res) {
+  const conditions = [];
+  const filters = removalFilters(req.query); // validate before any database work
+  if (Object.keys(filters).length) conditions.push(filters);
+
+  const search = queryText(req.query.search, 'search');
+  if (search.length > 100) throw new AppError('The search text is too long', 400);
+  if (search) {
+    const text = new RegExp(escapeRegex(search), 'i');
+    const code = new RegExp(search.replace(/\s+/g, '').split('').map(escapeRegex).join('\\s*'), 'i');
+    const [students, advisors, courses] = await Promise.all([
+      User.find({ role: ROLES.STUDENT, $or: [{ studentId: text }, { email: text }] }).distinct('_id'),
+      User.find({ role: { $in: [ROLES.ADVISOR, ROLES.COORDINATOR] }, $or: [{ fullName: text }, { email: text }] }).distinct('_id'),
+      Course.find({ code }).distinct('_id'),
+    ]);
+    conditions.push({ $or: [{ student: { $in: students } }, { advisor: { $in: advisors } }, { course: { $in: courses } }] });
+  }
+
+  const advisorIds = await MandatoryRemovalRequest.distinct('advisor');
+  const advisorChoices = await User.find({ _id: { $in: advisorIds } }).select('fullName email').sort({ fullName: 1 });
+
+  const requests = await populateRemoval(
+    MandatoryRemovalRequest.find(conditions.length ? { $and: conditions } : {}).sort({ createdAt: -1 })
+  );
+  const items = requests.map(removalResponse);
+  res.json({
+    items,
+    total: items.length,
+    filters: { statuses: REMOVAL_STATUSES, advisors: advisorChoices.map(personInfo) },
+  });
+}
+
+// GET /api/requests/mandatory-removals/:id      (Coordinator)
+// Req 68: one request with what the Coordinator needs to decide: the student's standing, the
+// course's attempts, the facts behind each valid reason and where the course is in the draft.
+export async function getRemovalRequest(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid request id', 400);
+  const request = await populateRemoval(MandatoryRemovalRequest.findById(req.params.id));
+  if (!request) throw new AppError('Mandatory-course removal request not found', 404);
+
+  const student = request.student;
+  const courseId = request.course?._id ?? request.course;
+  const [facts, schedule] = await Promise.all([
+    student ? removalFacts(student, courseId) : null,
+    Schedule.findOne({ student: student?._id, term: request.term?._id ?? request.term, kind: 'advising' }).select('status courses entries'),
+  ]);
+  const item = schedule?.courses?.find((c) => String(c.course) === String(courseId));
+
+  const details = removalResponse(request);
+  res.json({
+    ...details,
+    student: details.student && {
+      ...details.student,
+      completedHours: student.completedHours ?? 0,
+      academicStanding: student.academicStanding,
+      workflowStatus: student.workflowStatus,
+    },
+    facts: facts && {
+      failedCourseCount: facts.failedCourseCount,
+      failedCourses: facts.failedCourses,
+      completedHours: facts.completedHours,
+      courseAttempts: facts.attempts,
+      makeups: facts.makeups,
+      // the rule result for the chosen reason, as it stands now
+      reasonCheck: checkReason(request.reasonType, facts) ?? 'Meets the rule',
+    },
+    schedule: schedule
+      ? {
+          status: schedule.status,
+          courseInSchedule: Boolean(item),
+          slotsAssigned: schedule.entries.filter((e) => String(e.course) === String(courseId)).length,
+        }
+      : null,
+  });
+}
+
+// Req 69: take the course (and its slots) out of the student's unprocessed advising schedule for
+// that term, in one atomic update, then give the seats back. Returns what was removed.
+// Only a course that is in the schedule AS MANDATORY is removed. The same failed course may have been
+// bought as extra hours (Req 83, isExtra); the student paid for it, so it stays (keptAsExtra: true).
+async function removeFromUnprocessedSchedule(request) {
+  const before = await Schedule.findOneAndUpdate(
+    {
+      student: request.student,
+      term: request.term,
+      kind: 'advising',
+      status: { $in: UNPROCESSED_SCHEDULE_STATUSES },
+      courses: { $elemMatch: { course: request.course, isExtra: { $ne: true } } },
+    },
+    {
+      $pull: { courses: { course: request.course, isExtra: { $ne: true } }, entries: { course: request.course } },
+      $inc: { __v: 1 },
+    },
+    { new: false } // the schedule as it was, so we know exactly which seats to give back
+  );
+  if (!before) {
+    const keptAsExtra = Boolean(
+      await Schedule.exists({
+        student: request.student,
+        term: request.term,
+        kind: 'advising',
+        courses: { $elemMatch: { course: request.course, isExtra: true } },
+      })
+    );
+    return { courseRemoved: false, slotsRemoved: 0, keptAsExtra };
+  }
+  const dropped = before.entries.filter((e) => String(e.course) === String(request.course));
+  await releaseEntrySeats(dropped);
+  return { courseRemoved: true, slotsRemoved: dropped.length };
+}
+
+// PATCH /api/requests/mandatory-removals/:id/decision      (Coordinator)
+// body { decision: 'Approved' | 'Rejected', responseNote }
+// Req 69: approval removes the course from the mandatory list and from any unprocessed schedule;
+// rejection leaves it mandatory. A response note is required. Only a Pending request can be decided,
+// once: two Coordinators deciding at the same moment cannot both succeed.
+export async function decideRemovalRequest(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid request id', 400);
+  const { decision } = req.body ?? {};
+  const rawNote = req.body?.responseNote ?? req.body?.note;
+  const note = typeof rawNote === 'string' ? rawNote.trim() : '';
+  if (!['Approved', 'Rejected'].includes(decision)) throw new AppError('decision must be Approved or Rejected', 400);
+  if (!note) throw new AppError('Give a response note for the Advisor', 400);
+  if (note.length > 1000) throw new AppError('The response note is too long (1000 characters at most)', 400);
+
+  const decided = await MandatoryRemovalRequest.findOneAndUpdate(
+    { _id: req.params.id, status: 'Pending' },
+    { $set: { status: decision, responseNote: note, decidedBy: req.user._id, decidedAt: new Date() } },
+    { new: true }
+  );
+  if (!decided) {
+    const existing = await MandatoryRemovalRequest.findById(req.params.id).select('status');
+    if (!existing) throw new AppError('Mandatory-course removal request not found', 404);
+    throw new AppError(`This request is already ${existing.status.toLowerCase()}`, 409);
+  }
+
+  let outcome = { courseRemoved: false, slotsRemoved: 0 };
+  if (decision === 'Approved') {
+    try {
+      outcome = await removeFromUnprocessedSchedule(decided);
+    } catch (err) {
+      // The course could not be taken out of the draft: put the request back to Pending so it is not
+      // left "Approved" with the course still in the schedule, and the Coordinator can try again.
+      await MandatoryRemovalRequest.updateOne(
+        { _id: decided._id, status: 'Approved', decidedBy: req.user._id },
+        { $set: { status: 'Pending', responseNote: '', decidedBy: null, decidedAt: null } }
+      );
+      console.error('Mandatory removal approval failed, request set back to Pending:', err.message);
+      throw new AppError('The course could not be removed from the student\'s schedule, so the request is still pending. Please try again.', 409);
+    }
+  }
+
+  const request = await populateRemoval(MandatoryRemovalRequest.findById(decided._id));
+  const what = `${request.course?.code ?? 'the course'} for ${request.student?.fullName} (${request.student?.studentId})`;
+  await notify(request.advisor?._id ?? decided.advisor, {
+    title: `Mandatory-course removal ${decision.toLowerCase()}`,
+    message:
+      decision === 'Approved'
+        ? `The removal of ${what} was approved. It is no longer mandatory this term. Note: ${note}`
+        : `The removal of ${what} was rejected, so it stays mandatory. Note: ${note}`,
+    type: NOTIFICATION_TYPES.REMOVAL,
+    link: `/advising/students/${request.student?._id ?? decided.student}`,
+  });
+
+  res.json({ ...removalResponse(request), schedule: outcome });
 }

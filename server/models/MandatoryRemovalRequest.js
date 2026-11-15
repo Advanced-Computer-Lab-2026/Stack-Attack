@@ -31,5 +31,10 @@ const mandatoryRemovalRequestSchema = new Schema(
 
 mandatoryRemovalRequestSchema.index({ status: 1, createdAt: -1 });
 mandatoryRemovalRequestSchema.index({ student: 1, term: 1, course: 1 });
+// Req 64: only ONE pending request per student + term + course, even if two are sent at the same moment
+mandatoryRemovalRequestSchema.index(
+  { student: 1, term: 1, course: 1, status: 1 },
+  { unique: true, partialFilterExpression: { status: 'Pending' }, name: 'one_pending_per_course' }
+);
 
 export default mongoose.model('MandatoryRemovalRequest', mandatoryRemovalRequestSchema);
