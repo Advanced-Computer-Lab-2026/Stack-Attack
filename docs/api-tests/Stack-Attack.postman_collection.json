@@ -3357,6 +3357,194 @@
               ]
             }
           }
+        },
+        {
+          "name": "Req 47 - Log in as coordinator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 47 - Pick a pending request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test(\"Has pending requests\", () => pm.expect(items.length).to.be.above(0));",
+                  "pm.collectionVariables.set(\"compareId\", items[0]._id);",
+                  "// a request from a student who is NOT the advisor login's (for the 403 check)",
+                  "pm.collectionVariables.set(\"otherAdvisorRequestId\", (items.find((i) => i.advisor && i.advisor.fullName !== \"Dina Fathy\") || items[0])._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?status=Pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "Pending"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 47 - Compare the current slot with the alternatives",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Shows the current slot with its remaining seats\", () => { pm.expect(b.currentSlot).to.have.property(\"day\"); pm.expect(b.currentSlot.remainingSeats).to.be.a(\"number\"); });",
+                  "pm.test(\"Alternatives are other groups of the same type\", () => { pm.expect(b.alternatives.length).to.be.above(0); b.alternatives.forEach((a) => { pm.expect(a.type).to.eql(b.request.componentType); pm.expect(a._id).to.not.eql(b.currentSlot._id); }); });",
+                  "pm.test(\"Each alternative has remaining seats and clashes\", () => b.alternatives.forEach((a) => { pm.expect(a.remainingSeats).to.be.a(\"number\"); pm.expect(a.clashes).to.be.an(\"array\"); pm.expect(a.available).to.eql(a.remainingSeats > 0 && a.clashes.length === 0); }));",
+                  "pm.test(\"Summary adds up\", () => pm.expect(b.summary.total).to.eql(b.alternatives.length));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/{{compareId}}/alternatives",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "{{compareId}}",
+                "alternatives"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 47 - Log in as advisor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 47 - Advisor cannot compare another advisor's student's request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/{{otherAdvisorRequestId}}/alternatives",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "{{otherAdvisorRequestId}}",
+                "alternatives"
+              ]
+            }
+          }
         }
       ]
     },
@@ -8421,6 +8609,14 @@
     },
     {
       "key": "rejectedId",
+      "value": ""
+    },
+    {
+      "key": "compareId",
+      "value": ""
+    },
+    {
+      "key": "otherAdvisorRequestId",
       "value": ""
     }
   ]

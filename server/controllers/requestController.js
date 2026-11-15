@@ -16,6 +16,8 @@
 //   Req 45  the same list, filtered by status, Advisor, course and submission
 //           date (?status= &advisor= &course= &from= &to=).
 //   Req 46  getSlotChangeRequest: open one request from those results.
+//   Req 47  getSlotChangeAlternatives: the current slot next to every other group of
+//           the same course and type, with remaining seats and timetable clashes.
 //
 // Mandatory-course removal requests (Req 64-69) — Member 2:
 //   Req 64  createRemovalRequest: an Advisor asks to remove one of an advising student's
@@ -37,7 +39,8 @@ import Term from '../models/Term.js';
 import Schedule from '../models/Schedule.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
-import { ROLES, STUDENT_TYPES, SLOT_CHANGE_STATUSES, SLOT_TYPES } from '../utils/constants.js';
+import { ROLES, STUDENT_TYPES, SLOT_CHANGE_STATUSES, SLOT_TYPES, DAYS } from '../utils/constants.js';
+import { slotsClash } from '../models/Slot.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
 import { REMOVAL_STATUSES, REMOVAL_REASONS, NOTIFICATION_TYPES } from '../utils/constants.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -444,6 +447,80 @@ export async function submitSlotChangeRequest(req, res) {
     { path: 'course', select: 'code name' },
   ]);
   res.status(201).json(slotChangeResponse(request, new Map([[String(offering._id), offering]])));
+}
+
+// GET /api/requests/slot-changes/:id/alternatives  (Advisor, Coordinator)
+// Req 47: compare the student's current slot with the other groups of the same
+// course and component type: remaining seats, and timetable clashes with the
+// student's OTHER classes (the slot being replaced does not count). An
+// alternative is available when it has a free seat and clashes with nothing.
+// Same access rule as Req 43 / 46.
+export async function getSlotChangeAlternatives(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid request id', 400);
+
+  const request = await SlotChangeRequest.findById(req.params.id)
+    .populate('student', 'fullName studentId major currentSemester advisor')
+    .populate('course', 'code name');
+  if (!request) throw new AppError('Slot-change request not found', 404);
+  if (req.user.role === ROLES.ADVISOR && String(request.student?.advisor) !== String(req.user._id)) {
+    throw new AppError('You can only open requests from your own advising students', 403);
+  }
+
+  const schedule = await Schedule.findById(request.schedule).select('entries status');
+  const entries = schedule?.entries ?? [];
+  const offerings = await Offering.find({ _id: { $in: [request.offering, ...entries.map((e) => e.offering)] } })
+    .populate('course', 'code name');
+  const byId = new Map(offerings.map((o) => [String(o._id), o]));
+  const offering = byId.get(String(request.offering));
+  if (!offering) throw new AppError('The offering of this request no longer exists', 404);
+
+  const seats = (slot) => ({ capacity: slot.capacity, assignedCount: slot.assignedCount, remainingSeats: Math.max(0, slot.capacity - slot.assignedCount) });
+  const current = offering.slots.id(request.currentSlotId);
+
+  // the student's other classes: everything in the schedule except the slot being changed
+  const otherClasses = entries
+    .filter((e) => String(e.slotId) !== String(request.currentSlotId))
+    .map((e) => {
+      const off = byId.get(String(e.offering));
+      const slot = off?.slots.id(e.slotId);
+      return slot ? { code: off.course?.code, slot } : null;
+    })
+    .filter(Boolean);
+  const inSchedule = new Set(entries.map((e) => String(e.slotId)));
+
+  const alternatives = offering.slots
+    .filter((s) => s.type === request.componentType && String(s._id) !== String(request.currentSlotId) && !inSchedule.has(String(s._id)))
+    .map((s) => {
+      const clashes = otherClasses
+        .filter((o) => slotsClash(s, o.slot))
+        .map((o) => ({ course: o.code, type: o.slot.type, groupNumber: o.slot.groupNumber, day: o.slot.day, startTime: o.slot.startTime, endTime: o.slot.endTime }));
+      const info = { ...slotInfo(s), ...seats(s), clashes };
+      return { ...info, available: info.remainingSeats > 0 && clashes.length === 0 };
+    })
+    .sort((a, b) => (b.available - a.available)
+      || (a.groupNumber - b.groupNumber)
+      || (DAYS.indexOf(a.day) - DAYS.indexOf(b.day))
+      || a.startTime.localeCompare(b.startTime));
+
+  res.json({
+    request: {
+      _id: request._id,
+      status: request.status,
+      componentType: request.componentType,
+      preferenceNote: request.preferenceNote,
+      student: request.student && { _id: request.student._id, fullName: request.student.fullName, studentId: request.student.studentId },
+      course: request.course && { _id: request.course._id, code: request.course.code, name: request.course.name },
+    },
+    scheduleStatus: schedule?.status ?? null,
+    currentSlot: current ? { ...slotInfo(current), ...seats(current) } : null,
+    alternatives,
+    summary: {
+      total: alternatives.length,
+      available: alternatives.filter((a) => a.available).length,
+      full: alternatives.filter((a) => a.remainingSeats === 0).length,
+      clashing: alternatives.filter((a) => a.clashes.length > 0).length,
+    },
+  });
 }
 
 // ---------- mandatory-course removal requests (Req 64-69) ----------
