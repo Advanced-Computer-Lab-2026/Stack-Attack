@@ -18,6 +18,8 @@
 //   Req 46  getSlotChangeRequest: open one request from those results.
 //   Req 47  getSlotChangeAlternatives: the current slot next to every other group of
 //           the same course and type, with remaining seats and timetable clashes.
+//   Req 48  decideSlotChangeRequest: approve with the exact replacement slot (seat and
+//           clashes revalidated, schedule + both seats updated safely) or reject.
 //
 // Mandatory-course removal requests (Req 64-69) — Member 2:
 //   Req 64  createRemovalRequest: an Advisor asks to remove one of an advising student's
@@ -45,7 +47,7 @@ import { setWorkflowStatus } from '../utils/workflow.js';
 import { REMOVAL_STATUSES, REMOVAL_REASONS, NOTIFICATION_TYPES } from '../utils/constants.js';
 import { AppError } from '../middleware/errorHandler.js';
 import notify, { notifyMany } from '../utils/notify.js';
-import { releaseEntrySeats } from '../utils/seats.js';
+import { releaseEntrySeats, takeSeat, releaseSeat } from '../utils/seats.js';
 import { mandatoryCandidates } from './advisingController.js';
 
 // ---------- slot-change requests ----------
@@ -521,6 +523,130 @@ export async function getSlotChangeAlternatives(req, res) {
       clashing: alternatives.filter((a) => a.clashes.length > 0).length,
     },
   });
+}
+
+// PATCH /api/requests/slot-changes/:id/decision  (Advisor, Coordinator)
+// body { decision: 'Approved' | 'Rejected', approvedSlotId (when approving), responseNote? }
+// Req 48: approve with the EXACT replacement slot, or reject; optional note.
+// Approval revalidates the seat and timetable clashes, then (in this order):
+//   1. claims the request Pending -> Approved in one atomic step (a withdrawal or
+//      a second decision at the same moment cannot also win),
+//   2. takes the new seat atomically (utils/seats.js: never past capacity),
+//   3. moves the schedule entry to the new slot (only while still Ready for Student Review),
+//   4. gives the old seat back.
+// If step 2 or 3 fails, the earlier steps are undone, so the same final seat is
+// never assigned twice. The schedule stays Ready for Student Review.
+export async function decideSlotChangeRequest(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid request id', 400);
+  const { decision, approvedSlotId } = req.body;
+  if (!['Approved', 'Rejected'].includes(decision)) throw new AppError('decision must be Approved or Rejected', 400);
+  const note = req.body.responseNote ?? '';
+  if (typeof note !== 'string') throw new AppError('The response note must be text', 400);
+  if (note.trim().length > 1000) throw new AppError('The response note can be at most 1000 characters', 400);
+  if (decision === 'Approved' && !mongoose.isValidObjectId(approvedSlotId)) {
+    throw new AppError('Choose the exact replacement slot to approve', 400);
+  }
+
+  const request = await SlotChangeRequest.findById(req.params.id)
+    .populate('student', 'fullName studentId advisor')
+    .populate('course', 'code name');
+  if (!request) throw new AppError('Slot-change request not found', 404);
+  if (req.user.role === ROLES.ADVISOR && String(request.student?.advisor) !== String(req.user._id)) {
+    throw new AppError('You can only decide requests from your own advising students', 403);
+  }
+  if (request.status !== 'Pending') throw new AppError(`Only a pending request can be decided; this one is ${request.status}`, 409);
+
+  const schedule = await Schedule.findById(request.schedule).select('entries status');
+  if (schedule?.status !== 'Ready for Student Review') {
+    throw new AppError('The schedule is no longer Ready for Student Review, so this request cannot be decided', 409);
+  }
+
+  const decided = { status: decision, responseNote: note.trim(), respondedBy: req.user._id, respondedAt: new Date() };
+  const claim = (extra = {}) => SlotChangeRequest.findOneAndUpdate({ _id: request._id, status: 'Pending' }, { ...decided, ...extra }, { new: true });
+  const unclaim = () => SlotChangeRequest.updateOne(
+    { _id: request._id, status: 'Approved' },
+    { status: 'Pending', responseNote: '', respondedBy: null, respondedAt: null, approvedSlotId: null }
+  );
+  const lost = 'This request was just withdrawn or decided by someone else';
+
+  let result;
+  if (decision === 'Rejected') {
+    result = await claim();
+    if (!result) throw new AppError(lost, 409);
+  } else {
+    const offering = await Offering.findById(request.offering);
+    const target = offering?.slots.id(approvedSlotId);
+    if (!target || target.type !== request.componentType || String(target._id) === String(request.currentSlotId)) {
+      throw new AppError(`Choose another ${request.componentType} group of ${request.course?.code ?? 'this course'}`, 400);
+    }
+    if (schedule.entries.some((e) => String(e.slotId) === String(target._id))) {
+      throw new AppError('The student already has that slot', 400);
+    }
+    if (!schedule.entries.some((e) => String(e.slotId) === String(request.currentSlotId))) {
+      throw new AppError('The slot to replace is no longer in the student\'s schedule', 409);
+    }
+
+    // revalidate timetable clashes against the student's OTHER classes
+    const others = schedule.entries.filter((e) => String(e.slotId) !== String(request.currentSlotId));
+    const otherOfferings = await Offering.find({ _id: { $in: others.map((e) => e.offering) } }).populate('course', 'code');
+    const byId = new Map(otherOfferings.map((o) => [String(o._id), o]));
+    for (const e of others) {
+      const off = byId.get(String(e.offering));
+      const slot = off?.slots.id(e.slotId);
+      if (slot && slotsClash(target, slot)) {
+        throw new AppError(`That slot clashes with ${off.course?.code} ${slot.type} on ${slot.day} ${slot.startTime}-${slot.endTime}`, 409);
+      }
+    }
+    if (target.assignedCount >= target.capacity) throw new AppError('That slot has no seats left', 409);
+
+    // 1. claim the request
+    result = await claim({ approvedSlotId: target._id });
+    if (!result) throw new AppError(lost, 409);
+    // 2. take the new seat (atomic: never past capacity)
+    if (!(await takeSeat(offering._id, target))) {
+      await unclaim();
+      throw new AppError('That slot has no seats left', 409);
+    }
+    // 3. move the schedule entry, only while still Ready for Student Review
+    const moved = await Schedule.updateOne(
+      { _id: schedule._id, status: 'Ready for Student Review', 'entries.slotId': request.currentSlotId },
+      { $set: { 'entries.$.slotId': target._id } }
+    );
+    if (moved.modifiedCount !== 1) {
+      await releaseSeat(offering._id, target._id);
+      await unclaim();
+      throw new AppError('The schedule changed while approving; please try again', 409);
+    }
+    // 4. give the old seat back
+    await releaseSeat(offering._id, request.currentSlotId);
+  }
+
+  // nothing left waiting -> back to reviewing the schedule (it stays Ready for Student Review)
+  const student = await User.findById(request.student._id);
+  if (student && !(await SlotChangeRequest.exists({ student: student._id, status: 'Pending' }))) {
+    await setWorkflowStatus(student, 'Ready for Student Review');
+  }
+
+  await result.populate([
+    { path: 'student', select: 'fullName studentId major currentSemester' },
+    { path: 'advisor', select: 'fullName' },
+    { path: 'respondedBy', select: 'fullName' },
+    { path: 'course', select: 'code name' },
+  ]);
+  const offering = await Offering.findById(result.offering).select('slots');
+  const response = slotChangeResponse(result, new Map(offering ? [[String(offering._id), offering]] : []));
+
+  const what = `${response.course?.code ?? ''} ${result.componentType}`;
+  await notify(request.student._id, {
+    title: decision === 'Approved' ? 'Slot change approved' : 'Slot change rejected',
+    message: decision === 'Approved'
+      ? `Your ${what} moved to group ${response.approvedSlot?.groupNumber} (${response.approvedSlot?.day} ${response.approvedSlot?.startTime}, ${response.approvedSlot?.room}).${result.responseNote ? ` Note: ${result.responseNote}` : ''}`
+      : `Your request to change your ${what} slot was rejected.${result.responseNote ? ` Note: ${result.responseNote}` : ''}`,
+    type: NOTIFICATION_TYPES.SLOT_CHANGE,
+    link: '/my-schedule',
+  });
+
+  res.json(response);
 }
 
 // ---------- mandatory-course removal requests (Req 64-69) ----------

@@ -30,6 +30,8 @@ router.get('/slot-changes', ...staffAdvising, asyncHandler(requestController.lis
 router.get('/slot-changes/:id', ...staffAdvising, asyncHandler(requestController.getSlotChangeRequest));
 // Req 47: current slot vs. alternatives (remaining seats, timetable clashes)
 router.get('/slot-changes/:id/alternatives', ...staffAdvising, asyncHandler(requestController.getSlotChangeAlternatives));
+// Req 48: approve (with the exact replacement slot) or reject  body { decision, approvedSlotId, responseNote }
+router.patch('/slot-changes/:id/decision', ...staffAdvising, asyncHandler(requestController.decideSlotChangeRequest));
 
 // ================= MANDATORY-COURSE REMOVAL REQUESTS (Req 64-69) =================
 // Req 64: an Advisor (still in the advising system) asks to remove a mandatory course
@@ -48,6 +50,6 @@ router.get('/mandatory-removals/:id', ...coordinatorOnly, asyncHandler(requestCo
 router.patch('/mandatory-removals/:id/decision', ...coordinatorOnly, asyncHandler(requestController.decideRemovalRequest));
 
 // TODO (see docs/SPRINT1.md):
-//   Sprint 2 (Req 48, 108-109)
+//   Sprint 2 (Req 108-109)
 
 export default router;
