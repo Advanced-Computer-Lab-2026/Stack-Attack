@@ -5,6 +5,8 @@
 //   Req 40  submitSlotChangeRequest: an advising student asks to change one slot of
 //           their Ready-for-Student-Review schedule before the advising deadline;
 //           listMySlotChangeOptions gives the page the slots (and their ids) to pick from.
+//   Req 41  listMySlotChangeRequests: the student's own requests, statuses and the
+//           Advisor / Coordinator response (incl. the approved replacement slot).
 //   Req 43  listSlotChangeRequests: an Advisor sees the requests of the advising
 //           students assigned to them; a Coordinator sees every advising
 //           student's request.
@@ -286,6 +288,38 @@ export async function listMySlotChangeOptions(req, res) {
     scheduleStatus: schedule?.status ?? null,
     slots,
   });
+}
+
+// GET /api/requests/slot-changes/mine  (Advising Student)
+// Req 41: my slot-change requests, newest first, with their status (Pending,
+// Approved, Rejected, Withdrawn) and the Advisor or Coordinator response; an
+// approved request shows the replacement slot.
+export async function listMySlotChangeRequests(req, res) {
+  if (req.user.studentType !== STUDENT_TYPES.ADVISING) {
+    throw new AppError('Only advising students have slot-change requests', 403);
+  }
+
+  const requests = await SlotChangeRequest.find({ student: req.user._id })
+    .populate('student', 'fullName studentId major currentSemester')
+    .populate('advisor', 'fullName')
+    .populate('respondedBy', 'fullName role')
+    .populate('course', 'code name')
+    .populate('term', 'season academicYear')
+    .sort({ createdAt: -1 });
+
+  const offerings = await Offering.find({ _id: { $in: requests.map((r) => r.offering) } }).select('slots');
+  const offeringsById = new Map(offerings.map((o) => [String(o._id), o]));
+
+  const items = requests.map((r) => ({
+    ...slotChangeResponse(r, offeringsById),
+    // who answered: "Advisor" or "Coordinator"
+    respondedBy: r.respondedBy
+      ? { _id: r.respondedBy._id, fullName: r.respondedBy.fullName, role: r.respondedBy.role === ROLES.COORDINATOR ? 'Coordinator' : 'Advisor' }
+      : null,
+    term: r.term ? `${r.term.season} ${r.term.academicYear}` : null,
+  }));
+  const counts = Object.fromEntries(SLOT_CHANGE_STATUSES.map((s) => [s, items.filter((i) => i.status === s).length]));
+  res.json({ items, total: items.length, counts });
 }
 
 // POST /api/requests/slot-changes  (Advising Student)
