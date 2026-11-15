@@ -2966,6 +2966,156 @@
               }
             }
           }
+        },
+        {
+          "name": "Req 41 - Log in as advising student with an approved request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{slotChangeApprovedEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 41 - My slot-change requests and the responses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Has my requests\", () => pm.expect(b.items.length).to.be.above(0));",
+                  "pm.test(\"Only my own requests\", () => b.items.forEach((i) => pm.expect(i.student.studentId).to.eql(b.items[0].student.studentId)));",
+                  "pm.test(\"Every status is one of the four\", () => b.items.forEach((i) => pm.expect([\"Pending\", \"Approved\", \"Rejected\", \"Withdrawn\"]).to.include(i.status)));",
+                  "pm.test(\"Counts per status\", () => pm.expect(b.counts).to.have.all.keys(\"Pending\", \"Approved\", \"Rejected\", \"Withdrawn\"));",
+                  "const approved = b.items.find((i) => i.status === \"Approved\");",
+                  "pm.test(\"An approved request shows the replacement slot and the response\", () => { pm.expect(approved.approvedSlot).to.have.property(\"day\"); pm.expect(approved.responseNote).to.be.a(\"string\").and.not.empty; pm.expect([\"Advisor\", \"Coordinator\"]).to.include(approved.respondedBy.role); });",
+                  "pm.test(\"Newest first\", () => b.items.forEach((i, n) => n === 0 || pm.expect(b.items[n - 1].submittedAt >= i.submittedAt).to.be.true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "mine"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 41 - Log in as normal student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{normalStudentEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 41 - A normal student has no slot-change requests",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/mine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "mine"
+              ]
+            }
+          }
         }
       ]
     },
@@ -8019,6 +8169,10 @@
     {
       "key": "slotChangeSlotId",
       "value": ""
+    },
+    {
+      "key": "slotChangeApprovedEmail",
+      "value": "youssef.mansour@student.guc.edu.eg"
     }
   ]
 }
