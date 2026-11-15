@@ -13,3 +13,12 @@ export const listSlotChangeRequests = (params) =>
 
 // Req 46: one request in full (adds the student's email, standing, term and schedule status)
 export const getSlotChangeRequest = (id) => api.get(`/requests/slot-changes/${id}`).then((r) => r.data);
+
+// Req 40 (advising student): my slots, whether I can ask now -> { canRequest, reason, advisingDeadline, scheduleStatus, slots }
+export const getMySlotChangeOptions = () => api.get('/requests/slot-changes/my-slots').then((r) => r.data);
+// Req 40: body { course, componentType, currentSlotId, preferenceNote }
+export const submitSlotChangeRequest = (body) => api.post('/requests/slot-changes', body).then((r) => r.data);
+// Req 41: my requests -> { items, total, counts }
+export const listMySlotChangeRequests = () => api.get('/requests/slot-changes/mine').then((r) => r.data);
+// Req 42: withdraw my own pending request
+export const withdrawSlotChangeRequest = (id) => api.patch(`/requests/slot-changes/${id}/withdraw`).then((r) => r.data);
