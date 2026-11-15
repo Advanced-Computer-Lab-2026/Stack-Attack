@@ -34,7 +34,9 @@ const column = { display: 'flex', flexDirection: 'column', gap: '0.5rem' };
 const heading = { margin: '0 0 0.25rem' };
 
 // onCreated(student) lets the page refresh its "Schedule status" badge
-export default function AdvisingDraftCard({ studentId, onCreated }) {
+// onCoursesChanged: called after the draft's courses change (mandatory saved, course added or removed),
+// so cards outside this one (bachelor project, removal requests) can reload their lists
+export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChanged }) {
   const [term, setTerm] = useState(null);
   const [draft, setDraft] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -59,6 +61,12 @@ export default function AdvisingDraftCard({ studentId, onCreated }) {
     setSavedAt(null);
     setCoursesVersion((v) => v + 1);
   };
+  // Tell the page whenever the courses changed (not on the first load)
+  useEffect(() => {
+    if (coursesVersion > 0) onCoursesChanged?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coursesVersion]);
+
   const handleMandatorySaved = (updatedDraft, updatedHours) => {
     handleCoursesChanged(updatedDraft, updatedHours);
     setPendingMandatory(null);

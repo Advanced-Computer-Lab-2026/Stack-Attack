@@ -440,7 +440,10 @@ function bachelorCategory(course) {
 // offered this season, not passed, not being taken and not already in the draft. New
 // courses need their prerequisites; failed ones are repeats (higher price). Unlike Req 83
 // there is no "not ahead of your semester" check: bachelor students take final-year courses.
-async function bachelorCourses(student, term, schedule) {
+// A failed or unattended course not passed since is one of the student's MANDATORY courses (Req 61):
+// it is taken through the mandatory step (Req 63), so it is not offered here. includeMandatory: true
+// only when re-checking a request made before this rule, so that request can still be approved.
+async function bachelorCourses(student, term, schedule, { includeMandatory = false } = {}) {
   const records = (await AcademicRecord.find({ student: student._id }).populate('course', 'code')).filter(
     (r) => r.course
   );
@@ -465,6 +468,7 @@ async function bachelorCourses(student, term, schedule) {
     const category = bachelorCategory(c);
     if (!category) continue;
     const isRepeat = failed.has(c.code);
+    if (isRepeat && !includeMandatory) continue; // a mandatory course: chosen in the mandatory step
     if (!isRepeat && !c.prerequisites.every((p) => passed.has(p))) continue;
     const pricePerHour = isRepeat ? EXTRA_HOUR_PRICE.REPEATED : EXTRA_HOUR_PRICE.NEW;
     all.push({ courseId: c._id, code: c.code, name: c.name, creditHours: c.creditHours, category, isRepeat, pricePerHour });
@@ -475,6 +479,26 @@ async function bachelorCourses(student, term, schedule) {
     core: all.filter((c) => c.category === 'core'),
     humanities: all.filter((c) => c.category === 'humanities'),
   };
+}
+
+// Req 60: the reason one chosen course cannot be taken with the project, as a message the Advisor
+// can act on (e.g. it was just added to the draft in another card). Only runs when a course is refused.
+async function whyNotBachelorCourse(courseId, student, schedule) {
+  const inDraft = schedule.courses.find((c) => String(c.course?._id ?? c.course) === String(courseId));
+  const course = inDraft?.course?.code ? inDraft.course : await Course.findById(courseId).select('code name courseType');
+  if (!course) return 'One of the chosen courses does not exist';
+  if (inDraft) {
+    const how = inDraft.isMandatory ? ' as a mandatory course' : inDraft.isExtra ? ' as an extra course' : '';
+    return `${course.code} is already in the schedule${how}. Reload the page to see the current list`;
+  }
+  const records = await AcademicRecord.find({ student: student._id, course: course._id }).select('status');
+  if (records.some((r) => r.status === 'passed')) return `${course.code} was already passed`;
+  if (records.some((r) => r.status === 'current')) return `${course.code} is being taken this term already`;
+  if (records.some((r) => r.status === 'failed' || r.status === 'unattended')) {
+    return `${course.code} is one of the student's mandatory courses. Add it in the Mandatory courses step instead`;
+  }
+  if (!bachelorCategory(course)) return `${course.code} is not a core or humanities course, so it cannot be taken with the project`;
+  return `${course.code} cannot be taken with the bachelor project this term (not offered, or its prerequisites are not met)`;
 }
 
 // How many courses the draft already holds, per group (the draft's courses must be populated)
@@ -547,18 +571,17 @@ export async function bachelorLimitProblem(scheduleId, newCourseIds = [], { with
 export const getBachelorProject = async (req, res) => {
   const student = req.targetStudent;
   const term = await getCurrentTerm();
-  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).populate(
-    'courses.course',
-    'code name creditHours courseType'
-  );
-  const bachelor = await bachelorEligibility(student);
-  const active = await activeBachelorRequests(student, term);
-  const pendingOther = await ExtraHoursRequest.exists({
-    student: student._id,
-    term: term._id,
-    decision: 'Pending',
-    reason: { $ne: BACHELOR_REASON },
-  });
+  // independent lookups run in parallel: fewer round trips to the database, so a faster page
+  const [schedule, bachelor, active, pendingOther, allRequests] = await Promise.all([
+    Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' }).populate(
+      'courses.course',
+      'code name creditHours courseType'
+    ),
+    bachelorEligibility(student),
+    activeBachelorRequests(student, term),
+    ExtraHoursRequest.exists({ student: student._id, term: term._id, decision: 'Pending', reason: { $ne: BACHELOR_REASON } }),
+    ExtraHoursRequest.find({ student: student._id, term: term._id, reason: BACHELOR_REASON }).sort({ createdAt: -1 }),
+  ]);
   const probation = allowedHours(student).probation;
   const counts = schedule ? draftCounts(schedule) : { total: 0, core: 0, humanities: 0 };
 
@@ -577,10 +600,6 @@ export const getBachelorProject = async (req, res) => {
 
   const empty = { all: [], core: [], humanities: [] };
   const options = schedule && !coursesBlockedReason ? await bachelorCourses(student, term, schedule) : empty;
-
-  const allRequests = await ExtraHoursRequest.find({ student: student._id, term: term._id, reason: BACHELOR_REASON }).sort({
-    createdAt: -1,
-  });
 
   res.json({
     term: { _id: term._id, name: termName(term), season: term.season },
@@ -627,28 +646,38 @@ export const saveBachelorProject = async (req, res) => {
   }
   if (new Set(courseIds).size !== courseIds.length) throw new AppError('Each course can be chosen only once', 400);
 
-  const bachelor = await bachelorEligibility(student);
+  // looked up together; eligibility is reported first, then a missing draft (loadBachelorDraft's 409)
+  const [bachelor, schedule] = await Promise.all([
+    bachelorEligibility(student),
+    loadBachelorDraft(student, term).catch((err) => err),
+  ]);
   if (!bachelor.eligible) throw new AppError(`Not eligible for the bachelor project: ${bachelor.reason}`, 400);
-
-  const schedule = await loadBachelorDraft(student, term);
+  if (schedule instanceof Error) throw schedule;
   if (schedule.status !== 'Draft') {
     throw new AppError(`The schedule is "${schedule.status}", so it can no longer be changed`, 409);
   }
 
-  let request = null;
+  let requestDoc = null; // the extra-hours request to create, if courses were chosen
   if (courseIds.length > 0) {
     if (allowedHours(student).probation) throw new AppError('Probation students cannot receive extra hours', 400);
-    if ((await activeBachelorRequests(student, term)).length) {
-      throw new AppError('Bachelor-project courses were already requested this term', 409);
-    }
-    if (await ExtraHoursRequest.exists({ student: student._id, term: term._id, decision: 'Pending' })) {
-      throw new AppError('This student already has a pending extra-hours request', 409);
-    }
 
-    const available = new Map((await bachelorCourses(student, term, schedule)).all.map((c) => [String(c.courseId), c]));
+    // every check below reads independent data, so it is fetched in one parallel round
+    const [active, pendingAny, options, waitingProblem, limits] = await Promise.all([
+      activeBachelorRequests(student, term),
+      ExtraHoursRequest.exists({ student: student._id, term: term._id, decision: 'Pending' }),
+      bachelorCourses(student, term, schedule),
+      // also counts courses of extra-hours requests approved but not yet paid (they join the schedule later)
+      bachelorLimitProblem(schedule._id, courseIds, { withProject: true }),
+      eligibility(student, term),
+    ]);
+    if (active.length) throw new AppError('Bachelor-project courses were already requested this term', 409);
+    if (pendingAny) throw new AppError('This student already has a pending extra-hours request', 409);
+
+    const available = new Map(options.all.map((c) => [String(c.courseId), c]));
+    const missing = courseIds.find((id) => !available.has(id));
+    if (missing) throw new AppError(await whyNotBachelorCourse(missing, student, schedule), 400);
     const chosen = courseIds.map((id) => {
       const course = available.get(id);
-      if (!course) throw new AppError('One of the chosen courses cannot be taken with the bachelor project this term', 400);
       return { ...course, hours: course.creditHours, subtotal: course.creditHours * course.pricePerHour };
     });
 
@@ -667,14 +696,9 @@ export const saveBachelorProject = async (req, res) => {
     if (humanities > BACHELOR_LIMITS.maxHumanities) {
       throw new AppError(`With the bachelor project at most ${BACHELOR_LIMITS.maxHumanities} humanities are allowed`, 400);
     }
-
-    // also counts courses of extra-hours requests approved but not yet paid (they join the schedule later)
-    const waitingProblem = await bachelorLimitProblem(schedule._id, chosen.map((c) => c.courseId), { withProject: true });
     if (waitingProblem) throw new AppError(waitingProblem, 400);
 
-    const limits = await eligibility(student, term);
-    const requestedHours = chosen.reduce((t, c) => t + c.hours, 0);
-    request = await ExtraHoursRequest.create({
+    requestDoc = {
       student: student._id,
       advisor: req.user._id,
       term: term._id,
@@ -686,7 +710,7 @@ export const saveBachelorProject = async (req, res) => {
         pricePerHour: c.pricePerHour,
         subtotal: c.subtotal,
       })),
-      requestedHours,
+      requestedHours: chosen.reduce((t, c) => t + c.hours, 0),
       totalCost: chosen.reduce((t, c) => t + c.subtotal, 0),
       eligibility: {
         allowedHours: limits.allowed,
@@ -696,30 +720,73 @@ export const saveBachelorProject = async (req, res) => {
         graduationBasis: limits.graduationBasis,
       },
       history: [{ status: 'Pending', note: `Bachelor project (${season}): requested by ${req.user.fullName}`, by: req.user._id }],
-    });
+    };
   }
 
-  schedule.bachelorProject = { included: true, season };
-  await schedule.save();
-
-  if (request) {
-    await syncWorkflow(student);
-    const coordinators = await User.find({ role: ROLES.COORDINATOR, isActive: true }).select('_id');
-    await notifyMany(
-      coordinators.map((c) => c._id),
-      {
-        title: 'Bachelor-project extra hours',
-        message: `${req.user.fullName} added the bachelor project (${season}) for ${student.fullName} (${student.studentId}) and requested ${request.requestedHours} extra hours for ${request.courses.length} course${request.courses.length === 1 ? '' : 's'}.`,
-        type: NOTIFICATION_TYPES.EXTRA_HOURS,
-        link: '/extra-hours',
+  // The request and the schedule change are saved TOGETHER or not at all (one transaction).
+  // The driver retries the transaction by itself after a short network drop, and a failure can
+  // never leave a request without the project (or the project half-saved).
+  let request = null;
+  try {
+    await mongoose.connection.transaction(async (session) => {
+      request = null;
+      if (requestDoc) [request] = await ExtraHoursRequest.create([requestDoc], { session });
+      const updated = await Schedule.updateOne(
+        { _id: schedule._id, status: 'Draft' },
+        { $set: { bachelorProject: { included: true, season } } },
+        { session }
+      );
+      if (updated.matchedCount === 0) {
+        throw new AppError('The schedule was changed by someone else and is no longer a draft. Reload the page', 409);
       }
-    );
+    });
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    if (/Mongo(Network|ServerSelection)|ECONNRESET|timed out/i.test(`${err.name} ${err.message}`)) {
+      console.error('Bachelor project save failed (database connection):', err.message);
+      throw new AppError('Could not reach the database. Nothing was saved, please try again.', 503);
+    }
+    throw err;
   }
 
-  res.json({
-    bachelorProject: { included: true, season },
-    request: request ? await requestResponse(request) : null,
-  });
+  // Saved. The steps below only inform others: if one of them fails, the save still stands.
+  if (request) {
+    try {
+      const [, coordinators] = await Promise.all([
+        syncWorkflow(student),
+        User.find({ role: ROLES.COORDINATOR, isActive: true }).select('_id'),
+      ]);
+      await notifyMany(
+        coordinators.map((c) => c._id),
+        {
+          title: 'Bachelor-project extra hours',
+          message: `${req.user.fullName} added the bachelor project (${season}) for ${student.fullName} (${student.studentId}) and requested ${request.requestedHours} extra hours for ${request.courses.length} course${request.courses.length === 1 ? '' : 's'}.`,
+          type: NOTIFICATION_TYPES.EXTRA_HOURS,
+          link: '/extra-hours',
+        }
+      );
+    } catch (err) {
+      console.error('Bachelor project saved, but the workflow status or notifications failed:', err.message);
+    }
+  }
+
+  let requestOut = null;
+  if (request) {
+    try {
+      requestOut = await requestResponse(request);
+    } catch (err) {
+      // the request IS saved; answer with its main fields if the details could not be loaded
+      console.error('Bachelor request saved, but its details could not be loaded:', err.message);
+      requestOut = {
+        _id: request._id,
+        reason: request.reason,
+        decision: request.decision,
+        requestedHours: request.requestedHours,
+        totalCost: request.totalCost,
+      };
+    }
+  }
+  res.json({ bachelorProject: { included: true, season }, request: requestOut });
 };
 
 // DELETE /api/extra-hours/students/:studentId/bachelor   (Advisor / Coordinator)
@@ -849,7 +916,7 @@ async function recheckRequest(request, student, term) {
     if (!schedule.bachelorProject?.included) return 'The bachelor project is no longer in the schedule';
   }
   const options = isBachelor
-    ? (await bachelorCourses(student, term, schedule)).all
+    ? (await bachelorCourses(student, term, schedule, { includeMandatory: true })).all
     : await requestableCourses(student, term, schedule);
   const available = new Map(options.map((c) => [String(c.courseId), c]));
   for (const item of request.courses) {

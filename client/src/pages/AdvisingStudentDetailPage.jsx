@@ -63,6 +63,9 @@ export default function AdvisingStudentDetailPage() {
 
   // Req 60, 64: the removal and bachelor cards need the draft, so they reload once it is created
   const [draftKey, setDraftKey] = useState(0);
+  // ...and again whenever the draft's courses change, so their course lists are never out of date
+  // (e.g. a course saved as mandatory must disappear from the bachelor card's list)
+  const [coursesKey, setCoursesKey] = useState(0);
 
   // Req 62: after the draft is created, show the new workflow status without reloading
   const handleDraftCreated = (updated) => {
@@ -162,14 +165,18 @@ export default function AdvisingStudentDetailPage() {
       <AdvisingOverviewCard studentId={student._id} />
 
       {/* Req 62: the advising draft, with the student's preferences right below it */}
-      <AdvisingDraftCard studentId={student._id} onCreated={handleDraftCreated} />
+      <AdvisingDraftCard
+        studentId={student._id}
+        onCreated={handleDraftCreated}
+        onCoursesChanged={() => setCoursesKey((k) => k + 1)}
+      />
       <StudentPreferencesCard studentId={student._id} />
 
       {/* Req 64: remove a mandatory course (the Coordinator decides) */}
-      <RemovalRequestsCard key={`removal-${draftKey}`} studentId={student._id} />
+      <RemovalRequestsCard key={`removal-${draftKey}-${coursesKey}`} studentId={student._id} />
 
       {/* Req 60: the bachelor project */}
-      <BachelorProjectCard key={`bachelor-${draftKey}`} studentId={student._id} />
+      <BachelorProjectCard key={`bachelor-${draftKey}-${coursesKey}`} studentId={student._id} />
 
       {/* Req 83, 96: extra credit hours for this student */}
       <ExtraHoursRequestCard studentId={student._id} />
