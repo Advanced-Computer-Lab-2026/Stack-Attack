@@ -2675,6 +2675,297 @@
               ]
             }
           }
+        },
+        {
+          "name": "Req 40 - Log in as advising student with a ready schedule",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{slotChangeStudentEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 40 - My slots I can ask to change",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Requests are open (Ready for Student Review, before the deadline)\", () => pm.expect(b.canRequest).to.eql(true));",
+                  "const free = b.slots.find((s) => !s.hasPendingRequest);",
+                  "pm.test(\"Lists slots with their ids\", () => { pm.expect(free).to.be.an(\"object\"); pm.expect(free.currentSlot).to.have.property(\"_id\"); });",
+                  "pm.collectionVariables.set(\"slotChangeCourse\", free.course._id);",
+                  "pm.collectionVariables.set(\"slotChangeType\", free.componentType);",
+                  "pm.collectionVariables.set(\"slotChangeSlotId\", free.currentSlot._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/my-slots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "my-slots"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Req 40 - Request a change to one slot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Saved as Pending, the slot itself is not changed\", () => { pm.expect(r.status).to.eql(\"Pending\"); pm.expect(r.currentSlot._id).to.eql(pm.collectionVariables.get(\"slotChangeSlotId\")); pm.expect(r.approvedSlot).to.eql(null); });",
+                  "pm.test(\"Keeps the course, component type and note\", () => { pm.expect(r.course._id).to.eql(pm.collectionVariables.get(\"slotChangeCourse\")); pm.expect(r.componentType).to.eql(pm.collectionVariables.get(\"slotChangeType\")); pm.expect(r.preferenceNote).to.eql(\"Any Sunday group, please.\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course\": \"{{slotChangeCourse}}\",\n  \"componentType\": \"{{slotChangeType}}\",\n  \"currentSlotId\": \"{{slotChangeSlotId}}\",\n  \"preferenceNote\": \"Any Sunday group, please.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 40 - The same slot cannot be requested twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course\": \"{{slotChangeCourse}}\",\n  \"componentType\": \"{{slotChangeType}}\",\n  \"currentSlotId\": \"{{slotChangeSlotId}}\",\n  \"preferenceNote\": \"Any Sunday group, please.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 40 - Unknown component type is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course\": \"{{slotChangeCourse}}\",\n  \"componentType\": \"seminar\",\n  \"currentSlotId\": \"{{slotChangeSlotId}}\",\n  \"preferenceNote\": \"Any Sunday group, please.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 40 - Log in as normal student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{normalStudentEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Req 40 - A normal student cannot request a slot change",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course\": \"{{slotChangeCourse}}\",\n  \"componentType\": \"{{slotChangeType}}\",\n  \"currentSlotId\": \"{{slotChangeSlotId}}\",\n  \"preferenceNote\": \"Any Sunday group, please.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -7712,6 +8003,22 @@
     {
       "key": "lailaEmail",
       "value": "laila.fouad@student.guc.edu.eg"
+    },
+    {
+      "key": "slotChangeStudentEmail",
+      "value": "salma.nabil@student.guc.edu.eg"
+    },
+    {
+      "key": "slotChangeCourse",
+      "value": ""
+    },
+    {
+      "key": "slotChangeType",
+      "value": ""
+    },
+    {
+      "key": "slotChangeSlotId",
+      "value": ""
     }
   ]
 }
