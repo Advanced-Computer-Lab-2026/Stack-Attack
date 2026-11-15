@@ -2,6 +2,9 @@
 // Owner: Member 7 — Requests, Payments & Graduation
 //
 // Slot-change requests (Req 40-48) — Member 4:
+//   Req 40  submitSlotChangeRequest: an advising student asks to change one slot of
+//           their Ready-for-Student-Review schedule before the advising deadline;
+//           listMySlotChangeOptions gives the page the slots (and their ids) to pick from.
 //   Req 43  listSlotChangeRequests: an Advisor sees the requests of the advising
 //           students assigned to them; a Coordinator sees every advising
 //           student's request.
@@ -31,7 +34,8 @@ import Term from '../models/Term.js';
 import Schedule from '../models/Schedule.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
-import { ROLES, STUDENT_TYPES, SLOT_CHANGE_STATUSES } from '../utils/constants.js';
+import { ROLES, STUDENT_TYPES, SLOT_CHANGE_STATUSES, SLOT_TYPES } from '../utils/constants.js';
+import { setWorkflowStatus } from '../utils/workflow.js';
 import { REMOVAL_STATUSES, REMOVAL_REASONS, NOTIFICATION_TYPES } from '../utils/constants.js';
 import { AppError } from '../middleware/errorHandler.js';
 import notify, { notifyMany } from '../utils/notify.js';
@@ -230,6 +234,133 @@ export async function getSlotChangeRequest(req, res) {
     term: term ? { _id: term._id, name: `${term.season} ${term.academicYear}` } : null,
     scheduleStatus: schedule?.status ?? null,
   });
+}
+
+// GET /api/requests/slot-changes/my-slots  (Advising Student)
+// Req 40 helper: the slots a student may ask to change, with the ids the
+// request needs, whether one already has a pending request, and whether
+// requests are open right now (Ready for Student Review + before the deadline).
+export async function listMySlotChangeOptions(req, res) {
+  const student = req.user;
+  if (student.studentType !== STUDENT_TYPES.ADVISING) {
+    throw new AppError('Only advising students can request a slot change', 403);
+  }
+  const term = await Term.findOne({ isCurrent: true });
+  if (!term) throw new AppError('No active academic term found', 404);
+
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' });
+  const deadlinePassed = new Date() > term.advisingDeadline;
+  const ready = schedule?.status === 'Ready for Student Review';
+  let reason = null;
+  if (!ready) reason = 'You can request a slot change only while your schedule is Ready for Student Review';
+  else if (deadlinePassed) reason = 'The advising deadline has passed';
+
+  // students only see their schedule once it is Ready for Student Review (Req 31)
+  const visible = schedule && ['Ready for Student Review', 'Processed'].includes(schedule.status);
+  const entries = visible ? schedule.entries : [];
+  const [offerings, pending] = await Promise.all([
+    Offering.find({ _id: { $in: entries.map((e) => e.offering) } }).populate('course', 'code name'),
+    SlotChangeRequest.find({ student: student._id, status: 'Pending' }).distinct('currentSlotId'),
+  ]);
+  const byId = new Map(offerings.map((o) => [String(o._id), o]));
+  const pendingIds = new Set(pending.map(String));
+
+  const slots = entries
+    .map((e) => {
+      const offering = byId.get(String(e.offering));
+      const slot = offering?.slots.id(e.slotId);
+      if (!slot || !offering.course) return null;
+      return {
+        course: { _id: offering.course._id, code: offering.course.code, name: offering.course.name },
+        componentType: slot.type,
+        currentSlot: slotInfo(slot),
+        hasPendingRequest: pendingIds.has(String(slot._id)),
+      };
+    })
+    .filter(Boolean);
+
+  res.json({
+    canRequest: ready && !deadlinePassed,
+    reason,
+    advisingDeadline: term.advisingDeadline,
+    scheduleStatus: schedule?.status ?? null,
+    slots,
+  });
+}
+
+// POST /api/requests/slot-changes  (Advising Student)
+// body { course, componentType, currentSlotId, preferenceNote? }
+// Req 40: ask to change ONE assigned lecture / tutorial / lab slot of the
+// completed schedule, only while it is 'Ready for Student Review' and before
+// the advising deadline. The student never changes the slot: the request waits
+// (Pending) for the Advisor or Coordinator (Req 48), and the Advisor is told.
+export async function submitSlotChangeRequest(req, res) {
+  const student = req.user;
+  if (student.studentType !== STUDENT_TYPES.ADVISING) {
+    throw new AppError('Only advising students can request a slot change', 403);
+  }
+
+  const { course, componentType, currentSlotId } = req.body;
+  if (!mongoose.isValidObjectId(course)) throw new AppError('Choose the course', 400);
+  if (!SLOT_TYPES.includes(componentType)) throw new AppError(`Choose the component type: ${SLOT_TYPES.join(', ')}`, 400);
+  if (!mongoose.isValidObjectId(currentSlotId)) throw new AppError('Choose the slot you want to change', 400);
+  const note = req.body.preferenceNote ?? '';
+  if (typeof note !== 'string') throw new AppError('The preference note must be text', 400);
+  if (note.trim().length > 500) throw new AppError('The preference note can be at most 500 characters', 400);
+
+  const term = await Term.findOne({ isCurrent: true });
+  if (!term) throw new AppError('No active academic term found', 404);
+  if (new Date() > term.advisingDeadline) {
+    throw new AppError('The advising deadline has passed, so slot changes can no longer be requested', 409);
+  }
+
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' });
+  if (!schedule || schedule.status !== 'Ready for Student Review') {
+    throw new AppError('You can request a slot change only while your schedule is Ready for Student Review', 409);
+  }
+
+  // the slot must be one of the student's own, for that course
+  const entry = schedule.entries.find((e) => String(e.slotId) === String(currentSlotId) && String(e.course) === String(course));
+  if (!entry) throw new AppError('That slot is not in your schedule for this course', 400);
+  const offering = await Offering.findById(entry.offering).populate('course', 'code name');
+  const slot = offering?.slots.id(currentSlotId);
+  if (!slot) throw new AppError('That slot no longer exists', 400);
+  if (slot.type !== componentType) {
+    throw new AppError(`That slot is a ${slot.type}, not a ${componentType}`, 400);
+  }
+
+  if (await SlotChangeRequest.exists({ student: student._id, currentSlotId, status: 'Pending' })) {
+    throw new AppError('You already have a pending request for this slot', 409);
+  }
+
+  const request = await SlotChangeRequest.create({
+    student: student._id,
+    advisor: student.advisor ?? null,
+    schedule: schedule._id,
+    term: term._id,
+    course: entry.course,
+    offering: offering._id,
+    componentType,
+    currentSlotId: slot._id,
+    preferenceNote: note.trim(),
+  });
+
+  await setWorkflowStatus(student, 'Change Request Pending');
+  if (student.advisor) {
+    await notify(student.advisor, {
+      title: 'New slot-change request',
+      message: `${student.fullName} (${student.studentId}) asked to change their ${offering.course.code} ${slot.type} (group ${slot.groupNumber}, ${slot.day} ${slot.startTime}).`,
+      type: NOTIFICATION_TYPES.SLOT_CHANGE,
+      link: '/requests',
+    });
+  }
+
+  await request.populate([
+    { path: 'student', select: 'fullName studentId major currentSemester' },
+    { path: 'advisor', select: 'fullName' },
+    { path: 'course', select: 'code name' },
+  ]);
+  res.status(201).json(slotChangeResponse(request, new Map([[String(offering._id), offering]])));
 }
 
 // ---------- mandatory-course removal requests (Req 64-69) ----------

@@ -14,6 +14,10 @@ const router = Router();
 const staffAdvising = [protect, requireRole('advisor', 'coordinator'), requireActiveAdvisor];
 
 // ================= SLOT-CHANGE REQUESTS (Req 40-48) =================
+// Req 40: an advising student asks to change one slot  body { course, componentType, currentSlotId, preferenceNote }
+router.post('/slot-changes', protect, requireRole('student'), asyncHandler(requestController.submitSlotChangeRequest));
+// Req 40 helper: my slots with their ids, and whether I can ask now (must come BEFORE /slot-changes/:id)
+router.get('/slot-changes/my-slots', protect, requireRole('student'), asyncHandler(requestController.listMySlotChangeOptions));
 // Req 43: Advisor -> requests of their assigned advising students; Coordinator -> all
 // Req 44: ?search= student ID, student name or course code
 // Req 45: ?status= &advisor= &course= &from= &to= (submission date, YYYY-MM-DD)
@@ -38,6 +42,6 @@ router.get('/mandatory-removals/:id', ...coordinatorOnly, asyncHandler(requestCo
 router.patch('/mandatory-removals/:id/decision', ...coordinatorOnly, asyncHandler(requestController.decideRemovalRequest));
 
 // TODO (see docs/SPRINT1.md):
-//   Sprint 2 (Req 40-42, 47-48, 64-69, 108-109)
+//   Sprint 2 (Req 41-42, 47-48, 108-109)
 
 export default router;
