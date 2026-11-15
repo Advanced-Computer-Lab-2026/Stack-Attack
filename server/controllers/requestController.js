@@ -7,6 +7,7 @@
 //           listMySlotChangeOptions gives the page the slots (and their ids) to pick from.
 //   Req 41  listMySlotChangeRequests: the student's own requests, statuses and the
 //           Advisor / Coordinator response (incl. the approved replacement slot).
+//   Req 42  withdrawMySlotChangeRequest: withdraw my own request, only while Pending.
 //   Req 43  listSlotChangeRequests: an Advisor sees the requests of the advising
 //           students assigned to them; a Coordinator sees every advising
 //           student's request.
@@ -320,6 +321,54 @@ export async function listMySlotChangeRequests(req, res) {
   }));
   const counts = Object.fromEntries(SLOT_CHANGE_STATUSES.map((s) => [s, items.filter((i) => i.status === s).length]));
   res.json({ items, total: items.length, counts });
+}
+
+// PATCH /api/requests/slot-changes/:id/withdraw  (Advising Student)
+// Req 42: withdraw my own PENDING request. An Approved, Rejected or already
+// Withdrawn request cannot be withdrawn (again). The check and the change are
+// one atomic update, so a withdrawal and an approval (Req 48) can't both win.
+export async function withdrawMySlotChangeRequest(req, res) {
+  const student = req.user;
+  if (student.studentType !== STUDENT_TYPES.ADVISING) {
+    throw new AppError('Only advising students have slot-change requests', 403);
+  }
+  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid request id', 400);
+
+  const withdrawn = await SlotChangeRequest.findOneAndUpdate(
+    { _id: req.params.id, student: student._id, status: 'Pending' },
+    { status: 'Withdrawn', withdrawnAt: new Date() },
+    { new: true }
+  );
+
+  if (!withdrawn) {
+    // another student's request looks the same as a missing one
+    const mine = await SlotChangeRequest.findOne({ _id: req.params.id, student: student._id }).select('status');
+    if (!mine) throw new AppError('Slot-change request not found', 404);
+    throw new AppError(`Only a pending request can be withdrawn; this one is ${mine.status}`, 409);
+  }
+
+  // nothing left waiting -> back to reviewing the schedule
+  if (!(await SlotChangeRequest.exists({ student: student._id, status: 'Pending' }))) {
+    const schedule = await Schedule.findById(withdrawn.schedule).select('status');
+    if (schedule?.status === 'Ready for Student Review') await setWorkflowStatus(student, 'Ready for Student Review');
+  }
+
+  await withdrawn.populate([
+    { path: 'student', select: 'fullName studentId major currentSemester' },
+    { path: 'advisor', select: 'fullName' },
+    { path: 'course', select: 'code name' },
+  ]);
+  if (withdrawn.advisor) {
+    await notify(withdrawn.advisor._id, {
+      title: 'Slot-change request withdrawn',
+      message: `${student.fullName} (${student.studentId}) withdrew their ${withdrawn.course?.code ?? ''} ${withdrawn.componentType} slot-change request.`,
+      type: NOTIFICATION_TYPES.SLOT_CHANGE,
+      link: '/requests',
+    });
+  }
+
+  const offering = await Offering.findById(withdrawn.offering).select('slots');
+  res.json(slotChangeResponse(withdrawn, new Map(offering ? [[String(offering._id), offering]] : [])));
 }
 
 // POST /api/requests/slot-changes  (Advising Student)
