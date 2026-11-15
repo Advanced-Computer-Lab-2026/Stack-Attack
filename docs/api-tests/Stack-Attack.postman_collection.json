@@ -3987,6 +3987,3661 @@
           }
         }
       ]
+    },
+    {
+      "name": "Member 2 - Bachelor project, Mandatory removals & Slots (Req 60, 64-69, 75-78)",
+      "description": "Sprint 2. Run on a freshly seeded database (npm run seed). Run the sub-folders in order: Setup first (it finds the students), then Slots, Bachelor project, Removal requests.",
+      "item": [
+        {
+          "name": "0 - Setup (run first)",
+          "item": [
+            {
+              "name": "Log in as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Find Ahmed Samir (53-12560)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().items[0];",
+                      "pm.test(\"Found 53-12560\", () => pm.expect(s && s.studentId).to.eql(\"53-12560\"));",
+                      "pm.collectionVariables.set(\"ahmedId\", s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students?search=53-12560",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "53-12560"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Find Omar Hassan (52-10234)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().items[0];",
+                      "pm.test(\"Found 52-10234\", () => pm.expect(s && s.studentId).to.eql(\"52-10234\"));",
+                      "pm.collectionVariables.set(\"omarId\", s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students?search=52-10234",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-10234"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Find Mariam Lotfy (56-30118)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().items[0];",
+                      "pm.test(\"Found 56-30118\", () => pm.expect(s && s.studentId).to.eql(\"56-30118\"));",
+                      "pm.collectionVariables.set(\"mariamId\", s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students?search=56-30118",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "56-30118"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Find Karim Fahmy (54-18652)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().items[0];",
+                      "pm.test(\"Found 54-18652\", () => pm.expect(s && s.studentId).to.eql(\"54-18652\"));",
+                      "pm.collectionVariables.set(\"karimId\", s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students?search=54-18652",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "54-18652"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Find Laila Fouad (55-22784)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const s = pm.response.json().items[0];",
+                      "pm.test(\"Found 55-22784\", () => pm.expect(s && s.studentId).to.eql(\"55-22784\"));",
+                      "pm.collectionVariables.set(\"lailaId\", s._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students?search=55-22784",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "55-22784"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 75-78 - Slot assignment (Advisor, student Ahmed Samir)",
+          "item": [
+            {
+              "name": "Log in as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - Create Ahmed's draft (Req 62)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201 or 409\", () => pm.expect([201, 409]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Setup - Save the mandatory step (Req 63)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/mandatory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "mandatory"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseIds\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - Pick an eligible course (Req 70)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "const already = b.added.find((c) => !c.isExtra);",
+                      "const pick = already || b.eligible.find((c) => c.creditHours <= b.hours.remaining);",
+                      "pm.test(\"There is a course to schedule\", () => pm.expect(pick).to.be.ok);",
+                      "pm.collectionVariables.set(\"slotCourseId\", pick.courseId);",
+                      "pm.collectionVariables.set(\"slotCourseCode\", pick.code);",
+                      "pm.collectionVariables.set(\"slotCourseAlreadyAdded\", already ? \"yes\" : \"\");"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Setup - Add the course to the draft (Req 71)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.collectionVariables.get(\"slotCourseAlreadyAdded\")) pm.execution.skipRequest();"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{slotCourseId}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 75 - View the course's slots with remaining capacity",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "const all = Object.values(b.slotsByType).flat();",
+                      "pm.test(\"Every slot shows remainingCapacity = capacity - assignedCount\", () => all.forEach((s) => pm.expect(s.remainingCapacity).to.eql(s.capacity - s.assignedCount)));",
+                      "pm.test(\"Groups are listed per type\", () => pm.expect(Object.keys(b.groupsByType).length).to.be.above(0));",
+                      "// choose one free, non-clashing group of every type (all sessions of a group are assigned together)",
+                      "const clash = (a, c) => a.day === c.day && a.startTime < c.endTime && c.startTime < a.endTime;",
+                      "const picked = [];",
+                      "const pickedByType = {};",
+                      "for (const [type, groups] of Object.entries(b.groupsByType)) {",
+                      "  const g = groups.find((x) => !x.isFull && !x.clashesWithSchedule && !x.slots.some((s) => picked.some((p) => clash(s, p))));",
+                      "  if (g) { picked.push(...g.slots); pickedByType[type] = g; }",
+                      "}",
+                      "const firstOf = Object.values(pickedByType).map((g) => g.slots[0]._id);",
+                      "pm.collectionVariables.set(\"assignIds\", JSON.stringify(firstOf));",
+                      "// a type with another free group, for the Req 77 change",
+                      "let changeType = null, newGroup = null;",
+                      "for (const [type, g] of Object.entries(pickedByType)) {",
+                      "  const others = picked.filter((s) => !g.slots.includes(s));",
+                      "  const alt = b.groupsByType[type].find((x) => x.groupNumber !== g.groupNumber && !x.isFull && !x.slots.some((s) => others.some((p) => clash(s, p))));",
+                      "  if (alt) { changeType = type; newGroup = alt; break; }",
+                      "}",
+                      "pm.test(\"Found groups to assign and another group to change to\", () => { pm.expect(firstOf.length).to.be.above(0); pm.expect(newGroup).to.be.ok; });",
+                      "pm.collectionVariables.set(\"changeOld\", pickedByType[changeType].slots[0]._id);",
+                      "pm.collectionVariables.set(\"changeNew\", newGroup.slots[0]._id);",
+                      "pm.collectionVariables.set(\"seatsBeforeAssign\", pickedByType[changeType].slots[0].remainingCapacity);",
+                      "pm.collectionVariables.set(\"seatsNewBefore\", newGroup.slots[0].remainingCapacity);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 76 - Assign one group of each type",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const b = pm.response.json();",
+                      "const s = b.slots.find((x) => x._id === pm.collectionVariables.get(\"changeOld\"));",
+                      "pm.test(\"The assigned slot lost exactly one seat\", () => pm.expect(s.remainingCapacity).to.eql(Number(pm.collectionVariables.get(\"seatsBeforeAssign\")) - 1));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slotIds\": {{assignIds}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 76 - Assigning a second group of the same type is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slotIds\": [\n    \"{{changeNew}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 76 - An empty slot list is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slotIds\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 77 - Change to another group of the same type",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Now in the new group\", () => pm.expect(b.newSlots.map((s) => s._id)).to.include(pm.collectionVariables.get(\"changeNew\")));",
+                      "pm.test(\"The new group took one seat\", () => pm.expect(b.newSlots.find((s) => s._id === pm.collectionVariables.get(\"changeNew\")).remainingCapacity).to.eql(Number(pm.collectionVariables.get(\"seatsNewBefore\")) - 1));",
+                      "pm.test(\"The old group got its seat back\", () => pm.expect(b.oldSlots.find((s) => s._id === pm.collectionVariables.get(\"changeOld\")).remainingCapacity).to.eql(Number(pm.collectionVariables.get(\"seatsBeforeAssign\"))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"oldSlotId\": \"{{changeOld}}\",\n  \"newSlotId\": \"{{changeNew}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 77 - Changing to the group already held is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"oldSlotId\": \"{{changeNew}}\",\n  \"newSlotId\": \"{{changeNew}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 77 - Changing a slot the student does not hold is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"oldSlotId\": \"{{changeOld}}\",\n  \"newSlotId\": \"{{changeNew}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 78 - Remove the group",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const r = pm.response.json().removed.find((s) => s._id === pm.collectionVariables.get(\"changeNew\"));",
+                      "pm.test(\"Its seat is given back\", () => pm.expect(r.remainingCapacity).to.eql(Number(pm.collectionVariables.get(\"seatsNewBefore\"))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots/{{changeNew}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots",
+                    "{{changeNew}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 78 - Removing it again is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots/{{changeNew}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots",
+                    "{{changeNew}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 75 - View again: the removed group is no longer assigned",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const all = Object.values(pm.response.json().slotsByType).flat();",
+                      "pm.test(\"Removed slot is not assigned\", () => pm.expect(all.find((s) => s._id === pm.collectionVariables.get(\"changeNew\")).assignedToStudent).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log in as advising student (Ahmed)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{ahmedEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Security - A student cannot assign slots",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/courses/{{slotCourseId}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "courses",
+                    "{{slotCourseId}}",
+                    "slots"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slotIds\": [\n    \"{{changeNew}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 60 - Bachelor project (Ahmed Samir, then Laila Fouad for the course request)",
+          "item": [
+            {
+              "name": "Log in as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 60 - A student who is not eligible is refused (Karim)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Says not eligible\", () => pm.expect(pm.response.json().message).to.match(/not eligible/i));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{karimId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{karimId}}",
+                    "bachelor"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"season\": \"Winter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 60 - View eligibility and limits (Ahmed)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Ahmed is eligible\", () => pm.expect(b.eligibility.eligible).to.eql(true));",
+                      "pm.test(\"Limits are 4 courses, 2 core, 2 humanities\", () => pm.expect(b.limits).to.eql({ maxCourses: 4, maxCore: 2, maxHumanities: 2 }));",
+                      "pm.test(\"Seasons are Winter and Spring\", () => pm.expect(b.seasons).to.eql([\"Winter\", \"Spring\"]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{ahmedId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{ahmedId}}",
+                    "bachelor"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Setup - Ahmed's mandatory course (for the next test)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const m = pm.response.json().items[0];",
+                      "pm.collectionVariables.set(\"ahmedMandatoryId\", m ? m.courseId : \"\");",
+                      "pm.collectionVariables.set(\"ahmedMandatoryCode\", m ? m.code : \"\");"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{ahmedId}}/draft/mandatory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{ahmedId}}",
+                    "draft",
+                    "mandatory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 60 - A mandatory (failed) course cannot be taken with the project",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"ahmedMandatoryId\")) { console.log(\"skipped: ahmedMandatoryId not set\"); pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Names the course and says it is mandatory\", () => { const m = pm.response.json().message; pm.expect(m).to.include(pm.collectionVariables.get(\"ahmedMandatoryCode\")); pm.expect(m).to.match(/mandatory/i); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{ahmedId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{ahmedId}}",
+                    "bachelor"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"season\": \"Winter\",\n  \"courseIds\": [\n    \"{{ahmedMandatoryId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 60 - Summer is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{ahmedId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{ahmedId}}",
+                    "bachelor"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"season\": \"Summer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 60 - Add the project for Spring (no courses)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Included for Spring, no request\", () => { const b = pm.response.json(); pm.expect(b.bachelorProject).to.eql({ included: true, season: \"Spring\" }); pm.expect(b.request).to.eql(null); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{ahmedId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{ahmedId}}",
+                    "bachelor"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"season\": \"Spring\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 60 - Change the season to Winter",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Now Winter\", () => pm.expect(pm.response.json().bachelorProject.season).to.eql(\"Winter\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{ahmedId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{ahmedId}}",
+                    "bachelor"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"season\": \"Winter\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Log in as admin",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - Activate Laila Fouad (Req 10) so she can log in later",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/users/{{lailaId}}/active",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "users",
+                    "{{lailaId}}",
+                    "active"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Log in as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - Create Laila's draft",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201 or 409\", () => pm.expect([201, 409]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{lailaId}}/draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{lailaId}}",
+                    "draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 60 - Laila's courses that can go with the project",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Laila is eligible\", () => pm.expect(b.eligibility.eligible).to.eql(true));",
+                      "const c = b.courses.core[0] || b.courses.humanities[0];",
+                      "pm.test(\"At least one course is offered\", () => pm.expect(c).to.be.ok);",
+                      "pm.collectionVariables.set(\"bachelorCourseId\", c ? c.courseId : \"\");",
+                      "console.log(\"bachelor course:\", c && c.code);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{lailaId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{lailaId}}",
+                    "bachelor"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 60 - Add the project and request the course as extra hours",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"bachelorCourseId\")) { console.log(\"skipped: bachelorCourseId not set\"); pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const r = pm.response.json().request;",
+                      "pm.test(\"A Pending 'Bachelor project' extra-hours request\", () => { pm.expect(r.reason).to.eql(\"Bachelor project\"); pm.expect(r.decision).to.eql(\"Pending\"); });",
+                      "pm.collectionVariables.set(\"bachelorRequestId\", r._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{lailaId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{lailaId}}",
+                    "bachelor"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"season\": \"Winter\",\n  \"courseIds\": [\n    \"{{bachelorCourseId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 60 - A second course request while one is pending is refused",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"bachelorRequestId\")) { console.log(\"skipped: bachelorRequestId not set\"); pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{lailaId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{lailaId}}",
+                    "bachelor"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"season\": \"Winter\",\n  \"courseIds\": [\n    \"{{bachelorCourseId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 60 - The project cannot be removed while its request is pending",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"bachelorRequestId\")) { console.log(\"skipped: bachelorRequestId not set\"); pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{lailaId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{lailaId}}",
+                    "bachelor"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log in as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 87 - Coordinator approves the bachelor request",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"bachelorRequestId\")) { console.log(\"skipped: bachelorRequestId not set\"); pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Approved\", () => pm.expect(pm.response.json().decision).to.eql(\"Approved\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/{{bachelorRequestId}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "{{bachelorRequestId}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"note\": \"Bachelor project approved\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Log in as advising student (Laila)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{lailaEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 92 - Laila adds the amount to her next installment",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"bachelorRequestId\")) { console.log(\"skipped: bachelorRequestId not set\"); pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/me/{{bachelorRequestId}}/defer",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "me",
+                    "{{bachelorRequestId}}",
+                    "defer"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log in as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 60 - The course is now in Laila's draft as extra hours",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"bachelorRequestId\")) { console.log(\"skipped: bachelorRequestId not set\"); pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const c = pm.response.json().added.find((x) => x.courseId === pm.collectionVariables.get(\"bachelorCourseId\"));",
+                      "pm.test(\"Added as an extra course\", () => pm.expect(c && c.isExtra).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{lailaId}}/draft/courses",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{lailaId}}",
+                    "draft",
+                    "courses"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 60 - The project cannot be removed after approval",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"bachelorRequestId\")) { console.log(\"skipped: bachelorRequestId not set\"); pm.execution.skipRequest(); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/extra-hours/students/{{lailaId}}/bachelor",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "extra-hours",
+                    "students",
+                    "{{lailaId}}",
+                    "bachelor"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log in as admin",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Cleanup - Deactivate Laila Fouad again (as in the seed data)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/users/{{lailaId}}/active",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "users",
+                    "{{lailaId}}",
+                    "active"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 64-69 - Mandatory-course removal requests (student Omar Hassan)",
+          "item": [
+            {
+              "name": "Log in as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - Create Omar's draft",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201 or 409\", () => pm.expect([201, 409]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{omarId}}/draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{omarId}}",
+                    "draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Setup - Omar's mandatory courses",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const items = pm.response.json().items.filter((c) => c.canSelect);",
+                      "pm.test(\"Omar has 2 mandatory courses offered this term\", () => pm.expect(items.length).to.be.at.least(2));",
+                      "pm.collectionVariables.set(\"removeA\", items[0].courseId); pm.collectionVariables.set(\"removeACode\", items[0].code);",
+                      "pm.collectionVariables.set(\"removeB\", items[1].courseId); pm.collectionVariables.set(\"removeBCode\", items[1].code);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{omarId}}/draft/mandatory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{omarId}}",
+                    "draft",
+                    "mandatory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Setup - Put both mandatory courses in the draft",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{omarId}}/draft/mandatory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{omarId}}",
+                    "draft",
+                    "mandatory"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseIds\": [\n    \"{{removeA}}\",\n    \"{{removeB}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - Pick a slot of course A",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const g = Object.values(pm.response.json().groupsByType).flat().find((x) => !x.isFull && !x.clashesWithSchedule && !x.assignedToStudent);",
+                      "pm.collectionVariables.set(\"removeASlot\", g ? g.slots[0]._id : \"\");"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{omarId}}/draft/courses/{{removeA}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{omarId}}",
+                    "draft",
+                    "courses",
+                    "{{removeA}}",
+                    "slots"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Setup - Assign that slot (approval must remove it later)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201 or 409\", () => pm.expect([201, 409]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{omarId}}/draft/courses/{{removeA}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{omarId}}",
+                    "draft",
+                    "courses",
+                    "{{removeA}}",
+                    "slots"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"slotIds\": [\n    \"{{removeASlot}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 64 - Unknown reason type is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{omarId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{omarId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{removeA}}\",\n  \"reasonType\": \"Because\",\n  \"reason\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 64 - A missing explanation is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{omarId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{omarId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{removeA}}\",\n  \"reasonType\": \"Restricted CS/Math/Physics pair\",\n  \"reason\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 64 - Request removal of course A (restricted pair)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Pending\", () => pm.expect(b.status).to.eql(\"Pending\"));",
+                      "pm.collectionVariables.set(\"removalA\", b._id);",
+                      "pm.collectionVariables.set(\"removalAdvisorId\", b.advisor._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{omarId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{omarId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{removeA}}\",\n  \"reasonType\": \"Restricted CS/Math/Physics pair\",\n  \"reason\": \"Would take a restricted CS / Physics pair in the same term\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 64 - A second pending request for the same course is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{omarId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{omarId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{removeA}}\",\n  \"reasonType\": \"Restricted CS/Math/Physics pair\",\n  \"reason\": \"again\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 64 - Request removal of course B (more than 157 hours)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set(\"removalB\", pm.response.json()._id);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{omarId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{omarId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{removeB}}\",\n  \"reasonType\": \"Completed more than 157 hours\",\n  \"reason\": \"Omar completed 195 hours; defer this course\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Setup - Create Mariam's draft",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201 or 409\", () => pm.expect([201, 409]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{mariamId}}/draft",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{mariamId}}",
+                    "draft"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Setup - Mariam's mandatory course",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set(\"mariamCourse\", pm.response.json().items[0].courseId);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{mariamId}}/draft/mandatory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{mariamId}}",
+                    "draft",
+                    "mandatory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 64 - The 157-hour reason is refused for Mariam (125 hours)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"Explains the 157-hour rule\", () => pm.expect(pm.response.json().message).to.match(/157/));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{mariamId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{mariamId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{mariamCourse}}\",\n  \"reasonType\": \"Completed more than 157 hours\",\n  \"reason\": \"deferral\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Security - An Advisor cannot open the Coordinator list",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Log in as coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Security - A Coordinator cannot submit a removal request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{omarId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{omarId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{removeA}}\",\n  \"reasonType\": \"Restricted CS/Math/Physics pair\",\n  \"reason\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 65 - View every removal request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Includes Omar's request\", () => pm.expect(b.items.map((i) => i._id)).to.include(pm.collectionVariables.get(\"removalA\")));",
+                      "pm.test(\"Filter choices are returned\", () => pm.expect(b.filters.statuses).to.eql([\"Pending\", \"Approved\", \"Rejected\"]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 66 - Search by student ID",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const items = pm.response.json().items;",
+                      "pm.test(\"Only Omar\", () => { pm.expect(items.length).to.be.above(0); items.forEach((i) => pm.expect(i.student.studentId).to.eql(\"52-10234\")); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?search=52-10234",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-10234"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 66 - Search by course code (no space needed)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"codeSearch\", pm.collectionVariables.get(\"removeACode\").replace(/\\s+/g, \"\").toLowerCase());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Finds course A\", () => pm.expect(pm.response.json().items.map((i) => i.course.code)).to.include(pm.collectionVariables.get(\"removeACode\")));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?search={{codeSearch}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "{{codeSearch}}"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 66 - Search by Advisor name",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Finds Dina's requests\", () => pm.expect(pm.response.json().items.length).to.be.at.least(2));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?search=dina",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "dina"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 66 - Search by GUC email",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Finds Omar's requests\", () => pm.expect(pm.response.json().items.length).to.be.at.least(2));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?search=omar.hassan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "omar.hassan"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 66 - No match gives an empty list",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Empty\", () => pm.expect(pm.response.json().items.length).to.eql(0));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?search=zzzz-no-match",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "zzzz-no-match"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 67 - Filter by status",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Only Pending\", () => pm.response.json().items.forEach((i) => pm.expect(i.status).to.eql(\"Pending\")));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?status=Pending",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Pending"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 67 - Filter by Advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Only that Advisor\", () => pm.response.json().items.forEach((i) => pm.expect(i.advisor._id).to.eql(pm.collectionVariables.get(\"removalAdvisorId\"))));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?advisor={{removalAdvisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "advisor",
+                      "value": "{{removalAdvisorId}}"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 67 - Filter by submission date (today)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const d = new Date(); const p = (n) => String(n).padStart(2, \"0\");",
+                      "pm.collectionVariables.set(\"today\", `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Today's requests are listed\", () => pm.expect(pm.response.json().items.map((i) => i._id)).to.include(pm.collectionVariables.get(\"removalA\")));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?from={{today}}&to={{today}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "{{today}}"
+                    },
+                    {
+                      "key": "to",
+                      "value": "{{today}}"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 67 - Search and filters combine",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Omar's pending requests\", () => pm.expect(pm.response.json().items.length).to.eql(2));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?search=52-10234&status=Pending&advisor={{removalAdvisorId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "search",
+                      "value": "52-10234"
+                    },
+                    {
+                      "key": "status",
+                      "value": "Pending"
+                    },
+                    {
+                      "key": "advisor",
+                      "value": "{{removalAdvisorId}}"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 67 - An unknown status is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?status=Done",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Done"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 67 - An impossible date is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals?from=2026-02-31",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals"
+                  ],
+                  "query": [
+                    {
+                      "key": "from",
+                      "value": "2026-02-31"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 68 - Open course A's request",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Has the reason, student and facts\", () => { pm.expect(b.reason).to.be.a(\"string\"); pm.expect(b.student.studentId).to.eql(\"52-10234\"); pm.expect(b.facts.courseAttempts.length).to.be.above(0); });",
+                      "pm.test(\"Shows the course is in the draft\", () => pm.expect(b.schedule.courseInSchedule).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/{{removalA}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "{{removalA}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 68 - An unknown request is 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/000000000000000000000000",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "000000000000000000000000"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 69 - A decision without a response note is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/{{removalA}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "{{removalA}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 69 - Approve course A's removal",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const b = pm.response.json();",
+                      "pm.test(\"Approved\", () => pm.expect(b.status).to.eql(\"Approved\"));",
+                      "pm.test(\"Course and its slots removed from the draft\", () => { pm.expect(b.schedule.courseRemoved).to.eql(true); pm.expect(b.schedule.slotsRemoved).to.be.above(0); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/{{removalA}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "{{removalA}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Approved\",\n  \"responseNote\": \"Valid restricted-pair case\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 69 - Deciding it again is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/{{removalA}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "{{removalA}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"late\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 69 - Reject course B's removal",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Rejected\", () => pm.expect(pm.response.json().status).to.eql(\"Rejected\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/{{removalB}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "{{removalB}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"Take it this term\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Log in as advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 69 - Course A is no longer mandatory; course B still is",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const ids = pm.response.json().items.map((c) => c.courseId);",
+                      "pm.test(\"A removed\", () => pm.expect(ids).to.not.include(pm.collectionVariables.get(\"removeA\")));",
+                      "pm.test(\"B still mandatory\", () => pm.expect(ids).to.include(pm.collectionVariables.get(\"removeB\")));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{omarId}}/draft/mandatory",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{omarId}}",
+                    "draft",
+                    "mandatory"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 69 - Course A is no longer in the schedule",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/advising/students/{{omarId}}/draft/courses/{{removeA}}/slots",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "advising",
+                    "students",
+                    "{{omarId}}",
+                    "draft",
+                    "courses",
+                    "{{removeA}}",
+                    "slots"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 64 - Requesting an already approved removal is refused",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{omarId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{omarId}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"courseId\": \"{{removeA}}\",\n  \"reasonType\": \"Restricted CS/Math/Physics pair\",\n  \"reason\": \"again\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Advisor - Omar's requests this term",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Both decided\", () => pm.expect(pm.response.json().items.map((i) => i.status).sort()).to.eql([\"Approved\", \"Rejected\"]));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/requests/mandatory-removals/students/{{omarId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "requests",
+                    "mandatory-removals",
+                    "students",
+                    "{{omarId}}"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 69 - The Advisor was notified of both decisions",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const t = pm.response.json().items.map((n) => n.title);",
+                      "pm.test(\"Approved and rejected notifications\", () => { pm.expect(t).to.include(\"Mandatory-course removal approved\"); pm.expect(t).to.include(\"Mandatory-course removal rejected\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "me"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -4049,6 +7704,14 @@
     {
       "key": "slotChangeId",
       "value": ""
+    },
+    {
+      "key": "ahmedEmail",
+      "value": "ahmed.samir@student.guc.edu.eg"
+    },
+    {
+      "key": "lailaEmail",
+      "value": "laila.fouad@student.guc.edu.eg"
     }
   ]
 }

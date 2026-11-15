@@ -37,6 +37,13 @@ export function errorHandler(err, req, res, next) {
     const field = Object.keys(err.keyValue || {}).join(', ');
     return res.status(409).json({ message: `A record with this ${field} already exists` });
   }
+  // The database could not be reached (connection dropped or timed out): a temporary problem,
+  // so tell the user to try again instead of "Something went wrong on the server".
+  const DB_UNREACHABLE = ['MongoNetworkError', 'MongoNetworkTimeoutError', 'MongoServerSelectionError', 'MongooseServerSelectionError'];
+  if (DB_UNREACHABLE.includes(err.name) || /buffering timed out|ECONNRESET|connection .* closed/i.test(err.message ?? '')) {
+    console.error('Database connection problem:', err.message);
+    return res.status(503).json({ message: 'Could not reach the database. Please try again in a moment.' });
+  }
 
   const status = err.statusCode || 500;
   if (status === 500) console.error(err);

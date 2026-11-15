@@ -5,6 +5,8 @@
 // Req 58: the student's scheduling preferences (StudentPreferencesCard)
 // Req 59: credit-hour allowance and bachelor-project eligibility (AdvisingOverviewCard)
 // Req 62: create the student's advising draft (AdvisingDraftCard), with the preferences shown below it
+// Req 64: ask the Coordinator to remove a mandatory course (RemovalRequestsCard)
+// Req 60: add the bachelor project and its courses (BachelorProjectCard)
 // Academic history, transcript and mandatory courses (Req 54-56, 61) are Member 1's
 // pages; the "Academic history" button opens them.
 
@@ -13,6 +15,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
 import AdvisingDraftCard from '../components/AdvisingDraftCard';
 import AdvisingOverviewCard from '../components/AdvisingOverviewCard';
+import BachelorProjectCard from '../components/BachelorProjectCard';
+import RemovalRequestsCard from '../components/RemovalRequestsCard';
 import ExtraHoursRequestCard from '../components/ExtraHoursRequestCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import StudentScheduleCard from '../components/StudentScheduleCard';
@@ -57,9 +61,16 @@ export default function AdvisingStudentDetailPage() {
     };
   }, [studentId]);
 
+  // Req 60, 64: the removal and bachelor cards need the draft, so they reload once it is created
+  const [draftKey, setDraftKey] = useState(0);
+  // ...and again whenever the draft's courses change, so their course lists are never out of date
+  // (e.g. a course saved as mandatory must disappear from the bachelor card's list)
+  const [coursesKey, setCoursesKey] = useState(0);
+
   // Req 62: after the draft is created, show the new workflow status without reloading
   const handleDraftCreated = (updated) => {
     if (updated) setStudent((s) => ({ ...s, ...updated }));
+    setDraftKey((k) => k + 1);
   };
 
   const backButton = (
@@ -154,8 +165,18 @@ export default function AdvisingStudentDetailPage() {
       <AdvisingOverviewCard studentId={student._id} />
 
       {/* Req 62: the advising draft, with the student's preferences right below it */}
-      <AdvisingDraftCard studentId={student._id} onCreated={handleDraftCreated} />
+      <AdvisingDraftCard
+        studentId={student._id}
+        onCreated={handleDraftCreated}
+        onCoursesChanged={() => setCoursesKey((k) => k + 1)}
+      />
       <StudentPreferencesCard studentId={student._id} />
+
+      {/* Req 64: remove a mandatory course (the Coordinator decides) */}
+      <RemovalRequestsCard key={`removal-${draftKey}-${coursesKey}`} studentId={student._id} />
+
+      {/* Req 60: the bachelor project */}
+      <BachelorProjectCard key={`bachelor-${draftKey}-${coursesKey}`} studentId={student._id} />
 
       {/* Req 83, 96: extra credit hours for this student */}
       <ExtraHoursRequestCard studentId={student._id} />

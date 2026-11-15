@@ -10,7 +10,15 @@ export default async function connectDB() {
     process.exit(1);
   }
   try {
-    await mongoose.connect(uri);
+    await mongoose.connect(uri, {
+      // Some networks silently drop database connections; the next request on one then hangs and fails
+      // with ECONNRESET. Closing idle connections after a minute, and giving up on a dead one after 20 s
+      // (the driver then retries on a fresh connection), makes these failures rarer and shorter.
+      maxIdleTimeMS: 60000,
+      socketTimeoutMS: 20000,
+      serverSelectionTimeoutMS: 15000,
+      family: 4, // IPv4: avoids slow or broken IPv6 routes to Atlas on some Windows networks
+    });
     console.log(`MongoDB connected: ${mongoose.connection.name}`);
   } catch (err) {
     console.error('MongoDB connection failed:', err.message);
