@@ -33,6 +33,7 @@ import SandboxCheckoutPage from './pages/SandboxCheckoutPage'; // Member 3: Req 
 import NotificationsPage from './pages/NotificationsPage';
 import ActivityHistoryPage from './pages/ActivityHistoryPage';
 import MandatoryRemovalsPage from './pages/MandatoryRemovalsPage'; // Req 65-69
+import MySlotChangesPage from './pages/MySlotChangesPage'; // Req 40-42
 
 const STAFF_ADVISING = ['advisor', 'coordinator'];
 
@@ -49,6 +50,7 @@ export const appRoutes = [
   { path: '/my-extra-hours', element: <MyExtraHoursPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Extra hours' }, // Req 88-93
   { path: '/my-extra-hours/checkout/:paymentId', element: <SandboxCheckoutPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 91, 93
   { path: '/exit-exams', element: <MyExitExamsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Exit exam' }, // Req 115
+  { path: '/my-slot-changes', element: <MySlotChangesPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 40-42 (button on My schedule; the navbar is full)
 
   // ----- advisors & coordinators -----
   { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students' },
