@@ -22,3 +22,9 @@ export const submitSlotChangeRequest = (body) => api.post('/requests/slot-change
 export const listMySlotChangeRequests = () => api.get('/requests/slot-changes/mine').then((r) => r.data);
 // Req 42: withdraw my own pending request
 export const withdrawSlotChangeRequest = (id) => api.patch(`/requests/slot-changes/${id}/withdraw`).then((r) => r.data);
+
+// Req 47 (advisor, coordinator): the student's current group next to every other group of the same
+// course and type -> { request, scheduleStatus, currentGroup, alternatives: [{ _id, groupNumber, sessions, remainingSeats, full, clashes, available }], summary }
+export const getSlotChangeAlternatives = (id) => api.get(`/requests/slot-changes/${id}/alternatives`).then((r) => r.data);
+// Req 48: body { decision: 'Approved' | 'Rejected', approvedSlotId (any session of the new group), responseNote }
+export const decideSlotChangeRequest = (id, body) => api.patch(`/requests/slot-changes/${id}/decision`, body).then((r) => r.data);

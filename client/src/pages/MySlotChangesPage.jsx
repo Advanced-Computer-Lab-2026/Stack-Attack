@@ -2,7 +2,8 @@
 // Owner: Member 4 (back end), page by Member 1
 //
 // Req 40: while the schedule is Ready for Student Review and before the advising deadline, ask to
-//         change ONE assigned lecture, tutorial or lab, with an optional note. The Advisor or
+//         change ONE assigned lecture, tutorial or lab group (all its weekly sessions move together),
+//         with an optional note. The Advisor or
 //         Coordinator decides; the slot only changes if they approve.
 // Req 41: my requests with their status and the Advisor / Coordinator response
 // Req 42: withdraw a request while it is still pending
@@ -24,11 +25,17 @@ const TYPE_BADGE = { lecture: 'badge-primary', tutorial: 'badge-accent', lab: 'b
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 const slotText = (s) =>
   s ? `Group ${s.groupNumber} · ${s.day} ${s.startTime}–${s.endTime}${s.room ? ` · ${s.room}` : ''}` : '—';
+// every session of a group: "Group 1 · Wednesday 13:45–15:15 (H2), Thursday 13:45–15:15 (H2)"
+const groupText = (sessions, fallback) =>
+  sessions?.length
+    ? `Group ${sessions[0].groupNumber} · ${sessions.map((s) => `${s.day} ${s.startTime}–${s.endTime}${s.room ? ` (${s.room})` : ''}`).join(', ')}`
+    : slotText(fallback);
+const groupKey = (s) => `${s.course._id}-${s.componentType}`;
 
 export default function MySlotChangesPage() {
   const [options, setOptions] = useState(null);
   const [requests, setRequests] = useState(null);
-  const [chosen, setChosen] = useState(null); // the slot the form is open for
+  const [chosen, setChosen] = useState(null); // the group the form is open for
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(null); // 'submit' | request id being withdrawn
   const [error, setError] = useState('');
@@ -104,7 +111,7 @@ export default function MySlotChangesPage() {
         <div>
           <h1>Slot changes</h1>
           <p className="subtitle">
-            Ask to move one of your lectures, tutorials or labs to another group before your schedule is processed.
+            Ask to move one of your lecture, tutorial or lab groups to another group before your schedule is processed.
             {options.advisingDeadline && ` Deadline: ${formatDateTime(options.advisingDeadline)}.`}
           </p>
         </div>
@@ -127,13 +134,13 @@ export default function MySlotChangesPage() {
         ) : (
           <ul className="list">
             {options.slots.map((s) => {
-              const open = chosen?.currentSlot._id === s.currentSlot._id;
+              const open = chosen && groupKey(chosen) === groupKey(s);
               return (
-                <li key={s.currentSlot._id} className="list-item" style={{ flexWrap: 'wrap' }}>
+                <li key={groupKey(s)} className="list-item" style={{ flexWrap: 'wrap' }}>
                   <span className={`badge ${TYPE_BADGE[s.componentType] ?? ''}`}>{s.componentType}</span>
                   <div className="grow">
                     <strong>{s.course.code}</strong> {s.course.name}
-                    <div className="muted small">{slotText(s.currentSlot)}</div>
+                    <div className="muted small">{groupText(s.sessions, s.currentSlot)}</div>
                   </div>
                   {s.hasPendingRequest ? (
                     <span className="badge badge-warning">Request pending</span>
@@ -197,8 +204,8 @@ export default function MySlotChangesPage() {
                 <span className={`badge ${STATUS_BADGE[r.status] ?? ''}`}>{r.status}</span>
                 <div className="grow">
                   <strong>{r.course?.code}</strong> {r.course?.name} · {capitalize(r.componentType ?? '')}
-                  <div className="small">From: {slotText(r.currentSlot)}</div>
-                  {r.approvedSlot && <div className="small">Moved to: {slotText(r.approvedSlot)}</div>}
+                  <div className="small">From: {groupText(r.currentGroupSessions, r.currentSlot)}</div>
+                  {r.approvedSlot && <div className="small">Moved to: {groupText(r.approvedGroupSessions, r.approvedSlot)}</div>}
                   {r.preferenceNote && <div className="muted small">Your note: {r.preferenceNote}</div>}
                   {r.respondedBy && (
                     <div className="small">
