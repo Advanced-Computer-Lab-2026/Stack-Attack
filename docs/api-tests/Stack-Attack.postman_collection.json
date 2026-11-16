@@ -3440,7 +3440,7 @@
           }
         },
         {
-          "name": "Req 47 - Compare the current slot with the alternatives",
+          "name": "Req 47 - Compare the current group with the other groups",
           "event": [
             {
               "listen": "test",
@@ -3449,9 +3449,10 @@
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                   "const b = pm.response.json();",
-                  "pm.test(\"Shows the current slot with its remaining seats\", () => { pm.expect(b.currentSlot).to.have.property(\"day\"); pm.expect(b.currentSlot.remainingSeats).to.be.a(\"number\"); });",
-                  "pm.test(\"Alternatives are other groups of the same type\", () => { pm.expect(b.alternatives.length).to.be.above(0); b.alternatives.forEach((a) => { pm.expect(a.type).to.eql(b.request.componentType); pm.expect(a._id).to.not.eql(b.currentSlot._id); }); });",
-                  "pm.test(\"Each alternative has remaining seats and clashes\", () => b.alternatives.forEach((a) => { pm.expect(a.remainingSeats).to.be.a(\"number\"); pm.expect(a.clashes).to.be.an(\"array\"); pm.expect(a.available).to.eql(a.remainingSeats > 0 && a.clashes.length === 0); }));",
+                  "pm.test(\"Shows the current group with all its sessions\", () => { pm.expect(b.currentGroup.sessions.length).to.be.above(0); b.currentGroup.sessions.forEach((s) => pm.expect(s.remainingSeats).to.be.a(\"number\")); });",
+                  "pm.test(\"Alternatives are the OTHER groups of the same type\", () => { pm.expect(b.alternatives.length).to.be.above(0); b.alternatives.forEach((a) => { pm.expect(a.type).to.eql(b.request.componentType); pm.expect(a.groupNumber).to.not.eql(b.currentGroup.groupNumber); }); });",
+                  "pm.test(\"Each group lists every session with seats and clashes\", () => b.alternatives.forEach((a) => { pm.expect(a.sessions.length).to.be.above(0); a.sessions.forEach((s) => { pm.expect(s.remainingSeats).to.be.a(\"number\"); pm.expect(s.clashes).to.be.an(\"array\"); }); }));",
+                  "pm.test(\"A group is available only if every session has a seat and none clashes\", () => b.alternatives.forEach((a) => { pm.expect(a.remainingSeats).to.eql(Math.min(...a.sessions.map((s) => s.remainingSeats))); pm.expect(a.available).to.eql(a.remainingSeats > 0 && a.clashes.length === 0); }));",
                   "pm.test(\"Summary adds up\", () => pm.expect(b.summary.total).to.eql(b.alternatives.length));"
                 ]
               }
@@ -3627,7 +3628,7 @@
           }
         },
         {
-          "name": "Req 48 - Pick an available replacement slot",
+          "name": "Req 48 - Pick an available replacement group",
           "event": [
             {
               "listen": "test",
@@ -3704,7 +3705,7 @@
           }
         },
         {
-          "name": "Req 48 - Approve with the replacement slot",
+          "name": "Req 48 - Approve with the replacement group",
           "event": [
             {
               "listen": "test",
@@ -3714,7 +3715,8 @@
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
                   "pm.test(\"Approved with that exact slot\", () => { pm.expect(r.status).to.eql(\"Approved\"); pm.expect(r.approvedSlot._id).to.eql(pm.collectionVariables.get(\"approveSlotId\")); });",
-                  "pm.test(\"Keeps the response note and who answered\", () => { pm.expect(r.responseNote).to.eql(\"Moved you to the group you asked for.\"); pm.expect(r.respondedBy).to.have.property(\"fullName\"); });"
+                  "pm.test(\"Keeps the response note and who answered\", () => { pm.expect(r.responseNote).to.eql(\"Moved you to the group you asked for.\"); pm.expect(r.respondedBy).to.have.property(\"fullName\"); });",
+                  "pm.test(\"Every session of the new group is listed\", () => pm.expect(r.approvedGroupSessions.length).to.be.above(0));"
                 ]
               }
             }

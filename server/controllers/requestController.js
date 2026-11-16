@@ -16,10 +16,10 @@
 //   Req 45  the same list, filtered by status, Advisor, course and submission
 //           date (?status= &advisor= &course= &from= &to=).
 //   Req 46  getSlotChangeRequest: open one request from those results.
-//   Req 47  getSlotChangeAlternatives: the current slot next to every other group of
-//           the same course and type, with remaining seats and timetable clashes.
-//   Req 48  decideSlotChangeRequest: approve with the exact replacement slot (seat and
-//           clashes revalidated, schedule + both seats updated safely) or reject.
+//   Req 47  getSlotChangeAlternatives: the current GROUP next to every other group of the
+//           same course and type (all sessions, remaining seats, timetable clashes).
+//   Req 48  decideSlotChangeRequest: approve with the exact replacement group (every session
+//           moved, seats taken / given back per session, undone on any error) or reject.
 //
 // Mandatory-course removal requests (Req 64-69) — Member 2:
 //   Req 64  createRemovalRequest: an Advisor asks to remove one of an advising student's
@@ -57,9 +57,18 @@ const slotInfo = (slot) =>
     ? { _id: slot._id, type: slot.type, groupNumber: slot.groupNumber, day: slot.day, startTime: slot.startTime, endTime: slot.endTime, room: slot.room }
     : null;
 
+// sessions in week order
+const byDayTime = (a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.startTime.localeCompare(b.startTime);
+
+// every session of the group a slot belongs to (a group can meet more than once a week)
+const groupOfSlot = (offering, slot) =>
+  slot ? offering.slots.filter((s) => s.type === slot.type && s.groupNumber === slot.groupNumber).sort(byDayTime).map(slotInfo) : [];
+
 // One output format for every slot-change list and detail response
 function slotChangeResponse(request, offeringsById) {
   const offering = offeringsById.get(String(request.offering));
+  const current = offering?.slots.id(request.currentSlotId);
+  const approved = request.approvedSlotId ? offering?.slots.id(request.approvedSlotId) : null;
   const student = request.student;
   return {
     _id: request._id,
@@ -71,8 +80,10 @@ function slotChangeResponse(request, offeringsById) {
     advisor: request.advisor ? { _id: request.advisor._id, fullName: request.advisor.fullName } : null,
     course: request.course ? { _id: request.course._id, code: request.course.code, name: request.course.name } : null,
     componentType: request.componentType,
-    currentSlot: slotInfo(offering?.slots.id(request.currentSlotId)),
-    approvedSlot: slotInfo(request.approvedSlotId ? offering?.slots.id(request.approvedSlotId) : null),
+    currentSlot: slotInfo(current),
+    currentGroupSessions: offering ? groupOfSlot(offering, current) : [],
+    approvedSlot: slotInfo(approved),
+    approvedGroupSessions: offering ? groupOfSlot(offering, approved) : [],
     preferenceNote: request.preferenceNote,
     responseNote: request.responseNote,
     respondedBy: request.respondedBy ? { _id: request.respondedBy._id, fullName: request.respondedBy.fullName } : null,
@@ -451,13 +462,49 @@ export async function submitSlotChangeRequest(req, res) {
   res.status(201).json(slotChangeResponse(request, new Map([[String(offering._id), offering]])));
 }
 
-// GET /api/requests/slot-changes/:id/alternatives  (Advisor, Coordinator)
-// Req 47: compare the student's current slot with the other groups of the same
-// course and component type: remaining seats, and timetable clashes with the
-// student's OTHER classes (the slot being replaced does not count). An
-// alternative is available when it has a free seat and clashes with nothing.
-// Same access rule as Req 43 / 46.
-export async function getSlotChangeAlternatives(req, res) {
+// ---------- whole groups (Req 47, 48) ----------
+// A group (type + groupNumber) can meet more than once a week, and every meeting is its own slot
+// (e.g. MATH 103 lecture group 1 = 2 sessions). A student always holds a WHOLE group, so Req 47
+// compares groups and Req 48 moves every session together, the same way as changeSlot (Req 77).
+
+const sessionLabel = (s) => `${s.type} group ${s.groupNumber} (${s.day} ${s.startTime}-${s.endTime})`;
+
+const sessionInfo = (slot) => ({
+  ...slotInfo(slot),
+  capacity: slot.capacity,
+  assignedCount: slot.assignedCount,
+  remainingSeats: Math.max(0, slot.capacity - slot.assignedCount),
+});
+
+// Every session of one group, in week order
+const groupSessions = (offering, type, groupNumber) =>
+  offering.slots.filter((s) => s.type === type && s.groupNumber === groupNumber).sort(byDayTime);
+
+// One group as the pages show it; a group has a seat only if EVERY session has one
+function groupInfo(sessions, others = []) {
+  const items = sessions.map((s) => ({
+    ...sessionInfo(s),
+    clashes: others
+      .filter((o) => slotsClash(s, o.slot))
+      .map((o) => ({ course: o.code, type: o.slot.type, groupNumber: o.slot.groupNumber, day: o.slot.day, startTime: o.slot.startTime, endTime: o.slot.endTime })),
+  }));
+  const remainingSeats = Math.min(...items.map((i) => i.remainingSeats));
+  const clashes = items.flatMap((i) => i.clashes);
+  return {
+    _id: sessions[0]._id, // any session id of the group can be sent as approvedSlotId (Req 48)
+    type: sessions[0].type,
+    groupNumber: sessions[0].groupNumber,
+    sessions: items,
+    remainingSeats,
+    full: remainingSeats === 0,
+    clashes,
+    available: remainingSeats > 0 && clashes.length === 0,
+  };
+}
+
+// What Req 47 and 48 both need: the request, the schedule, the group the student holds now
+// (every session of this course + type) and the student's OTHER classes.
+async function loadSlotChangeContext(req, action) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid request id', 400);
 
   const request = await SlotChangeRequest.findById(req.params.id)
@@ -465,10 +512,10 @@ export async function getSlotChangeAlternatives(req, res) {
     .populate('course', 'code name');
   if (!request) throw new AppError('Slot-change request not found', 404);
   if (req.user.role === ROLES.ADVISOR && String(request.student?.advisor) !== String(req.user._id)) {
-    throw new AppError('You can only open requests from your own advising students', 403);
+    throw new AppError(`You can only ${action} requests from your own advising students`, 403);
   }
 
-  const schedule = await Schedule.findById(request.schedule).select('entries status');
+  const schedule = await Schedule.findById(request.schedule).select('entries status __v');
   const entries = schedule?.entries ?? [];
   const offerings = await Offering.find({ _id: { $in: [request.offering, ...entries.map((e) => e.offering)] } })
     .populate('course', 'code name');
@@ -476,33 +523,41 @@ export async function getSlotChangeAlternatives(req, res) {
   const offering = byId.get(String(request.offering));
   if (!offering) throw new AppError('The offering of this request no longer exists', 404);
 
-  const seats = (slot) => ({ capacity: slot.capacity, assignedCount: slot.assignedCount, remainingSeats: Math.max(0, slot.capacity - slot.assignedCount) });
-  const current = offering.slots.id(request.currentSlotId);
-
-  // the student's other classes: everything in the schedule except the slot being changed
-  const otherClasses = entries
-    .filter((e) => String(e.slotId) !== String(request.currentSlotId))
-    .map((e) => {
-      const off = byId.get(String(e.offering));
-      const slot = off?.slots.id(e.slotId);
-      return slot ? { code: off.course?.code, slot } : null;
+  const courseId = String(request.populated('course') ?? request.course);
+  const held = entries
+    .map((entry) => {
+      const off = byId.get(String(entry.offering));
+      const slot = off?.slots.id(entry.slotId);
+      return slot ? { entry, slot, code: off.course?.code } : null;
     })
     .filter(Boolean);
-  const inSchedule = new Set(entries.map((e) => String(e.slotId)));
+  const currentGroup = held.filter((h) => String(h.entry.course) === courseId && h.slot.type === request.componentType);
+  const others = held.filter((h) => !currentGroup.includes(h));
 
-  const alternatives = offering.slots
-    .filter((s) => s.type === request.componentType && String(s._id) !== String(request.currentSlotId) && !inSchedule.has(String(s._id)))
-    .map((s) => {
-      const clashes = otherClasses
-        .filter((o) => slotsClash(s, o.slot))
-        .map((o) => ({ course: o.code, type: o.slot.type, groupNumber: o.slot.groupNumber, day: o.slot.day, startTime: o.slot.startTime, endTime: o.slot.endTime }));
-      const info = { ...slotInfo(s), ...seats(s), clashes };
-      return { ...info, available: info.remainingSeats > 0 && clashes.length === 0 };
-    })
-    .sort((a, b) => (b.available - a.available)
-      || (a.groupNumber - b.groupNumber)
-      || (DAYS.indexOf(a.day) - DAYS.indexOf(b.day))
-      || a.startTime.localeCompare(b.startTime));
+  return { request, schedule, offering, currentGroup, others };
+}
+
+// GET /api/requests/slot-changes/:id/alternatives  (Advisor, Coordinator)
+// Req 47: compare the student's current GROUP with every other group of the same course
+// and component type. Each group lists all its sessions with their remaining seats and
+// timetable clashes with the student's OTHER classes (the group being left does not count).
+// A group is available when every session has a free seat and none clashes.
+// Same access rule as Req 43 / 46.
+export async function getSlotChangeAlternatives(req, res) {
+  const { request, schedule, offering, currentGroup, others } = await loadSlotChangeContext(req, 'open');
+
+  const requested = offering.slots.id(request.currentSlotId);
+  const currentNumber = currentGroup[0]?.slot.groupNumber ?? requested?.groupNumber;
+  const numbers = [...new Set(offering.slots.filter((s) => s.type === request.componentType).map((s) => s.groupNumber))];
+
+  const alternatives = numbers
+    .filter((n) => n !== currentNumber)
+    .map((n) => groupInfo(groupSessions(offering, request.componentType, n), others))
+    .sort((a, b) => (b.available - a.available) || (a.groupNumber - b.groupNumber));
+
+  const current = currentGroup.length
+    ? groupInfo(currentGroup.map((h) => h.slot).sort(byDayTime))
+    : requested && groupInfo(groupSessions(offering, request.componentType, requested.groupNumber));
 
   res.json({
     request: {
@@ -514,12 +569,12 @@ export async function getSlotChangeAlternatives(req, res) {
       course: request.course && { _id: request.course._id, code: request.course.code, name: request.course.name },
     },
     scheduleStatus: schedule?.status ?? null,
-    currentSlot: current ? { ...slotInfo(current), ...seats(current) } : null,
+    currentGroup: current ? { type: current.type, groupNumber: current.groupNumber, sessions: current.sessions, remainingSeats: current.remainingSeats } : null,
     alternatives,
     summary: {
       total: alternatives.length,
       available: alternatives.filter((a) => a.available).length,
-      full: alternatives.filter((a) => a.remainingSeats === 0).length,
+      full: alternatives.filter((a) => a.full).length,
       clashing: alternatives.filter((a) => a.clashes.length > 0).length,
     },
   });
@@ -527,36 +582,29 @@ export async function getSlotChangeAlternatives(req, res) {
 
 // PATCH /api/requests/slot-changes/:id/decision  (Advisor, Coordinator)
 // body { decision: 'Approved' | 'Rejected', approvedSlotId (when approving), responseNote? }
-// Req 48: approve with the EXACT replacement slot, or reject; optional note.
-// Approval revalidates the seat and timetable clashes, then (in this order):
-//   1. claims the request Pending -> Approved in one atomic step (a withdrawal or
-//      a second decision at the same moment cannot also win),
-//   2. takes the new seat atomically (utils/seats.js: never past capacity),
-//   3. moves the schedule entry to the new slot (only while still Ready for Student Review),
-//   4. gives the old seat back.
-// If step 2 or 3 fails, the earlier steps are undone, so the same final seat is
-// never assigned twice. The schedule stays Ready for Student Review.
+// Req 48: approve with the exact replacement GROUP (approvedSlotId = any session of it), or
+// reject; optional note. Approval revalidates seats and clashes for EVERY new session, then:
+//   1. claims the request Pending -> Approved in one atomic step (a withdrawal or a second
+//      decision at the same moment cannot also win),
+//   2. takes a seat in every session of the new group (takeSeat, never past capacity),
+//   3. swaps ALL sessions of the old group for the new group's in ONE schedule update
+//      (only while still Ready for Student Review), so the student is never half in each,
+//   4. gives back a seat in every session of the old group (releaseSeat).
+// If step 2 or 3 fails or throws, the seats already taken are given back and the request
+// goes back to Pending, so the same final seat is never assigned twice.
+// The schedule stays Ready for Student Review.
 export async function decideSlotChangeRequest(req, res) {
-  if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid request id', 400);
-  const { decision, approvedSlotId } = req.body;
+  const { decision, approvedSlotId } = req.body ?? {};
   if (!['Approved', 'Rejected'].includes(decision)) throw new AppError('decision must be Approved or Rejected', 400);
   const note = req.body.responseNote ?? '';
   if (typeof note !== 'string') throw new AppError('The response note must be text', 400);
   if (note.trim().length > 1000) throw new AppError('The response note can be at most 1000 characters', 400);
   if (decision === 'Approved' && !mongoose.isValidObjectId(approvedSlotId)) {
-    throw new AppError('Choose the exact replacement slot to approve', 400);
+    throw new AppError('Choose the exact replacement group to approve', 400);
   }
 
-  const request = await SlotChangeRequest.findById(req.params.id)
-    .populate('student', 'fullName studentId advisor')
-    .populate('course', 'code name');
-  if (!request) throw new AppError('Slot-change request not found', 404);
-  if (req.user.role === ROLES.ADVISOR && String(request.student?.advisor) !== String(req.user._id)) {
-    throw new AppError('You can only decide requests from your own advising students', 403);
-  }
+  const { request, schedule, offering, currentGroup, others } = await loadSlotChangeContext(req, 'decide');
   if (request.status !== 'Pending') throw new AppError(`Only a pending request can be decided; this one is ${request.status}`, 409);
-
-  const schedule = await Schedule.findById(request.schedule).select('entries status');
   if (schedule?.status !== 'Ready for Student Review') {
     throw new AppError('The schedule is no longer Ready for Student Review, so this request cannot be decided', 409);
   }
@@ -570,55 +618,79 @@ export async function decideSlotChangeRequest(req, res) {
   const lost = 'This request was just withdrawn or decided by someone else';
 
   let result;
+  let newGroup = [];
   if (decision === 'Rejected') {
     result = await claim();
     if (!result) throw new AppError(lost, 409);
   } else {
-    const offering = await Offering.findById(request.offering);
-    const target = offering?.slots.id(approvedSlotId);
-    if (!target || target.type !== request.componentType || String(target._id) === String(request.currentSlotId)) {
+    const picked = offering.slots.id(approvedSlotId);
+    if (!picked || picked.type !== request.componentType) {
       throw new AppError(`Choose another ${request.componentType} group of ${request.course?.code ?? 'this course'}`, 400);
     }
-    if (schedule.entries.some((e) => String(e.slotId) === String(target._id))) {
-      throw new AppError('The student already has that slot', 400);
-    }
-    if (!schedule.entries.some((e) => String(e.slotId) === String(request.currentSlotId))) {
+    if (!currentGroup.some((h) => String(h.entry.slotId) === String(request.currentSlotId))) {
       throw new AppError('The slot to replace is no longer in the student\'s schedule', 409);
     }
+    const currentNumber = currentGroup[0].slot.groupNumber;
+    if (picked.groupNumber === currentNumber) {
+      throw new AppError(`The student is already in ${request.componentType} group ${currentNumber}`, 400);
+    }
+    newGroup = groupSessions(offering, picked.type, picked.groupNumber);
 
-    // revalidate timetable clashes against the student's OTHER classes
-    const others = schedule.entries.filter((e) => String(e.slotId) !== String(request.currentSlotId));
-    const otherOfferings = await Offering.find({ _id: { $in: others.map((e) => e.offering) } }).populate('course', 'code');
-    const byId = new Map(otherOfferings.map((o) => [String(o._id), o]));
-    for (const e of others) {
-      const off = byId.get(String(e.offering));
-      const slot = off?.slots.id(e.slotId);
-      if (slot && slotsClash(target, slot)) {
-        throw new AppError(`That slot clashes with ${off.course?.code} ${slot.type} on ${slot.day} ${slot.startTime}-${slot.endTime}`, 409);
+    // revalidate EVERY new session: clashes with the student's other classes, then seats
+    for (const s of newGroup) {
+      const hit = others.find((o) => slotsClash(s, o.slot));
+      if (hit) {
+        throw new AppError(`${sessionLabel(s)} clashes with ${hit.code} ${hit.slot.type} on ${hit.slot.day} ${hit.slot.startTime}-${hit.slot.endTime}`, 409);
       }
     }
-    if (target.assignedCount >= target.capacity) throw new AppError('That slot has no seats left', 409);
+    const fullSession = newGroup.find((s) => s.assignedCount >= s.capacity);
+    if (fullSession) throw new AppError(`${sessionLabel(fullSession)} has no seats left`, 409);
+
+    const oldIds = currentGroup.map((h) => h.slot._id);
+    const courseId = currentGroup[0].entry.course;
 
     // 1. claim the request
-    result = await claim({ approvedSlotId: target._id });
+    result = await claim({ approvedSlotId: newGroup[0]._id });
     if (!result) throw new AppError(lost, 409);
-    // 2. take the new seat (atomic: never past capacity)
-    if (!(await takeSeat(offering._id, target))) {
+
+    const taken = [];
+    try {
+      // 2. a seat in every new session (atomic per session: never past capacity)
+      for (const s of newGroup) {
+        if (!(await takeSeat(offering._id, s))) throw new AppError(`${sessionLabel(s)} has no seats left`, 409);
+        taken.push(s._id);
+      }
+      // 3. ONE update swaps every old session for the new group's sessions
+      const moved = await Schedule.updateOne(
+        { _id: schedule._id, status: 'Ready for Student Review', 'entries.slotId': { $all: oldIds } },
+        [
+          {
+            $set: {
+              __v: { $add: [{ $ifNull: ['$__v', 0] }, 1] },
+              entries: {
+                $concatArrays: [
+                  {
+                    $filter: {
+                      input: '$entries',
+                      cond: { $not: [{ $and: [{ $eq: ['$$this.course', courseId] }, { $in: ['$$this.slotId', oldIds] }] }] },
+                    },
+                  },
+                  newGroup.map((s) => ({ offering: offering._id, course: courseId, slotId: s._id })),
+                ],
+              },
+            },
+          },
+        ]
+      );
+      if (moved.modifiedCount !== 1) throw new AppError('The schedule changed while approving; please try again', 409);
+    } catch (err) {
+      // undo steps 1-2 whether the step failed or threw (e.g. a dropped connection)
+      for (const id of taken) await releaseSeat(offering._id, id);
       await unclaim();
-      throw new AppError('That slot has no seats left', 409);
+      throw err;
     }
-    // 3. move the schedule entry, only while still Ready for Student Review
-    const moved = await Schedule.updateOne(
-      { _id: schedule._id, status: 'Ready for Student Review', 'entries.slotId': request.currentSlotId },
-      { $set: { 'entries.$.slotId': target._id } }
-    );
-    if (moved.modifiedCount !== 1) {
-      await releaseSeat(offering._id, target._id);
-      await unclaim();
-      throw new AppError('The schedule changed while approving; please try again', 409);
-    }
-    // 4. give the old seat back
-    await releaseSeat(offering._id, request.currentSlotId);
+    // 4. give back a seat in every old session
+    for (const id of oldIds) await releaseSeat(offering._id, id);
   }
 
   // nothing left waiting -> back to reviewing the schedule (it stays Ready for Student Review)
@@ -633,14 +705,15 @@ export async function decideSlotChangeRequest(req, res) {
     { path: 'respondedBy', select: 'fullName' },
     { path: 'course', select: 'code name' },
   ]);
-  const offering = await Offering.findById(result.offering).select('slots');
-  const response = slotChangeResponse(result, new Map(offering ? [[String(offering._id), offering]] : []));
+  const fresh = await Offering.findById(result.offering).select('slots');
+  const response = slotChangeResponse(result, new Map(fresh ? [[String(fresh._id), fresh]] : []));
 
   const what = `${response.course?.code ?? ''} ${result.componentType}`;
+  const when = newGroup.map((s) => `${s.day} ${s.startTime}, ${s.room}`).join('; ');
   await notify(request.student._id, {
     title: decision === 'Approved' ? 'Slot change approved' : 'Slot change rejected',
     message: decision === 'Approved'
-      ? `Your ${what} moved to group ${response.approvedSlot?.groupNumber} (${response.approvedSlot?.day} ${response.approvedSlot?.startTime}, ${response.approvedSlot?.room}).${result.responseNote ? ` Note: ${result.responseNote}` : ''}`
+      ? `Your ${what} moved to group ${newGroup[0].groupNumber} (${when}).${result.responseNote ? ` Note: ${result.responseNote}` : ''}`
       : `Your request to change your ${what} slot was rejected.${result.responseNote ? ` Note: ${result.responseNote}` : ''}`,
     type: NOTIFICATION_TYPES.SLOT_CHANGE,
     link: '/my-schedule',

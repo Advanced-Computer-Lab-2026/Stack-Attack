@@ -28,9 +28,10 @@ router.patch('/slot-changes/:id/withdraw', protect, requireRole('student'), asyn
 router.get('/slot-changes', ...staffAdvising, asyncHandler(requestController.listSlotChangeRequests));
 // Req 46: open one request from the results (same Advisor / Coordinator rule)
 router.get('/slot-changes/:id', ...staffAdvising, asyncHandler(requestController.getSlotChangeRequest));
-// Req 47: current slot vs. alternatives (remaining seats, timetable clashes)
+// Req 47: current group vs. the other groups (all sessions, remaining seats, timetable clashes)
 router.get('/slot-changes/:id/alternatives', ...staffAdvising, asyncHandler(requestController.getSlotChangeAlternatives));
-// Req 48: approve (with the exact replacement slot) or reject  body { decision, approvedSlotId, responseNote }
+// Req 48: approve (approvedSlotId = any session of the replacement group; the whole group moves) or reject
+//         body { decision, approvedSlotId, responseNote }
 router.patch('/slot-changes/:id/decision', ...staffAdvising, asyncHandler(requestController.decideSlotChangeRequest));
 
 // ================= MANDATORY-COURSE REMOVAL REQUESTS (Req 64-69) =================
