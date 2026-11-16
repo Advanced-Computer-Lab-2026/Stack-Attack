@@ -256,9 +256,10 @@ export async function getSlotChangeRequest(req, res) {
 }
 
 // GET /api/requests/slot-changes/my-slots  (Advising Student)
-// Req 40 helper: the slots a student may ask to change, with the ids the
-// request needs, whether one already has a pending request, and whether
-// requests are open right now (Ready for Student Review + before the deadline).
+// Req 40 helper: the groups a student may ask to change (ONE row per course + type: a group can
+// meet more than once a week, and Req 48 moves the whole group), with the ids the request needs,
+// whether that group already has a pending request, and whether requests are open right now
+// (Ready for Student Review + before the deadline).
 export async function listMySlotChangeOptions(req, res) {
   const student = req.user;
   if (student.studentType !== STUDENT_TYPES.ADVISING) {
@@ -279,24 +280,34 @@ export async function listMySlotChangeOptions(req, res) {
   const entries = visible ? schedule.entries : [];
   const [offerings, pending] = await Promise.all([
     Offering.find({ _id: { $in: entries.map((e) => e.offering) } }).populate('course', 'code name'),
-    SlotChangeRequest.find({ student: student._id, status: 'Pending' }).distinct('currentSlotId'),
+    SlotChangeRequest.find({ student: student._id, status: 'Pending' }).select('course componentType'),
   ]);
   const byId = new Map(offerings.map((o) => [String(o._id), o]));
-  const pendingIds = new Set(pending.map(String));
+  // a pending request blocks the whole group (course + type), not just the session it named
+  const pendingGroups = new Set(pending.map((r) => `${r.course}|${r.componentType}`));
 
-  const slots = entries
-    .map((e) => {
-      const offering = byId.get(String(e.offering));
-      const slot = offering?.slots.id(e.slotId);
-      if (!slot || !offering.course) return null;
-      return {
+  // one row per group: every session the student holds of that course + type, in week order
+  const groups = new Map();
+  for (const e of entries) {
+    const offering = byId.get(String(e.offering));
+    const slot = offering?.slots.id(e.slotId);
+    if (!slot || !offering.course) continue;
+    const key = `${offering.course._id}|${slot.type}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
         course: { _id: offering.course._id, code: offering.course.code, name: offering.course.name },
         componentType: slot.type,
-        currentSlot: slotInfo(slot),
-        hasPendingRequest: pendingIds.has(String(slot._id)),
-      };
-    })
-    .filter(Boolean);
+        sessions: [],
+        hasPendingRequest: pendingGroups.has(key),
+      });
+    }
+    groups.get(key).sessions.push(slot);
+  }
+  const slots = [...groups.values()].map((g) => {
+    const sessions = g.sessions.sort(byDayTime).map(slotInfo);
+    // currentSlot: the session id the request sends (any session of the group works)
+    return { ...g, currentSlot: sessions[0], groupNumber: sessions[0].groupNumber, sessions };
+  });
 
   res.json({
     canRequest: ready && !deadlinePassed,
@@ -428,8 +439,9 @@ export async function submitSlotChangeRequest(req, res) {
     throw new AppError(`That slot is a ${slot.type}, not a ${componentType}`, 400);
   }
 
-  if (await SlotChangeRequest.exists({ student: student._id, currentSlotId, status: 'Pending' })) {
-    throw new AppError('You already have a pending request for this slot', 409);
+  // one pending request per group (course + type): every session of a group moves together (Req 48)
+  if (await SlotChangeRequest.exists({ student: student._id, course: entry.course, componentType, status: 'Pending' })) {
+    throw new AppError(`You already have a pending request for your ${offering.course?.code ?? 'course'} ${componentType}`, 409);
   }
 
   const request = await SlotChangeRequest.create({
