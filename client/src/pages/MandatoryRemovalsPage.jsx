@@ -16,10 +16,10 @@ import FormInput from '../components/FormInput';
 import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import { listRemovalRequests, getRemovalRequest, decideRemovalRequest } from '../services/removalApi';
+import { statusBadgeClass } from '../constants';
 
 const NO_FILTERS = { search: '', status: '', advisor: '', from: '', to: '' };
-const STATUS_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger' };
-const statusBadge = (status) => <span className={`badge ${STATUS_BADGE[status] ?? ''}`}>{status}</span>;
+const statusBadge = (status) => <span className={`badge ${statusBadgeClass(status)}`}>{status}</span>;
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 const sectionHeading = { margin: '1.25rem 0 0.5rem' };

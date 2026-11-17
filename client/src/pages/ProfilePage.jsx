@@ -12,7 +12,7 @@ import { navLinksFor } from '../routes';
 import Icon from '../components/Icons';
 import { getMyAdvisor } from '../services/studentApi';
 import { getErrorMessage } from '../services/api';
-import { capitalize } from '../constants';
+import { capitalize, statusBadgeClass } from '../constants';
 
 const initials = (name = '') => name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
 
@@ -75,7 +75,7 @@ export default function ProfilePage() {
                 <div><dt>Current semester</dt><dd>{user.currentSemester}</dd></div>
                 <div>
                   <dt>Academic standing</dt>
-                  <dd><span className={`badge ${user.academicStanding === 'Probation' ? 'badge-warning' : 'badge-success'}`}>{user.academicStanding}</span></dd>
+                  <dd><span className={`badge ${statusBadgeClass(user.academicStanding)}`}>{user.academicStanding}</span></dd>
                 </div>
                 <div><dt>Schedule status</dt><dd>{user.scheduleStatus || '—'}</dd></div>
               </dl>

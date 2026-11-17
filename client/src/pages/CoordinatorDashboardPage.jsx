@@ -15,7 +15,7 @@ import FormInput from '../components/FormInput';
 import Button from '../components/Button';
 import { getErrorMessage } from '../services/api';
 import { getDashboard, sendAdvisingReminders } from '../services/dashboardApi';
-import { capitalize } from '../constants';
+import { capitalize, statusBadgeClass } from '../constants';
 
 const EMPTY = { search: '', studentType: '', advisor: '', status: '', request: '' };
 const GROUPINGS = [
@@ -177,7 +177,7 @@ export default function CoordinatorDashboardPage() {
                     <Table
                       rowKey="status"
                       columns={[
-                        { key: 'status', header: 'Workflow status', render: (s) => <span className="badge badge-primary">{s.status}</span> },
+                        { key: 'status', header: 'Workflow status', render: (s) => <span className={`badge ${statusBadgeClass(s.status)}`}>{s.status}</span> },
                         { key: 'count', header: 'Students' },
                       ]}
                       rows={g.statuses}
@@ -232,7 +232,7 @@ export default function CoordinatorDashboardPage() {
                       header: 'Their statuses',
                       render: (g) =>
                         g.statuses.length ? (
-                          <div className="row">{g.statuses.map((s) => <span key={s.status} className="badge badge-primary">{s.status}: {s.count}</span>)}</div>
+                          <div className="row">{g.statuses.map((s) => <span key={s.status} className={`badge ${statusBadgeClass(s.status)}`}>{s.status}: {s.count}</span>)}</div>
                         ) : (
                           '—'
                         ),
@@ -279,7 +279,7 @@ export default function CoordinatorDashboardPage() {
                 },
                 { key: 'studentType', header: 'Type', render: (s) => capitalize(s.studentType) },
                 { key: 'advisor', header: 'Advisor', render: (s) => s.advisor?.fullName ?? <span className="muted">—</span> },
-                { key: 'workflowStatus', header: 'Workflow status', render: (s) => (s.workflowStatus ? <span className="badge badge-primary">{s.workflowStatus}</span> : '—') },
+                { key: 'workflowStatus', header: 'Workflow status', render: (s) => (s.workflowStatus ? <span className={`badge ${statusBadgeClass(s.workflowStatus)}`}>{s.workflowStatus}</span> : '—') },
                 { key: 'blockingStep', header: 'Blocking step', render: (s) => s.blockingStep || <span className="muted">—</span> },
                 {
                   key: 'pending',

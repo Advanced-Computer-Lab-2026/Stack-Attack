@@ -32,3 +32,33 @@ export const REMOVAL_REASONS = [
   { value: 'Completed more than 157 hours', hint: 'Deferral: the student completed more than 157 credit hours' },
   { value: 'Restricted CS/Math/Physics pair', hint: 'Deferral: a restricted CS / Math / Physics pair in the planned schedule' },
 ];
+
+// Status colours, the same everywhere in the app.
+// <span className={`badge ${statusBadgeClass(row.status)}`}>{row.status}</span>
+//   red    = it failed or was refused      green  = done / approved / passed
+//   yellow = waiting for someone           blue   = in progress / submitted
+//   orange = needs attention later         purple = draft / refunded
+//   teal   = ready for the next step       grey   = not started / withdrawn
+const STATUS_TONES = {
+  failed: 'danger', rejected: 'danger', cancelled: 'danger', deactivated: 'danger', inactive: 'danger',
+  expired: 'danger', 'swap expired': 'danger', full: 'danger', 'not eligible': 'danger',
+
+  passed: 'success', approved: 'success', accepted: 'success', completed: 'success', 'swap completed': 'success',
+  paid: 'success', processed: 'success', published: 'success', active: 'success', 'active account': 'success',
+  'good standing': 'success', eligible: 'success', connected: 'success', available: 'success',
+
+  pending: 'warning', 'pending approval': 'warning', 'change request pending': 'warning', open: 'warning',
+  'swap request open': 'warning', 'awaiting payment choice': 'warning', 'request pending': 'warning',
+
+  submitted: 'info', 'ready for student review': 'info', 'schedule assigned': 'info', registered: 'info', current: 'info',
+
+  'ready to process': 'teal',
+
+  reopened: 'orange', 'deferred to next installment': 'orange', deferred: 'orange', outstanding: 'orange',
+  probation: 'orange', unattended: 'orange', clash: 'orange',
+
+  draft: 'purple', refunded: 'purple',
+
+  'not started': 'neutral', 'not assigned': 'neutral', withdrawn: 'neutral', 'swap withdrawn': 'neutral',
+};
+export const statusBadgeClass = (status) => `badge-${STATUS_TONES[String(status ?? '').trim().toLowerCase()] ?? 'neutral'}`;

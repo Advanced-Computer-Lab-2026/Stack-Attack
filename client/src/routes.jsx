@@ -26,12 +26,14 @@ import RequestsPage from './pages/RequestsPage';
 import GraduationPlanPage from './pages/GraduationPlanPage';
 import GraduationPlanBuilderPage from './pages/GraduationPlanBuilderPage';
 import MyExitExamsPage from './pages/MyExitExamsPage';
+import MyGraduationPlanPage from './pages/MyGraduationPlanPage'; // Member 7: Req 114
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import ExtraHoursRequestsPage from './pages/ExtraHoursRequestsPage'; // Member 3: Req 84-87
 import MyExtraHoursPage from './pages/MyExtraHoursPage'; // Member 3: Req 88-93
 import SandboxCheckoutPage from './pages/SandboxCheckoutPage'; // Member 3: Req 91, 93
 import NotificationsPage from './pages/NotificationsPage';
 import ActivityHistoryPage from './pages/ActivityHistoryPage';
+import FinancialRecordsPage from './pages/FinancialRecordsPage'; // Member 7: Req 98-102, 127
 import MandatoryRemovalsPage from './pages/MandatoryRemovalsPage'; // Req 65-69
 import MySlotChangesPage from './pages/MySlotChangesPage'; // Req 40-42
 
@@ -50,6 +52,7 @@ export const appRoutes = [
   { path: '/my-extra-hours', element: <MyExtraHoursPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Extra hours' }, // Req 88-93
   { path: '/my-extra-hours/checkout/:paymentId', element: <SandboxCheckoutPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 91, 93
   { path: '/exit-exams', element: <MyExitExamsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Exit exam' }, // Req 115
+  { path: '/my-graduation-plan', element: <MyGraduationPlanPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 114 (button on Exit exam; the navbar is full)
   { path: '/my-slot-changes', element: <MySlotChangesPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 40-42 (button on My schedule; the navbar is full)
 
   // ----- advisors & coordinators -----
@@ -61,7 +64,7 @@ export const appRoutes = [
   { path: '/mandatory-removals/:id', element: <MandatoryRemovalsPage />, roles: ['coordinator'] }, // Req 68-69 (notification link)
   { path: '/extra-hours', element: <ExtraHoursRequestsPage />, roles: ['coordinator'], nav: 'Extra hours' }, // Req 84-87
   { path: '/requests', element: <RequestsPage />, roles: STAFF_ADVISING, nav: 'Slot changes' }, // Req 43-46
-  { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans' }, // Req 103-109
+  { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans' }, // Req 103-113
   { path: '/graduation/students/:studentId', element: <GraduationPlanBuilderPage />, roles: ['advisor'] }, // Req 103-108
 
   // ----- coordinators & admins -----
@@ -70,6 +73,7 @@ export const appRoutes = [
   { path: '/advisors', element: <AdvisorsPage />, roles: ['coordinator'], nav: 'Advisors' },
   { path: '/templates', element: <ScheduleTemplatesPage />, roles: ['coordinator'], nav: 'Group schedules' },
   { path: '/activity', element: <ActivityHistoryPage />, roles: ['coordinator', 'admin'], nav: 'Activity history' }, // Req 123-126
+  { path: '/financial-records', element: <FinancialRecordsPage />, roles: ['coordinator', 'admin'], nav: 'Financial records' }, // Req 98-102, 127
 
   // ----- admins -----
   { path: '/catalogue', element: <CourseCataloguePage />, roles: ['admin'], nav: 'Terms & courses' },

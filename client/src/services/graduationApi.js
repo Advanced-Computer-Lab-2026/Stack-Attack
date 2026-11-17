@@ -33,3 +33,14 @@ export const decideExitExam = (requestId, decision, note) =>
   api.patch(`/graduation/exit-exams/${requestId}/decision`, { decision, note }).then((r) => r.data);
 // Req 115 (advising student)
 export const getMyExitExams = () => api.get('/graduation/exit-exams/mine').then((r) => r.data);
+
+// ----- reviewing submitted plans (Member 7, Req 110-114) -----
+// params: { search, status, advisor, from, to } -> { items, total, filters: { statuses, advisors } }
+// Advisors get the plans they submitted, coordinators get every submitted plan (Req 110-112).
+export const listPlans = (params) => api.get('/graduation/plans', { params }).then((r) => r.data);
+// Req 113 (coordinator): decision 'Accepted' | 'Rejected', note required.
+// An acceptance that no longer passes the plan rules comes back as 409 with { message, issues }.
+export const decidePlan = (planId, decision, note) =>
+  api.patch(`/graduation/plans/${planId}/decision`, { decision, note }).then((r) => r.data);
+// Req 114 (advising student): { plan } — null until the coordinator accepts it
+export const getMyPlan = () => api.get('/graduation/my-plan').then((r) => r.data);

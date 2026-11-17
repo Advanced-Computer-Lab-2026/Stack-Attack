@@ -4,7 +4,8 @@
 // Req 28: build a group's schedule (major + semester + group number) from
 //         published offerings of the current term, with clash checks
 // Req 29: edit a group's slots (locked once students are assigned) and publish it
-// Req 30: assign a normal student to a published group of their major and semester
+// Req 30: assign a normal student to a published group of their major and semester.
+//         Only students with no group yet are listed ("Not Assigned").
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Button from '../components/Button';
@@ -160,13 +161,19 @@ export default function ScheduleTemplatesPage() {
     try {
       const data = await assignTemplate(assignTo, selected._id);
       say('success', data.message);
+      // the student now has a group, so they leave the list
+      setStudents((list) => list.map((s) => (s._id === assignTo ? { ...s, workflowStatus: 'Schedule Assigned' } : s)));
       setAssignTo('');
     } catch (err) {
       say('error', getErrorMessage(err));
     }
   };
 
-  const eligibleStudents = selected ? students.filter((s) => s.major === selected.major && s.currentSemester === selected.semester) : [];
+  // students who already have a group schedule are left out of the list
+  const hasNoGroup = (s) => !s.workflowStatus || s.workflowStatus === 'Not Assigned';
+  const eligibleStudents = selected
+    ? students.filter((s) => s.major === selected.major && s.currentSemester === selected.semester && hasNoGroup(s))
+    : [];
 
   if (loading) {
     return (
@@ -252,7 +259,7 @@ export default function ScheduleTemplatesPage() {
                 { key: 'semester', header: 'Semester' },
                 { key: 'groupNumber', header: 'Group' },
                 { key: 'slots', header: 'Slots', render: (t) => t.entries.length },
-                { key: 'isPublished', header: 'Status', render: (t) => (t.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge">Draft</span>) },
+                { key: 'isPublished', header: 'Status', render: (t) => (t.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge badge-purple">Draft</span>) },
               ]}
               rows={templates}
               emptyMessage="No group schedules yet. Create the first one."
@@ -269,7 +276,7 @@ export default function ScheduleTemplatesPage() {
                   <h2>
                     {selected.major} · Semester {selected.semester} · Group {selected.groupNumber}
                   </h2>
-                  {selected.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge">Draft</span>}
+                  {selected.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge badge-purple">Draft</span>}
                 </div>
                 <div className="row">
                   <Button variant="secondary" size="sm" onClick={startEdit}>Edit slots</Button>
@@ -283,9 +290,16 @@ export default function ScheduleTemplatesPage() {
                   <p className="muted small">Publish the group first.</p>
                 ) : (
                   <>
-                    <FormInput label={`Normal students in ${selected.major} semester ${selected.semester}`} as="select" value={assignTo} placeholder="Choose a student"
-                      onChange={(e) => setAssignTo(e.target.value)} options={eligibleStudents.map((s) => ({ value: s._id, label: `${s.fullName} (${s.studentId})` }))} />
-                    <Button size="sm" onClick={assign} disabled={!assignTo}>Assign to this group</Button>
+                    {eligibleStudents.length === 0 ? (
+                      <p className="muted small">Every normal student in {selected.major} semester {selected.semester} already has a group schedule.</p>
+                    ) : (
+                      <>
+                        <FormInput label={`Normal students in ${selected.major} semester ${selected.semester} without a group`} as="select" value={assignTo} placeholder="Choose a student"
+                          onChange={(e) => setAssignTo(e.target.value)} options={eligibleStudents.map((s) => ({ value: s._id, label: `${s.fullName} (${s.studentId})` }))}
+                          hint="Students who already have a group schedule are not listed." />
+                        <Button size="sm" onClick={assign} disabled={!assignTo}>Assign to this group</Button>
+                      </>
+                    )}
                   </>
                 )}
               </>

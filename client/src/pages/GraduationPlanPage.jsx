@@ -3,8 +3,9 @@
 //
 // Advisor:     my advising students -> open one to build their plan (Req 103-107),
 //              and the exit-exam requests I sent with their decisions (Req 108)
-// Coordinator: decide exit-exam requests with a response note (Req 109).
-//              Reviewing submitted plans (Req 110-114) is added here with Member 7's back end.
+//              and the plans I submitted with their decisions (Req 110, Member 7)
+// Coordinator: review submitted plans: search, filter, accept or reject (Req 110-113, Member 7),
+//              and decide exit-exam requests with a response note (Req 109).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -15,8 +16,9 @@ import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import { listAdvisingStudents } from '../services/advisingApi';
 import { listExitExams, decideExitExam } from '../services/graduationApi';
+import GraduationPlanReview from '../components/GraduationPlanReview';
+import { statusBadgeClass } from '../constants';
 
-const STATUS_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger' };
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
 
 function ExitExamTable({ items, loading, onDecide }) {
@@ -28,7 +30,7 @@ function ExitExamTable({ items, loading, onDecide }) {
         { key: 'course', header: 'Course', render: (r) => (r.course ? `${r.course.code} — ${r.course.name}` : '—') },
         { key: 'advisor', header: 'Advisor', render: (r) => r.advisor?.fullName ?? '—' },
         { key: 'reason', header: 'Reason' },
-        { key: 'status', header: 'Status', render: (r) => <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status}</span> },
+        { key: 'status', header: 'Status', render: (r) => <span className={`badge ${statusBadgeClass(r.status)}`}>{r.status}</span> },
         { key: 'responseNote', header: 'Coordinator note', render: (r) => r.responseNote || <span className="muted">—</span> },
         ...(onDecide
           ? [{ key: 'actions', header: '', render: (r) => r.status === 'Pending' && <Button size="sm" onClick={() => onDecide(r)}>Decide</Button> }]
@@ -83,6 +85,7 @@ function CoordinatorView() {
 
   return (
     <>
+      <GraduationPlanReview isCoordinator />
       {message.text && <div className={`alert alert-${message.type}`}>{message.text}</div>}
       <div className="card">
         <div className="card-header">
@@ -105,7 +108,6 @@ function CoordinatorView() {
         )}
         <ExitExamTable items={items} loading={loading} onDecide={(r) => { setDeciding(r); setNote(''); setMessage({ type: '', text: '' }); }} />
       </div>
-      <p className="muted small">Reviewing submitted graduation plans (Req 110–114) will appear on this page next.</p>
     </>
   );
 }
@@ -163,6 +165,7 @@ function AdvisorView() {
           onRowClick={(s) => navigate(`/graduation/students/${s._id}`)}
         />
       </div>
+      <GraduationPlanReview />
       <div className="card">
         <div className="card-header">
           <h2>My exit-exam requests</h2>
@@ -184,7 +187,7 @@ export default function GraduationPlanPage() {
           <h1>Graduation plans</h1>
           <p className="subtitle">
             {isCoordinator
-              ? 'Decide exit-exam requests. Every decision needs a note, which the advisor and student see.'
+              ? 'Review submitted graduation plans and decide exit-exam requests. Every decision needs a note.'
               : 'Plan every remaining course of an advising student over the next three terms, or request an exit exam.'}
           </p>
         </div>

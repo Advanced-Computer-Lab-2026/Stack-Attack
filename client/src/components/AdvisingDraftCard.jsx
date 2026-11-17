@@ -25,6 +25,7 @@ import {
   saveMandatorySelection,
   saveAdvisingDraft,
 } from '../services/advisingApi';
+import { statusBadgeClass } from '../constants';
 
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 
@@ -167,7 +168,7 @@ export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChang
               <h3 style={heading}>Schedule</h3>
               <div className="row">
                 <span className="muted">Status:</span>
-                <span className="badge badge-primary">{draft.status}</span>
+                <span className={`badge ${statusBadgeClass(draft.status)}`}>{draft.status}</span>
               </div>
               <div className="row">
                 <span className="muted">Built by:</span>

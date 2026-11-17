@@ -22,6 +22,7 @@ import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import StudentScheduleCard from '../components/StudentScheduleCard';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingStudent } from '../services/advisingApi';
+import { statusBadgeClass } from '../constants';
 
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
@@ -99,8 +100,6 @@ export default function AdvisingStudentDetailPage() {
     );
   }
 
-  const onProbation = student.academicStanding?.toLowerCase().includes('probation');
-
   return (
     <>
       <div className="page-header">
@@ -125,7 +124,7 @@ export default function AdvisingStudentDetailPage() {
           <Detail label="GPA">{student.gpa}</Detail>
           <Detail label="Completed hours">{student.completedHours}</Detail>
           <Detail label="Academic standing">
-            <span className={`badge ${onProbation ? 'badge-warning' : 'badge-success'}`}>{student.academicStanding}</span>
+            <span className={`badge ${statusBadgeClass(student.academicStanding)}`}>{student.academicStanding}</span>
           </Detail>
           <Detail label="Account">
             <span className={`badge ${student.isActive ? 'badge-success' : 'badge-danger'}`}>
@@ -139,7 +138,7 @@ export default function AdvisingStudentDetailPage() {
           <Detail label="Advisor">{student.advisor?.fullName ?? 'Not assigned'}</Detail>
           <Detail label="Advising reason">{student.advisingReason}</Detail>
           <Detail label="Schedule status">
-            <span className="badge badge-primary">{student.workflowStatus}</span>
+            <span className={`badge ${statusBadgeClass(student.workflowStatus)}`}>{student.workflowStatus}</span>
           </Detail>
           <Detail label="Blocking step">{student.blockingStep}</Detail>
           <Detail label="Last update">{formatDateTime(student.workflowUpdatedAt)}</Detail>

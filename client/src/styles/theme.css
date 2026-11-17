@@ -515,11 +515,16 @@ textarea.input { min-height: 96px; padding: var(--space-2) var(--space-3); resiz
 }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge-success { background: var(--color-success-soft); color: var(--color-success); border-color: transparent; }
-.badge-warning { background: var(--guc-gold-soft); color: var(--guc-gold-deep); border-color: transparent; }
+.badge-warning { background: #fdf1c4; color: #7a5800; border-color: transparent; }
 .badge-danger { background: var(--guc-red-soft); color: var(--color-danger); border-color: transparent; }
 .badge-primary { background: #efebe4; color: var(--guc-ink); border-color: transparent; }
 .badge-accent { background: var(--guc-gold-soft); color: var(--guc-gold-deep); border-color: transparent; }
 .badge-ink { background: var(--guc-ink); color: var(--guc-cream); border-color: transparent; }
+.badge-info { background: #e5eefa; color: #1d4f91; border-color: transparent; }
+.badge-teal { background: #dff3ef; color: #0f6157; border-color: transparent; }
+.badge-orange { background: #fde9d9; color: #9a4205; border-color: transparent; }
+.badge-purple { background: #eee7f8; color: #5b3596; border-color: transparent; }
+.badge-neutral { background: #efebe4; color: #5e574d; border-color: transparent; }
 
 .alert {
   display: flex;
@@ -1209,19 +1214,19 @@ a.liquid-ink, a.liquid-ink:hover { color: var(--guc-cream); }
 }
 
 /* text placed directly on the dark background */
-.app-main > div > .page-header { border-bottom-color: rgba(242, 233, 216, 0.18); }
-.app-main > div > .page-header h1 { color: #fff; }
-.app-main > div > .page-header .subtitle,
-.app-main > div > .page-header .muted { color: rgba(242, 233, 216, 0.78); }
-.app-main > div > .page-header .subtitle a { color: var(--guc-gold); }
-.app-main > div > .page-header .actions .btn-secondary { background: rgba(22, 20, 18, 0.45); color: var(--guc-cream); border-color: rgba(242, 233, 216, 0.3); }
-.app-main > div > .page-header .actions .btn-secondary:hover:not(:disabled) { background: rgba(243, 198, 47, 0.14); border-color: var(--guc-gold); color: #fff; }
-.app-main > div > .tabs { background: rgba(22, 20, 18, 0.55); border-color: rgba(242, 233, 216, 0.18); }
-.app-main > div > .tabs .tab { color: rgba(242, 233, 216, 0.75); }
-.app-main > div > .tabs .tab:hover { color: #fff; background: rgba(242, 233, 216, 0.08); }
-.app-main > div > .tabs .tab.active { background: var(--guc-red); color: #fff; }
-.app-main > div > .muted, .app-main > div > p.muted { color: rgba(242, 233, 216, 0.78); }
-.app-main > div > .loading-block .spinner { color: var(--guc-gold); }
+:root[data-look='velaris'] .app-main > div > .page-header { border-bottom-color: rgba(242, 233, 216, 0.18); }
+:root[data-look='velaris'] .app-main > div > .page-header h1 { color: #fff; }
+:root[data-look='velaris'] .app-main > div > .page-header .subtitle,
+:root[data-look='velaris'] .app-main > div > .page-header .muted { color: rgba(242, 233, 216, 0.78); }
+:root[data-look='velaris'] .app-main > div > .page-header .subtitle a { color: var(--guc-gold); }
+:root[data-look='velaris'] .app-main > div > .page-header .actions .btn-secondary { background: rgba(22, 20, 18, 0.45); color: var(--guc-cream); border-color: rgba(242, 233, 216, 0.3); }
+:root[data-look='velaris'] .app-main > div > .page-header .actions .btn-secondary:hover:not(:disabled) { background: rgba(243, 198, 47, 0.14); border-color: var(--guc-gold); color: #fff; }
+:root[data-look='velaris'] .app-main > div > .tabs { background: rgba(22, 20, 18, 0.55); border-color: rgba(242, 233, 216, 0.18); }
+:root[data-look='velaris'] .app-main > div > .tabs .tab { color: rgba(242, 233, 216, 0.75); }
+:root[data-look='velaris'] .app-main > div > .tabs .tab:hover { color: #fff; background: rgba(242, 233, 216, 0.08); }
+:root[data-look='velaris'] .app-main > div > .tabs .tab.active { background: var(--guc-red); color: #fff; }
+:root[data-look='velaris'] .app-main > div > .muted, :root[data-look='velaris'] .app-main > div > p.muted { color: rgba(242, 233, 216, 0.78); }
+:root[data-look='velaris'] .app-main > div > .loading-block .spinner { color: var(--guc-gold); }
 
 /* the top bar sits on the dark background too */
 .navbar { background: rgba(22, 20, 18, 0.55); }
@@ -1553,9 +1558,11 @@ html { scroll-behavior: smooth; }
 .auth-shell .brand-logo,
 .navbar .brand-logo { padding: 0; background: none; border-radius: 0; }
 .auth-shell .brand-logo .logo-ink,
-:root[data-look='velaris'] .navbar .brand-logo .logo-ink { display: none; }
+:root[data-look='velaris'] .navbar .brand-logo .logo-ink,
+:root[data-look='paper'] .navbar .brand-logo .logo-ink { display: none; }
 .auth-shell .brand-logo .logo-light,
-:root[data-look='velaris'] .navbar .brand-logo .logo-light { display: block; }
+:root[data-look='velaris'] .navbar .brand-logo .logo-light,
+:root[data-look='paper'] .navbar .brand-logo .logo-light { display: block; }
 .auth-shell .brand-logo img { width: 44px; height: 44px; }
 .auth-shell .brand-text b { color: #fff; }
 
@@ -1595,3 +1602,167 @@ html { scroll-behavior: smooth; }
 .auth-shell .auth-card .btn-liquid > span[aria-hidden='true'] { box-shadow: none !important; }
 /* the browser's own grey/black button bevel showed through: remove it */
 .btn-liquid { border: 0; }
+
+/* =====================================================================
+   LOOK: "paper" (config/look.js) — off-white pages. The GUC red, black
+   and gold live only in the top bar and the navigation (main links and
+   the tab bars inside pages). Everything else is light paper and white cards.
+   ===================================================================== */
+:root[data-look='paper'] body { background: var(--color-bg); }
+:root[data-look='paper'] .navbar,
+:root[data-look='paper'] .navbar.scrolled {
+  background: var(--guc-ink);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+}
+:root[data-look='paper'] .navbar.scrolled { box-shadow: 0 14px 30px -20px rgba(22, 20, 18, 0.75); }
+:root[data-look='paper'] .navbar-links { background: rgba(242, 233, 216, 0.07); box-shadow: inset 0 0 0 1px rgba(242, 233, 216, 0.1); }
+/* two rows, so a long list of links (coordinators have 12) never runs under the logo or the user:
+   logo + bell + you + log out on top, the links centred underneath */
+:root[data-look='paper'] .navbar-inner,
+:root[data-look='paper'] .navbar.scrolled .navbar-inner {
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'brand user' 'links links';
+  gap: var(--space-2) var(--space-3);
+  padding: 10px var(--space-5) 12px;
+}
+:root[data-look='paper'] .navbar-brand { grid-area: brand; }
+:root[data-look='paper'] .navbar-user { grid-area: user; }
+:root[data-look='paper'] .navbar-links { grid-area: links; justify-self: center; }
+:root[data-look='paper'] .navbar-inner { max-width: 1440px; }
+:root[data-look='paper'] .navbar-links { gap: 0; padding: 4px; }
+:root[data-look='paper'] .navbar-links a { padding: 7px 11px; font-size: 13px; }
+:root[data-look='paper'] .nav-indicator { top: 4px; bottom: 4px; }
+
+/* table headings: light paper, not black (black is kept for the navigation) */
+:root[data-look='paper'] .table th { background: var(--color-surface-muted); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border); }
+:root[data-look='paper'] .navbar .brand-logo img { width: 34px; height: 34px; }
+@media (max-width: 760px) {
+  :root[data-look='paper'] .navbar-inner { padding: 8px var(--space-4) 10px; }
+  :root[data-look='paper'] .navbar-links { justify-self: stretch; }
+}
+:root[data-look='paper'] .navbar .user-chip:hover { background: rgba(242, 233, 216, 0.08); border-color: rgba(242, 233, 216, 0.16); }
+:root[data-look='paper'] .to-top { background: var(--guc-ink); color: var(--guc-gold); }
+
+/* tab bars inside pages are navigation too: black pill, red active tab */
+:root[data-look='paper'] .app-main .tabs { background: var(--guc-ink); border-color: transparent; box-shadow: var(--shadow); }
+:root[data-look='paper'] .app-main .tab { color: #b9ad98; }
+:root[data-look='paper'] .app-main .tab:hover { color: var(--guc-cream); background: rgba(242, 233, 216, 0.08); }
+:root[data-look='paper'] .app-main .tab.active { background: var(--guc-red); color: #fff; }
+
+/* the banner at the top of each home screen is the page's header: black with the crest glow */
+:root[data-look='paper'] .home-hero.cinematic {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--guc-ink);
+  box-shadow: var(--shadow-lg);
+}
+:root[data-look='paper'] .home-hero.cinematic.live::before { display: block; }
+@media (max-width: 760px) { :root[data-look='paper'] .home-hero.cinematic { padding: var(--space-5); } }
+
+/* ---------- "Back to …" link in the top-left corner of a page ---------- */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--space-4);
+  padding: 6px 14px 6px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 700;
+  transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+.back-link svg { width: 16px; height: 16px; transition: transform 0.25s var(--ease-out); }
+.back-link:hover { color: var(--guc-red); border-color: var(--guc-red); text-decoration: none; }
+.back-link:hover svg { transform: translateX(-3px); }
+
+/* ---------- centred search bar + filters dropdown in the right corner ---------- */
+.search-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 580px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.search-filter .search-box { grid-column: 2; }
+.search-filter .filter-menu { grid-column: 3; justify-self: end; }
+.search-box { position: relative; }
+.search-box svg { position: absolute; left: 18px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--color-text-muted); pointer-events: none; }
+.search-box .input { width: 100%; min-height: 50px; padding-left: 48px; border-radius: var(--radius-pill); font-size: 15px; box-shadow: var(--shadow); }
+.search-meta { margin: 0 0 var(--space-5); text-align: center; }
+
+.filter-menu { position: relative; }
+.filter-toggle svg { width: 16px; height: 16px; }
+.filter-toggle .chev { transition: transform 0.25s var(--ease-out); }
+.filter-toggle[aria-expanded='true'] .chev { transform: rotate(180deg); }
+.filter-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--guc-red); color: #fff; font-size: 12px; font-weight: 800; }
+.filter-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 15;
+  width: min(620px, calc(100vw - 32px));
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  transform-origin: top right;
+  animation: filter-pop 180ms var(--ease-out);
+}
+@keyframes filter-pop { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+.filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-3); }
+.filter-grid .field { margin-bottom: var(--space-3); }
+.filter-panel-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+@media (max-width: 760px) {
+  .search-filter { grid-template-columns: minmax(0, 1fr) auto; }
+  .search-filter .search-box { grid-column: 1; }
+  .search-filter .filter-menu { grid-column: 2; }
+  .filter-grid { grid-template-columns: 1fr; }
+  .filter-toggle .label { display: none; }
+}
+
+/* ---------- login / reset password on the paper look ----------
+   A black top bar with the logo and the crest ribbon, then off-white paper:
+   the welcome text on the left and a white form card on the right. */
+.auth-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--color-bg); }
+.auth-top { position: relative; background: var(--guc-ink); color: var(--guc-cream); }
+.auth-top-inner { max-width: 1200px; margin: 0 auto; padding: 14px var(--space-5) 18px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.auth-top .auth-brand { margin: 0; }
+.auth-top .brand-text b { color: #fff; }
+.auth-top .brand-text small { color: var(--guc-gold); }
+.auth-top .brand-logo .logo-ink { display: none; }
+.auth-top .brand-logo .logo-light { display: block; }
+.auth-top-note { font-size: 13px; font-weight: 700; color: #b9ad98; }
+.auth-top .crest-ribbon { position: absolute; left: 0; right: 0; bottom: 0; }
+.auth-body {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 440px);
+  gap: var(--space-7);
+  align-items: center;
+}
+.auth-intro h2 { font-size: 46px; line-height: 1.05; font-weight: 600; max-width: 12ch; margin: var(--space-6) 0 0; color: var(--guc-ink); }
+.auth-intro h2 em { font-style: italic; color: var(--color-text-muted); }
+.auth-intro p { color: var(--color-text-muted); max-width: 40ch; margin: var(--space-4) 0 var(--space-5); font-size: 16px; }
+.auth-page .auth-week span { background: var(--color-surface-muted); border: 1px solid var(--color-border); }
+.auth-page .auth-week span.r { background: var(--guc-ink); border-color: transparent; }
+.auth-page .auth-week span.g { background: var(--color-border-strong); border-color: transparent; }
+.auth-page .auth-roles span { border-color: var(--color-border-strong); color: var(--color-text); background: var(--color-surface); }
+.auth-page .auth-card .auth-brand { display: none; }
+@media (max-width: 900px) {
+  .auth-body { grid-template-columns: 1fr; justify-items: center; padding: var(--space-6) var(--space-4); }
+  .auth-intro { display: none; }
+  .auth-top-note { display: none; }
+}
+.link-button { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--color-primary); cursor: pointer; }
+.link-button:hover { color: var(--color-primary-hover); text-decoration: underline; text-underline-offset: 3px; }

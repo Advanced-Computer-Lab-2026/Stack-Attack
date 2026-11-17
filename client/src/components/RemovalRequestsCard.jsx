@@ -17,10 +17,9 @@ import FormInput from './FormInput';
 import { getErrorMessage } from '../services/api';
 import { getMandatorySelection } from '../services/advisingApi';
 import { createRemovalRequest, listStudentRemovalRequests } from '../services/removalApi';
-import { REMOVAL_REASONS } from '../constants';
+import { REMOVAL_REASONS, statusBadgeClass } from '../constants';
 
 const EMPTY = { courseId: '', reasonType: '', reason: '' };
-const STATUS_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger' };
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 
 export default function RemovalRequestsCard({ studentId }) {
@@ -141,7 +140,7 @@ export default function RemovalRequestsCard({ studentId }) {
         <ul className="list">
           {requests.map((r) => (
             <li key={r._id} className="list-item">
-              <span className={`badge ${STATUS_BADGE[r.status] ?? ''}`}>{r.status}</span>
+              <span className={`badge ${statusBadgeClass(r.status)}`}>{r.status}</span>
               <div className="grow">
                 <strong>{r.course?.code}</strong> {r.course?.name}
                 <div className="muted small">
