@@ -14,7 +14,7 @@ import { listAdvisingStudents, getFilterOptions } from '../../services/advisingA
 import { listStudents } from '../../services/studentApi';
 import { listTemplates } from '../../services/scheduleApi';
 import { listCourses, listTerms, listOfferings } from '../../services/courseApi';
-import { termLabel } from '../../constants';
+import { termLabel, statusBadgeClass } from '../../constants';
 import {
   Bars, LatestNotifications, Meter, QuickActions, TermTimeline,
   countBy, firstName, focusMonth, greeting, show, termDates, todayLabel, useValue,
@@ -141,7 +141,7 @@ export function AdvisorHome() {
                     {s.studentId} · {s.major} · Semester {s.currentSemester}
                   </div>
                 </div>
-                <span className={`badge ${s.workflowStatus === 'Not Started' ? 'badge-danger' : FINISHED.includes(s.workflowStatus) ? 'badge-success' : 'badge-warning'}`}>
+                <span className={`badge ${statusBadgeClass(s.workflowStatus)}`}>
                   {s.workflowStatus}
                 </span>
               </li>

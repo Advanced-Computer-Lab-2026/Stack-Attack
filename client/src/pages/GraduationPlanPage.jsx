@@ -17,8 +17,8 @@ import { getErrorMessage } from '../services/api';
 import { listAdvisingStudents } from '../services/advisingApi';
 import { listExitExams, decideExitExam } from '../services/graduationApi';
 import GraduationPlanReview from '../components/GraduationPlanReview';
+import { statusBadgeClass } from '../constants';
 
-const STATUS_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger' };
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
 
 function ExitExamTable({ items, loading, onDecide }) {
@@ -30,7 +30,7 @@ function ExitExamTable({ items, loading, onDecide }) {
         { key: 'course', header: 'Course', render: (r) => (r.course ? `${r.course.code} — ${r.course.name}` : '—') },
         { key: 'advisor', header: 'Advisor', render: (r) => r.advisor?.fullName ?? '—' },
         { key: 'reason', header: 'Reason' },
-        { key: 'status', header: 'Status', render: (r) => <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status}</span> },
+        { key: 'status', header: 'Status', render: (r) => <span className={`badge ${statusBadgeClass(r.status)}`}>{r.status}</span> },
         { key: 'responseNote', header: 'Coordinator note', render: (r) => r.responseNote || <span className="muted">—</span> },
         ...(onDecide
           ? [{ key: 'actions', header: '', render: (r) => r.status === 'Pending' && <Button size="sm" onClick={() => onDecide(r)}>Decide</Button> }]

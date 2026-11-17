@@ -18,8 +18,8 @@ import { getSwapGroups, getMySchedule } from '../services/scheduleApi';
 import {
   createSwapRequest, getOpenSwapRequests, completeSwap, getMySwapRequests, withdrawSwapRequest,
 } from '../services/swapApi';
+import { statusBadgeClass } from '../constants';
 
-const STATUS_BADGE = { Open: 'badge-warning', Completed: 'badge-success', Withdrawn: 'badge-primary', Expired: 'badge-danger' };
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
 const groupList = (numbers = []) => numbers.map((n) => `Group ${n}`).join(', ');
 
@@ -126,7 +126,7 @@ export default function SwapMarketPage() {
                 { key: 'createdAt', header: 'Requested', render: (r) => formatDate(r.createdAt) },
                 { key: 'currentGroupNumber', header: 'From', render: (r) => `Group ${r.currentGroupNumber}` },
                 { key: 'desiredGroupNumbers', header: 'Wanted', render: (r) => groupList(r.desiredGroupNumbers) },
-                { key: 'status', header: 'Status', render: (r) => <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status}</span> },
+                { key: 'status', header: 'Status', render: (r) => <span className={`badge ${statusBadgeClass(r.status)}`}>{r.status}</span> },
                 {
                   key: 'result',
                   header: 'Result',

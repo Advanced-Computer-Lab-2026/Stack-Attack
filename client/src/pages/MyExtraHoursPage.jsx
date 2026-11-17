@@ -27,20 +27,12 @@ import {
   getPaymentDocument,
 } from '../services/extraHoursApi';
 import { downloadPaymentDocument, METHOD_LABEL } from '../lib/extraHoursPdf';
+import { statusBadgeClass } from '../constants';
 
 const egp = (amount) => `${Number(amount ?? 0).toLocaleString()} EGP`;
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 
-const DECISION_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger' };
-const SETTLEMENT_BADGE = {
-  'Awaiting Payment Choice': 'badge-warning',
-  Paid: 'badge-success',
-  'Deferred to Next Installment': 'badge-primary',
-  Failed: 'badge-danger',
-  Cancelled: 'badge-danger',
-  Refunded: '',
-};
 
 const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 
@@ -142,9 +134,9 @@ function RequestCard({ request, walletBalance, onDone }) {
           {request.requestedHours} extra hours — {egp(request.totalCost)}
         </h2>
         <span>
-          <span className={`badge ${DECISION_BADGE[request.decision] ?? ''}`}>{request.decision}</span>{' '}
+          <span className={`badge ${statusBadgeClass(request.decision)}`}>{request.decision}</span>{' '}
           {request.settlementStatus && (
-            <span className={`badge ${SETTLEMENT_BADGE[request.settlementStatus] ?? ''}`}>
+            <span className={`badge ${statusBadgeClass(request.settlementStatus)}`}>
               {request.settlementStatus}
             </span>
           )}
@@ -228,14 +220,6 @@ function RequestCard({ request, walletBalance, onDone }) {
   );
 }
 
-const PAYMENT_BADGE = {
-  Paid: 'badge-success',
-  Outstanding: 'badge-primary',
-  Pending: 'badge-warning',
-  Failed: 'badge-danger',
-  Cancelled: 'badge-danger',
-  Refunded: '',
-};
 
 // Req 94: a receipt or deferred-payment confirmation, on the page and as a PDF
 function PaymentDocument({ data, onClose }) {
@@ -321,7 +305,7 @@ function PaymentHistory({ payments, onOpen, openingId }) {
                   <td>{p.settlementOption}</td>
                   <td>{p.method ? METHOD_LABEL[p.method] : '—'}</td>
                   <td>
-                    <span className={`badge ${PAYMENT_BADGE[p.status] ?? ''}`}>{p.status}</span>
+                    <span className={`badge ${statusBadgeClass(p.status)}`}>{p.status}</span>
                     {p.installment && <div className="muted">{p.installment}</div>}
                   </td>
                   <td>{p.transactionReference ?? p.deferredChargeReference ?? '—'}</td>
@@ -441,7 +425,7 @@ export default function MyExtraHoursPage() {
                     <td>{r.requestedHours}</td>
                     <td>{egp(r.totalCost)}</td>
                     <td>
-                      <span className={`badge ${DECISION_BADGE[r.decision] ?? ''}`}>
+                      <span className={`badge ${statusBadgeClass(r.decision)}`}>
                         {r.decision === 'Pending' ? 'Waiting for the Coordinator' : r.decision}
                       </span>
                     </td>

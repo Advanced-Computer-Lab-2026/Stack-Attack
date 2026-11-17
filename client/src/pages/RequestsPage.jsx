@@ -21,15 +21,14 @@ import {
   getSlotChangeAlternatives,
   decideSlotChangeRequest,
 } from '../services/requestApi';
-import { capitalize } from '../constants';
+import { capitalize, statusBadgeClass } from '../constants';
 
 const NO_FILTERS = { search: '', status: '', advisor: '', course: '', from: '', to: '' };
 
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 
-const STATUS_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger', Withdrawn: '' };
-const statusBadge = (status) => <span className={`badge ${STATUS_BADGE[status] ?? ''}`}>{status}</span>;
+const statusBadge = (status) => <span className={`badge ${statusBadgeClass(status)}`}>{status}</span>;
 
 // "Tutorial · Group 3 · Sunday 10:00–11:30 · Room C7.02"
 const slotText = (slot) =>

@@ -17,8 +17,8 @@ import Icon from '../components/Icons';
 import { getErrorMessage } from '../services/api';
 import { getHistory, getTranscript, getMandatoryCourses } from '../services/academicApi';
 import { downloadTranscriptPdf } from '../lib/transcriptPdf';
+import { statusBadgeClass } from '../constants';
 
-const STATUS_BADGE = { passed: 'badge-success', failed: 'badge-danger', unattended: 'badge-danger', current: 'badge-primary' };
 
 const courseColumns = [
   { key: 'code', header: 'Code' },
@@ -261,7 +261,7 @@ export default function AcademicHistoryPage() {
                         columns={[
                           ...courseColumns,
                           { key: 'grade', header: 'Grade' },
-                          { key: 'status', header: 'Result', render: (r) => <span className={`badge ${STATUS_BADGE[r.status] || ''}`}>{r.status}</span> },
+                          { key: 'status', header: 'Result', render: (r) => <span className={`badge ${statusBadgeClass(r.status)}`}>{r.status}</span> },
                         ]}
                         rows={t.courses}
                         rowKey="code"

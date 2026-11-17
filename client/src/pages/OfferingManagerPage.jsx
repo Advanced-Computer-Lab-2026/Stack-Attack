@@ -264,7 +264,7 @@ export default function OfferingManagerPage() {
         <div className="card" ref={detailRef}>
               <div className="card-header">
                 <h2>{selected.course.code}</h2>
-                {selected.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge">Draft</span>}
+                {selected.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge badge-purple">Draft</span>}
               </div>
               <p className="muted small">
                 {selected.course.name} · {selected.course.creditHours} credit hours
@@ -383,7 +383,7 @@ export default function OfferingManagerPage() {
               { key: 'name', header: 'Course', render: (o) => o.course.name },
               { key: 'slots', header: 'Slots', render: (o) => o.slots.length },
               { key: 'assignedStudents', header: 'Students', render: (o) => o.assignedStudents ?? 0 },
-              { key: 'isPublished', header: 'Status', render: (o) => (o.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge">Draft</span>) },
+              { key: 'isPublished', header: 'Status', render: (o) => (o.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge badge-purple">Draft</span>) },
             ]}
             rows={offerings}
             emptyMessage="No courses offered in this term yet"

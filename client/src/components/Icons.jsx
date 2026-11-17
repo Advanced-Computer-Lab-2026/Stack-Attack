@@ -9,6 +9,10 @@ const PATHS = {
   up: 'M12 19V5M5 12l7-7 7 7',
   print: 'M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4',
+  filter: 'M4 6h16M7 12h10M10 18h4',
+  chevron: 'M6 9l6 6 6-6',
 };
 
 export default function Icon({ name }) {

@@ -18,9 +18,8 @@ import {
   listMySlotChangeRequests,
   withdrawSlotChangeRequest,
 } from '../services/requestApi';
-import { capitalize } from '../constants';
+import { capitalize, statusBadgeClass } from '../constants';
 
-const STATUS_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger', Withdrawn: '' };
 const TYPE_BADGE = { lecture: 'badge-primary', tutorial: 'badge-accent', lab: 'badge-success' };
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 const slotText = (s) =>
@@ -124,7 +123,7 @@ export default function MySlotChangesPage() {
       <div className="card">
         <div className="card-header">
           <h2>Request a change</h2>
-          {options.scheduleStatus && <span className="badge badge-primary">{options.scheduleStatus}</span>}
+          {options.scheduleStatus && <span className={`badge ${statusBadgeClass(options.scheduleStatus)}`}>{options.scheduleStatus}</span>}
         </div>
 
         {!options.canRequest && <div className="alert alert-info">{options.reason}</div>}
@@ -188,7 +187,7 @@ export default function MySlotChangesPage() {
             {Object.entries(counts)
               .filter(([, n]) => n > 0)
               .map(([status, n]) => (
-                <span key={status} className={`badge ${STATUS_BADGE[status] ?? ''}`}>
+                <span key={status} className={`badge ${statusBadgeClass(status)}`}>
                   {n} {status}
                 </span>
               ))}
@@ -201,7 +200,7 @@ export default function MySlotChangesPage() {
           <ul className="list">
             {requests.items.map((r) => (
               <li key={r._id} className="list-item">
-                <span className={`badge ${STATUS_BADGE[r.status] ?? ''}`}>{r.status}</span>
+                <span className={`badge ${statusBadgeClass(r.status)}`}>{r.status}</span>
                 <div className="grow">
                   <strong>{r.course?.code}</strong> {r.course?.name} · {capitalize(r.componentType ?? '')}
                   <div className="small">From: {groupText(r.currentGroupSessions, r.currentSlot)}</div>

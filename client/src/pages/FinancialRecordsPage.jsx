@@ -20,18 +20,10 @@ import {
   reverseFinancialRecord,
   downloadFinancialRecordsCsv,
 } from '../services/paymentApi';
-import { capitalize, termLabel } from '../constants';
+import { capitalize, termLabel, statusBadgeClass } from '../constants';
 
 const NO_FILTERS = { search: '', status: '', settlementOption: '', from: '', to: '' };
-const STATUS_BADGE = {
-  Paid: 'badge-success',
-  Outstanding: 'badge-warning',
-  Pending: 'badge-primary',
-  Refunded: 'badge-accent',
-  Cancelled: '',
-  Failed: 'badge-danger',
-};
-const statusBadge = (status) => <span className={`badge ${STATUS_BADGE[status] ?? ''}`}>{status}</span>;
+const statusBadge = (status) => <span className={`badge ${statusBadgeClass(status)}`}>{status}</span>;
 const money = (amount) => `${Number(amount ?? 0).toLocaleString()} EGP`;
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');

@@ -17,9 +17,9 @@ import { getErrorMessage } from '../services/api';
 import {
   getPlanningInfo, getPlan, createPlan, updatePlan, deletePlan, submitPlan, requestExitExam, getPlanIssues,
 } from '../services/graduationApi';
+import { statusBadgeClass } from '../constants';
 
 const termKey = (t) => `${t.season} ${t.academicYear}`;
-const STATUS_BADGE = { Draft: 'badge-primary', Submitted: 'badge-warning', Accepted: 'badge-success', Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger' };
 
 export default function GraduationPlanBuilderPage() {
   const { studentId } = useParams();
@@ -126,7 +126,7 @@ export default function GraduationPlanBuilderPage() {
           <div className="card">
             <div className="card-header">
               <h2>Plan status</h2>
-              {plan ? <span className={`badge ${STATUS_BADGE[plan.status]}`}>{plan.status}</span> : <span className="badge badge-primary">No plan yet</span>}
+              {plan ? <span className={`badge ${statusBadgeClass(plan.status)}`}>{plan.status}</span> : <span className="badge badge-primary">No plan yet</span>}
             </div>
             {planHidden && <p>Another advisor has a private draft plan for this student, so it can't be viewed or edited here.</p>}
             {plan?.status === 'Submitted' && <p>Submitted {new Date(plan.submittedAt).toLocaleString()}. It is read-only while the coordinator reviews it.</p>}
@@ -219,7 +219,7 @@ export default function GraduationPlanBuilderPage() {
             <div className="card">
               <div className="card-header">
                 <h2>Exit exam</h2>
-                {info.exitExam && <span className={`badge ${STATUS_BADGE[info.exitExam.status]}`}>{info.exitExam.status}</span>}
+                {info.exitExam && <span className={`badge ${statusBadgeClass(info.exitExam.status)}`}>{info.exitExam.status}</span>}
               </div>
               {info.exitExam && (
                 <p>

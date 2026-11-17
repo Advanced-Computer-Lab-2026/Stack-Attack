@@ -10,13 +10,14 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
+import Icon from '../components/Icons';
 import StudentScheduleCard from '../components/StudentScheduleCard';
 import AdvisingDraftCard from '../components/AdvisingDraftCard';
 import AdvisingOverviewCard from '../components/AdvisingOverviewCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import { getErrorMessage } from '../services/api';
 import { getStudent, setAccountActive } from '../services/studentApi';
-import { capitalize, formatDate } from '../constants';
+import { capitalize, formatDate, statusBadgeClass } from '../constants';
 
 export default function StudentDetailPage() {
   const { id } = useParams();
@@ -73,6 +74,11 @@ export default function StudentDetailPage() {
 
   return (
     <>
+      <Link to="/students" className="back-link">
+        <Icon name="back" />
+        Back to students
+      </Link>
+
       <div className="page-header">
         <div>
           <h1>{student ? student.fullName : 'Student'}</h1>
@@ -81,9 +87,6 @@ export default function StudentDetailPage() {
               {student.studentId} · {student.email}
             </p>
           )}
-        </div>
-        <div className="actions">
-          <Link to="/students" className="btn btn-secondary">Back to students</Link>
         </div>
       </div>
 
@@ -95,7 +98,7 @@ export default function StudentDetailPage() {
           <div className="card">
             <div className="card-header">
               <h2>Student details</h2>
-              {student.isActive ? <span className="badge badge-primary">Active account</span> : <span className="badge badge-danger">Deactivated</span>}
+              {student.isActive ? <span className="badge badge-success">Active account</span> : <span className="badge badge-danger">Deactivated</span>}
             </div>
             <dl className="details">
               <div><dt>Student ID</dt><dd>{student.studentId}</dd></div>
@@ -104,10 +107,10 @@ export default function StudentDetailPage() {
               <div><dt>Faculty</dt><dd>{student.faculty || '—'}</dd></div>
               <div><dt>Major</dt><dd>{student.major}</dd></div>
               <div><dt>Current semester</dt><dd>{student.currentSemester}</dd></div>
-              <div><dt>Academic standing</dt><dd>{student.academicStanding}</dd></div>
+              <div><dt>Academic standing</dt><dd><span className={`badge ${statusBadgeClass(student.academicStanding)}`}>{student.academicStanding}</span></dd></div>
               <div><dt>GPA</dt><dd>{student.gpa ?? '—'}</dd></div>
               <div><dt>Completed credit hours</dt><dd>{student.completedHours ?? '—'}</dd></div>
-              <div><dt>Schedule status</dt><dd>{student.workflowStatus || '—'}</dd></div>
+              <div><dt>Schedule status</dt><dd>{student.workflowStatus ? <span className={`badge ${statusBadgeClass(student.workflowStatus)}`}>{student.workflowStatus}</span> : '—'}</dd></div>
               {student.studentType === 'advising' && (
                 <>
                   <div><dt>Advising reason</dt><dd>{student.advisingReason || '—'}</dd></div>

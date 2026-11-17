@@ -20,11 +20,11 @@ import {
   createExtraHoursRequest,
   withdrawExtraHoursRequest,
 } from '../services/extraHoursApi';
+import { statusBadgeClass } from '../constants';
 
 const egp = (amount) => `${Number(amount ?? 0).toLocaleString()} EGP`;
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 
-const DECISION_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger', Withdrawn: '' };
 
 const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 const tableWrap = { overflowX: 'auto' };
@@ -253,7 +253,7 @@ export default function ExtraHoursRequestCard({ studentId }) {
                   <td>{r.requestedHours}</td>
                   <td>{egp(r.totalCost)}</td>
                   <td>
-                    <span className={`badge ${DECISION_BADGE[r.decision] ?? ''}`}>{r.decision}</span>
+                    <span className={`badge ${statusBadgeClass(r.decision)}`}>{r.decision}</span>
                     {r.settlementStatus && <div className="muted">{r.settlementStatus}</div>}
                   </td>
                   <td>

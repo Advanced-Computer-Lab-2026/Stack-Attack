@@ -15,6 +15,7 @@ import Table from '../components/Table';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import { getFilterOptions, listAdvisingStudents } from '../services/advisingApi';
+import { statusBadgeClass } from '../constants';
 
 const NO_FILTERS = {
   search: '',
@@ -42,7 +43,7 @@ const columns = [
   { key: 'major', header: 'Major' },
   { key: 'advisingReason', header: 'Advising reason' },
   { key: 'advisor', header: 'Advisor', render: (s) => s.advisor?.fullName ?? <span className="muted">Not assigned</span> },
-  { key: 'workflowStatus', header: 'Status', render: (s) => <span className="badge badge-primary">{s.workflowStatus ?? '—'}</span> },
+  { key: 'workflowStatus', header: 'Status', render: (s) => <span className={`badge ${statusBadgeClass(s.workflowStatus)}`}>{s.workflowStatus ?? '—'}</span> },
   { key: 'blockingStep', header: 'Blocking step' },
   { key: 'workflowUpdatedAt', header: 'Last update', render: (s) => formatDateTime(s.workflowUpdatedAt) },
 ];

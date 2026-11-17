@@ -13,9 +13,9 @@ import Button from './Button';
 import FormInput from './FormInput';
 import { getErrorMessage } from '../services/api';
 import { getBachelorProject, saveBachelorProject, removeBachelorProject } from '../services/bachelorApi';
+import { statusBadgeClass } from '../constants';
 
 const egp = (amount) => `${Number(amount ?? 0).toLocaleString()} EGP`;
-const DECISION_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger', Withdrawn: '' };
 
 export default function BachelorProjectCard({ studentId, onChanged }) {
   const [data, setData] = useState(null);
@@ -195,7 +195,7 @@ export default function BachelorProjectCard({ studentId, onChanged }) {
           <ul className="list">
             {data.requests.map((r) => (
               <li key={r._id} className="list-item">
-                <span className={`badge ${DECISION_BADGE[r.decision] ?? ''}`}>{r.decision}</span>
+                <span className={`badge ${statusBadgeClass(r.decision)}`}>{r.decision}</span>
                 <div className="grow">
                   {r.courses.map((c) => c.code).join(', ')} · {r.requestedHours} h · {egp(r.totalCost)}
                   <div className="muted small">

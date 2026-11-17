@@ -115,11 +115,8 @@ export default function Layout() {
 
   return (
     <>
-      {LOOK === 'velaris' ? (
-        <Velaris className="app-velaris" speed={0.9} grain={0.25} maxDpr={1} />
-      ) : (
-        <WelcomeBackdrop />
-      )}
+      {LOOK === 'velaris' && <Velaris className="app-velaris" speed={0.9} grain={0.25} maxDpr={1} />}
+      {LOOK === 'welcome' && <WelcomeBackdrop />}
       <Navbar progressRef={progressRef} scrolled={scrolled} />
       <main className="app-main" ref={mainRef}>
         <div key={pathname} className="page-enter">

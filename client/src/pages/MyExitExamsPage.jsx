@@ -8,8 +8,8 @@ import { Link } from 'react-router-dom';
 import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import { getMyExitExams } from '../services/graduationApi';
+import { statusBadgeClass } from '../constants';
 
-const STATUS_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger' };
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
 
 export default function MyExitExamsPage() {
@@ -45,7 +45,7 @@ export default function MyExitExamsPage() {
             { key: 'course', header: 'Course', render: (r) => (r.course ? `${r.course.code} — ${r.course.name}` : '—') },
             { key: 'reason', header: 'Why it was requested' },
             { key: 'requestedAt', header: 'Requested', render: (r) => formatDate(r.requestedAt) },
-            { key: 'status', header: 'Status', render: (r) => <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status}</span> },
+            { key: 'status', header: 'Status', render: (r) => <span className={`badge ${statusBadgeClass(r.status)}`}>{r.status}</span> },
             { key: 'responseNote', header: 'Coordinator response', render: (r) => r.responseNote || <span className="muted">Waiting for a decision</span> },
             { key: 'decidedAt', header: 'Decided', render: (r) => formatDate(r.decidedAt) },
           ]}

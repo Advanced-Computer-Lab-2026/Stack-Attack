@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingOverview } from '../services/extraHoursApi';
+import { statusBadgeClass } from '../constants';
 
 const courseList = (courses) => courses.map((c) => c.code).join(', ');
 
@@ -63,7 +64,7 @@ export default function AdvisingOverviewCard({ studentId }) {
             <div>
               <dt>Schedule status</dt>
               <dd>
-                <span className="badge badge-primary">{overview.workflowStatus}</span>
+                <span className={`badge ${statusBadgeClass(overview.workflowStatus)}`}>{overview.workflowStatus}</span>
                 {overview.blockingStep && <div className="muted">{overview.blockingStep}</div>}
               </dd>
             </div>

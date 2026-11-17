@@ -20,6 +20,7 @@ import {
   getExtraHoursFilters,
   decideExtraHoursRequest,
 } from '../services/extraHoursApi';
+import { statusBadgeClass } from '../constants';
 
 const NO_FILTERS = { search: '', advisor: '', decision: '', settlementOption: '', settlementStatus: '' };
 
@@ -29,7 +30,6 @@ const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '�
 const asOptions = (values) => values.map((v) => ({ value: v, label: v }));
 const yesNo = (value) => (value ? 'Yes' : 'No');
 
-const DECISION_BADGE = { Pending: 'badge-warning', Approved: 'badge-success', Rejected: 'badge-danger', Withdrawn: '' };
 
 const columns = [
   { key: 'createdAt', header: 'Submitted', render: (r) => formatDate(r.createdAt) },
@@ -42,7 +42,7 @@ const columns = [
   {
     key: 'decision',
     header: 'Decision',
-    render: (r) => <span className={`badge ${DECISION_BADGE[r.decision] ?? ''}`}>{r.decision}</span>,
+    render: (r) => <span className={`badge ${statusBadgeClass(r.decision)}`}>{r.decision}</span>,
   },
   { key: 'settlementOption', header: 'Settlement option', render: (r) => r.settlementOption ?? '—' },
   { key: 'settlementStatus', header: 'Settlement status', render: (r) => r.settlementStatus ?? '—' },
@@ -92,7 +92,7 @@ function RequestDetails({ request, onDecided, onClose }) {
         <div><dt>Submitted</dt><dd>{formatDateTime(request.createdAt)}</dd></div>
         <div>
           <dt>Decision</dt>
-          <dd><span className={`badge ${DECISION_BADGE[request.decision] ?? ''}`}>{request.decision}</span></dd>
+          <dd><span className={`badge ${statusBadgeClass(request.decision)}`}>{request.decision}</span></dd>
         </div>
         <div><dt>Settlement option</dt><dd>{request.settlementOption ?? '—'}</dd></div>
         <div><dt>Settlement status</dt><dd>{request.settlementStatus ?? '—'}</dd></div>
