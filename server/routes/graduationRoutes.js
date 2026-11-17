@@ -1,5 +1,6 @@
 // graduationRoutes.js — /api/graduation — graduation plans and exit exams
 // Owner: Member 5 — Graduation plans & exit exams (Req 103-109, 115)
+//        Member 7 — Reviewing submitted plans (Req 110-114)
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -18,6 +19,11 @@ import {
   decideExitExam,
   getMyExitExams,
 } from '../controllers/graduationController.js';
+import {
+  listGraduationPlans,
+  decideGraduationPlan,
+  getMyGraduationPlan,
+} from '../controllers/graduationReviewController.js';
 
 const router = Router();
 
@@ -36,6 +42,11 @@ router.patch('/plans/:id', ...advisorOnly, asyncHandler(updatePlan)); // Req 104
 router.delete('/plans/:id', ...advisorOnly, asyncHandler(deletePlan)); // Req 105
 router.post('/plans/:id/submit', ...advisorOnly, asyncHandler(submitPlan)); // Req 107
 router.get('/plans/:id', ...advisorOrCoordinator, asyncHandler(getPlan));
+
+// ----- reviewing submitted plans (Member 7) -----
+router.get('/plans', ...advisorOrCoordinator, asyncHandler(listGraduationPlans)); // Req 110-112
+router.patch('/plans/:id/decision', ...coordinatorOnly, asyncHandler(decideGraduationPlan)); // Req 113
+router.get('/my-plan', ...studentOnly, asyncHandler(getMyGraduationPlan)); // Req 114
 
 // ----- exit exams -----
 router.post('/students/:studentId/exit-exams', ...advisorForStudent, asyncHandler(createExitExam)); // Req 108

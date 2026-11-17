@@ -136,7 +136,8 @@ async function loadPlanningData(student) {
 // Checks a plan and returns { issues, terms, exitExam }.
 //  complete = false  -> only structure is checked (used for private drafts, Req 106)
 //  complete = true   -> all the rules of Req 103 and 107 are checked too
-async function buildPlan(student, termsInput, { complete }) {
+// Exported so the Coordinator's acceptance (Req 113) re-checks the same rules.
+export async function buildPlan(student, termsInput, { complete }) {
   if (!Array.isArray(termsInput)) throw new AppError('terms must be a list', 400);
 
   const data = await loadPlanningData(student);
