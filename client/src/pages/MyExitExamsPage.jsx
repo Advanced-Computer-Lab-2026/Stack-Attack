@@ -34,6 +34,7 @@ export default function MyExitExamsPage() {
           </p>
         </div>
         <div className="actions">
+          <Link to="/my-graduation-plan" className="btn btn-secondary">My graduation plan</Link>
           <Link to="/home" className="btn btn-secondary">Back to home</Link>
         </div>
       </div>
