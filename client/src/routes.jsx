@@ -33,6 +33,7 @@ import MyExtraHoursPage from './pages/MyExtraHoursPage'; // Member 3: Req 88-93
 import SandboxCheckoutPage from './pages/SandboxCheckoutPage'; // Member 3: Req 91, 93
 import NotificationsPage from './pages/NotificationsPage';
 import ActivityHistoryPage from './pages/ActivityHistoryPage';
+import FinancialRecordsPage from './pages/FinancialRecordsPage'; // Member 7: Req 98-102, 127
 import MandatoryRemovalsPage from './pages/MandatoryRemovalsPage'; // Req 65-69
 import MySlotChangesPage from './pages/MySlotChangesPage'; // Req 40-42
 
@@ -72,6 +73,7 @@ export const appRoutes = [
   { path: '/advisors', element: <AdvisorsPage />, roles: ['coordinator'], nav: 'Advisors' },
   { path: '/templates', element: <ScheduleTemplatesPage />, roles: ['coordinator'], nav: 'Group schedules' },
   { path: '/activity', element: <ActivityHistoryPage />, roles: ['coordinator', 'admin'], nav: 'Activity history' }, // Req 123-126
+  { path: '/financial-records', element: <FinancialRecordsPage />, roles: ['coordinator', 'admin'], nav: 'Financial records' }, // Req 98-102, 127
 
   // ----- admins -----
   { path: '/catalogue', element: <CourseCataloguePage />, roles: ['admin'], nav: 'Terms & courses' },
