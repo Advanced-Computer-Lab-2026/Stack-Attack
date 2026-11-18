@@ -12,6 +12,8 @@
 // Req 73  selected / allowed / extra / remaining credit hours (returned as `hours` with the draft)
 // Req 74  save an incomplete schedule as a draft and continue editing it later
 // Req 79  all validation issues in the schedule
+// Req 80  mark a complete and valid schedule as Ready for Student Review
+// Req 81  process a valid schedule (blocked by pending requests or unresolved approvals / payments)
 
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -24,6 +26,7 @@ import { slotsClash } from '../models/Slot.js';
 import AcademicRecord from '../models/AcademicRecord.js';
 import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import SlotChangeRequest from '../models/SlotChangeRequest.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
   ROLES,
@@ -34,9 +37,13 @@ import {
   RECORD_TERMS,
   PROBATION_HOUR_REDUCTION,
   standardAllowance,
+  ACTIVITY_ACTIONS,
+  NOTIFICATION_TYPES,
 } from '../utils/constants.js';
 import { cleanPreferenceItems } from '../utils/preferenceValidation.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
+import logActivity from '../utils/logActivity.js';
+import notify from '../utils/notify.js';
 import { releaseEntrySeats } from '../utils/seats.js';
 import { bachelorLimitProblem } from './extraHoursController.js';
 
@@ -313,6 +320,8 @@ function draftResponse(schedule) {
     advisor: schedule.advisor ? { fullName: schedule.advisor.fullName, email: schedule.advisor.email } : null,
     courseCount: schedule.courses?.length ?? 0,
     mandatoryReviewedAt: schedule.mandatoryReviewedAt ?? null, // Req 63: set once the mandatory step is saved
+    readyForReviewAt: schedule.readyForReviewAt ?? null, // Req 80
+    processedAt: schedule.processedAt ?? null, // Req 81
     createdAt: schedule.createdAt,
     updatedAt: schedule.updatedAt,
   };
@@ -889,5 +898,137 @@ export const getValidation = async (req, res) => {
   const blocking = issues.filter((i) => i.blocking).length;
   res.json({ issues, blocking, valid: blocking === 0 });
 };
+
+
+// ---------- Req 80 and 81: Ready for Student Review, then Process ----------
+// Draft (or Reopened) --80--> Ready for Student Review --81--> Processed
+//
+// 80 is allowed only when every course has all its lecture, tutorial and lab slots and no
+//    blocking validation issue remains (Req 79 checks both). The student can then see the
+//    schedule (read-only) and send pre-processing slot-change requests (Req 40).
+// 81 finalizes the schedule. Besides Req 79, it is blocked while a slot-change request is
+//    Pending, or a required approval or payment choice is unresolved.
+
+const CAN_MARK_READY = ['Draft', 'Reopened'];
+const CAN_PROCESS = ['Ready for Student Review'];
+
+// Req 80: what stops "Ready for Student Review"
+async function readyBlockers(student, term, schedule) {
+  if (!CAN_MARK_READY.includes(schedule.status)) {
+    return [`The schedule is "${schedule.status}", so it cannot be marked Ready for Student Review.`];
+  }
+  const issues = await validationIssues(student, term, schedule);
+  return issues.filter((i) => i.blocking).map((i) => i.message);
+}
+
+// Req 81: what stops processing
+async function processBlockers(student, term, schedule) {
+  if (!CAN_PROCESS.includes(schedule.status)) {
+    return schedule.status === 'Processed'
+      ? ['The schedule is already processed.']
+      : ['Mark the schedule Ready for Student Review first.'];
+  }
+
+  const blockers = [];
+  const forTerm = { student: student._id, term: term._id };
+  const [pendingSlotChanges, pendingExtra, awaitingPayment, pendingRemovals] = await Promise.all([
+    SlotChangeRequest.countDocuments({ schedule: schedule._id, status: 'Pending' }),
+    ExtraHoursRequest.countDocuments({ ...forTerm, decision: 'Pending' }),
+    ExtraHoursRequest.countDocuments({ ...forTerm, decision: 'Approved', settlementStatus: 'Awaiting Payment Choice' }),
+    MandatoryRemovalRequest.countDocuments({ ...forTerm, status: 'Pending' }),
+  ]);
+  if (pendingSlotChanges > 0) blockers.push(`${plural(pendingSlotChanges, 'slot-change request')} still pending.`);
+  if (pendingExtra > 0) blockers.push('An extra-hours request is still waiting for approval.');
+  if (awaitingPayment > 0) blockers.push("Approved extra hours are still waiting for the student's payment choice.");
+  if (pendingRemovals > 0) blockers.push('A mandatory-course removal request is still waiting for a decision.');
+
+  // A slot-change approval may have changed the slots since Req 80, so check everything again
+  const issues = await validationIssues(student, term, schedule);
+  for (const issue of issues.filter((i) => i.blocking)) blockers.push(issue.message);
+
+  return blockers;
+}
+
+const studentStatus = (student) => ({
+  workflowStatus: student.workflowStatus,
+  blockingStep: student.blockingStep ?? null,
+  workflowUpdatedAt: student.workflowUpdatedAt,
+});
+
+// GET /api/advising/students/:studentId/draft/next-steps
+// Whether 80 and 81 are allowed right now, and what stops each of them.
+export const getNextSteps = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+  const [ready, process] = await Promise.all([
+    readyBlockers(student, term, schedule),
+    processBlockers(student, term, schedule),
+  ]);
+  res.json({
+    status: schedule.status,
+    readyForReviewAt: schedule.readyForReviewAt ?? null,
+    processedAt: schedule.processedAt ?? null,
+    ready: { allowed: ready.length === 0, blockers: ready },
+    process: { allowed: process.length === 0, blockers: process },
+  });
+};
+
+// POST /api/advising/students/:studentId/draft/ready
+// Req 80: mark the complete, valid schedule Ready for Student Review and tell the student.
+export const markReadyForReview = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+
+  const blockers = await readyBlockers(student, term, schedule);
+  if (blockers.length > 0) throw new AppError(`Not ready for review yet: ${blockers.join(' ')}`, 409);
+
+  schedule.status = 'Ready for Student Review';
+  schedule.readyForReviewAt = new Date();
+  await schedule.save();
+
+  await setWorkflowStatus(student, 'Ready for Student Review');
+  await notify(student._id, {
+    title: 'Schedule ready to review',
+    message: `Your ${termName(term)} schedule is ready to review.`,
+    type: NOTIFICATION_TYPES.SCHEDULE,
+    link: '/my-schedule',
+  });
+
+  res.json({ draft: draftResponse(schedule), hours: await hoursSummary(student, term, schedule), student: studentStatus(student) });
+};
+
+// POST /api/advising/students/:studentId/draft/process
+// Req 81: finalize the schedule, record it in the activity history (Req 123-126) and tell the student.
+export const processSchedule = async (req, res) => {
+  const student = req.targetStudent;
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+
+  const blockers = await processBlockers(student, term, schedule);
+  if (blockers.length > 0) throw new AppError(`The schedule cannot be processed yet: ${blockers.join(' ')}`, 409);
+
+  schedule.status = 'Processed';
+  schedule.processedAt = new Date();
+  schedule.processedBy = req.user._id;
+  await schedule.save();
+
+  await setWorkflowStatus(student, 'Processed');
+  await logActivity(req.user, ACTIVITY_ACTIONS.SCHEDULE_PROCESSED, {
+    student,
+    term: schedule.term,
+    details: `${termName(term)} schedule processed`,
+  });
+  await notify(student._id, {
+    title: 'Schedule processed',
+    message: `Your ${termName(term)} schedule is final.`,
+    type: NOTIFICATION_TYPES.SCHEDULE,
+    link: '/my-schedule',
+  });
+
+  res.json({ draft: draftResponse(schedule), hours: await hoursSummary(student, term, schedule), student: studentStatus(student) });
+};
+
 // Req 64: the removal requests (requestController.js) use the same mandatory list as Req 63
 export { mandatoryCandidates };

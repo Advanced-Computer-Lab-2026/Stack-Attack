@@ -65,3 +65,16 @@ export const saveAdvisingDraft = (studentId) =>
 // Req 79: every validation issue. returns { issues: [{ type, message, blocking }], blocking, valid }
 export const getValidation = (studentId) =>
   api.get(`/advising/students/${studentId}/draft/validation`).then((r) => r.data);
+
+// Req 80-81: can the schedule be marked ready / processed now, and what blocks each step
+// returns { status, readyForReviewAt, processedAt, ready: { allowed, blockers: ['...'] }, process: { allowed, blockers: ['...'] } }
+export const getNextSteps = (studentId) =>
+  api.get(`/advising/students/${studentId}/draft/next-steps`).then((r) => r.data);
+
+// Req 80: mark the schedule Ready for Student Review. returns { draft, hours, student }
+export const markReadyForReview = (studentId) =>
+  api.post(`/advising/students/${studentId}/draft/ready`).then((r) => r.data);
+
+// Req 81: process (finalize) the schedule. returns { draft, hours, student }
+export const processSchedule = (studentId) =>
+  api.post(`/advising/students/${studentId}/draft/process`).then((r) => r.data);
