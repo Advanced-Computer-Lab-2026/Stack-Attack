@@ -3,12 +3,14 @@
 //
 // Req 1: log in with a GUC email and password (deactivated accounts are refused
 // by the server). After logging in, everyone lands on their home dashboard.
+// The password box has an eye button to show or hide it (PasswordInput).
 
 import { useState } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { homePathFor } from '../routes';
 import FormInput from '../components/FormInput';
+import PasswordInput from '../components/PasswordInput';
 import Button from '../components/Button';
 import AuthShell from '../components/AuthShell';
 import { getErrorMessage } from '../services/api';
@@ -50,7 +52,7 @@ export default function LoginPage() {
         {error && <div className="alert alert-error">{error}</div>}
         <FormInput label="GUC email" name="email" type="email" autoComplete="username" placeholder="name@guc.edu.eg"
           value={form.email} onChange={handleChange} required />
-        <FormInput label="Password" name="password" type="password" autoComplete="current-password"
+        <PasswordInput label="Password" name="password" autoComplete="current-password"
           value={form.password} onChange={handleChange} required />
         <div className="auth-links">
           <span />

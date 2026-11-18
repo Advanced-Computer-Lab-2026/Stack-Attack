@@ -2,11 +2,13 @@
 // Owner: Member 2 — Login & Accounts
 //
 // Req 2: step 1 emails a one-time code; step 2 sets a new password with it.
+// Both new-password boxes have an eye button to show or hide them (PasswordInput).
 
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { forgotPassword, resetPassword } from '../services/authApi';
 import FormInput from '../components/FormInput';
+import PasswordInput from '../components/PasswordInput';
 import Button from '../components/Button';
 import AuthShell from '../components/AuthShell';
 import { getErrorMessage } from '../services/api';
@@ -81,9 +83,9 @@ export default function ForgotPasswordPage() {
           <>
             <FormInput label="One-time code" name="otp" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code"
               value={otp} onChange={(e) => setOtp(e.target.value)} required />
-            <FormInput label="New password" name="newPassword" type="password" autoComplete="new-password" hint="At least 8 characters"
+            <PasswordInput label="New password" name="newPassword" autoComplete="new-password" hint="At least 8 characters"
               value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
-            <FormInput label="Confirm new password" name="confirmPassword" type="password" autoComplete="new-password"
+            <PasswordInput label="Confirm new password" name="confirmPassword" autoComplete="new-password"
               value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
           </>
         )}
