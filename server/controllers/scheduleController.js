@@ -71,6 +71,12 @@ async function findMyVisibleSchedule(student, term) {
     if (schedule.kind !== 'standard' || schedule.status !== 'Processed') {
       throw new AppError('You do not have a processed schedule for this term yet', 404);
     }
+  } else if (schedule.status === 'Reopened') {
+    // Req 82: hidden while the advisor changes it; the student is told why
+    throw new AppError(
+      `Your advisor reopened your schedule to make changes${schedule.reopenReason ? ` (${schedule.reopenReason})` : ''}. You will see it again when it is ready for review.`,
+      404
+    );
   } else if (!STUDENT_VISIBLE_STATUSES.includes(schedule.status)) {
     throw new AppError('Your schedule is not ready for review yet', 404);
   }

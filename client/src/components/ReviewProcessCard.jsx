@@ -8,12 +8,15 @@
 // Req 81: process the schedule. Blocked while a slot-change request is pending or an
 //         approval or payment choice is unresolved. Processing makes it final.
 // reloadKey: change it to check again (after a course or slot changes).
-// onStatusChanged: called after 80 or 81, with { draft, hours, student }.
+// Req 82 (Member 1): reopen a processed schedule with a reason, so it can be changed again;
+//         then 80 and 81 are done again.
+// onStatusChanged: called after 80, 81 or 82, with { draft, hours, student }.
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
+import FormInput from './FormInput';
 import { getErrorMessage } from '../services/api';
-import { getNextSteps, markReadyForReview, processSchedule } from '../services/advisingApi';
+import { getNextSteps, markReadyForReview, processSchedule, reopenSchedule } from '../services/advisingApi';
 import { formatDate, statusBadgeClass } from '../constants';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -30,8 +33,10 @@ function DoneBadge({ date }) {
 export default function ReviewProcessCard({ studentId, reloadKey, onStatusChanged }) {
   const [steps, setSteps] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(null); // 'ready' | 'process'
+  const [busy, setBusy] = useState(null); // 'ready' | 'process' | 'reopen'
   const [confirming, setConfirming] = useState(false);
+  const [reopening, setReopening] = useState(false); // Req 82: the reason form is open
+  const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [recheck, setRecheck] = useState(0); // goes up after 80 / 81
@@ -56,6 +61,8 @@ export default function ReviewProcessCard({ studentId, reloadKey, onStatusChange
       const result = await action(studentId);
       setSuccess(message);
       setConfirming(false);
+      setReopening(false);
+      setReason('');
       onStatusChanged?.(result);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -69,6 +76,7 @@ export default function ReviewProcessCard({ studentId, reloadKey, onStatusChange
   const isDraft = status === 'Draft' || status === 'Reopened';
   const isReady = status === 'Ready for Student Review';
   const isProcessed = status === 'Processed';
+  const isReopened = status === 'Reopened';
 
   return (
     <div className="card">
@@ -79,6 +87,13 @@ export default function ReviewProcessCard({ studentId, reloadKey, onStatusChange
 
       {error && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
+      {/* Req 82: why the processed schedule was reopened */}
+      {isReopened && steps.reopen?.reason && (
+        <div className="alert alert-info">
+          Reopened{steps.reopen.reopenedAt ? ` on ${formatDate(steps.reopen.reopenedAt)}` : ''}: {steps.reopen.reason}. Make the
+          changes, then mark it ready for review and process it again.
+        </div>
+      )}
       {loading && !steps && <span className="spinner" aria-label="Loading" />}
 
       {steps && (
@@ -138,9 +153,56 @@ export default function ReviewProcessCard({ studentId, reloadKey, onStatusChange
                   )}
                 </td>
               </tr>
+
+              {/* ----- Req 82 ----- */}
+              <tr>
+                <td style={stepCell}>Reopen schedule</td>
+                <td>
+                  {isProcessed && <span className="muted">Only if the processed schedule must change</span>}
+                  {isReopened && <span className={`badge ${statusBadgeClass('Reopened')}`}>Reopened</span>}
+                  {!isProcessed && !isReopened && <span className="muted">After processing</span>}
+                </td>
+                <td style={actionCell}>
+                  {isProcessed && !reopening && (
+                    <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => setReopening(true)}>
+                      Reopen schedule
+                    </Button>
+                  )}
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* Req 82: reopening needs a reason; the student sees it */}
+      {reopening && (
+        <form
+          style={{ marginTop: '1rem' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            run('reopen', (id) => reopenSchedule(id, reason.trim()), 'Reopened. The schedule can be changed again, and the student has been notified.');
+          }}
+        >
+          <FormInput
+            label="Why reopen the processed schedule?"
+            as="textarea"
+            name="reason"
+            value={reason}
+            maxLength={500}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. The student's mandatory course was approved for removal after processing"
+            hint={`Required. Saved in the activity history and sent to the student. ${reason.trim().length}/500`}
+          />
+          <div className="row" style={{ gap: '0.5rem' }}>
+            <Button type="submit" size="sm" loading={busy === 'reopen'} disabled={busy !== null || !reason.trim()}>
+              Reopen schedule
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => { setReopening(false); setReason(''); }}>
+              Cancel
+            </Button>
+          </div>
+        </form>
       )}
 
       {/* Processing is final, so ask once more */}

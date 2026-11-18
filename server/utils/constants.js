@@ -51,6 +51,11 @@ export const ADVISING_WORKFLOW = Object.freeze([
   'Reopened',
 ]);
 
+// Req 62-79, 60, 75-78: an advising schedule can be changed while it is a Draft, or after a
+// processed schedule was reopened (Req 82). 'Ready for Student Review' and 'Processed' are locked.
+export const EDITABLE_SCHEDULE_STATUSES = Object.freeze(['Draft', 'Reopened']);
+export const isEditableSchedule = (schedule) => EDITABLE_SCHEDULE_STATUSES.includes(schedule?.status);
+
 export const TERM_SEASONS = Object.freeze(['Winter', 'Spring', 'Summer']);
 
 // When a course is normally offered

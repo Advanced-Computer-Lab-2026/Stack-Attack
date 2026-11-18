@@ -12,6 +12,7 @@
 // Req 79: the validation issues, checked again after every course change.
 // Req 75-78: the slots of each course (SlotAssignmentCard), after the courses are chosen.
 // Req 80-81: Ready for Student Review, then Process (ReviewProcessCard), last.
+// Req 82: a processed schedule can be reopened there; it is then edited like a draft.
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
@@ -148,7 +149,8 @@ export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChang
     }
   }
 
-  const isDraft = draft?.status === 'Draft';
+  // Req 82: a reopened schedule is edited (and saved) just like a draft
+  const isDraft = draft?.status === 'Draft' || draft?.status === 'Reopened';
 
   return (
     <>
@@ -199,6 +201,16 @@ export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChang
                 <span className="muted">Last saved:</span>
                 <span>{formatDateTime(draft.updatedAt)}</span>
               </div>
+              {/* Req 82: when and why a processed schedule was reopened */}
+              {draft.reopenedAt && (
+                <div className="row">
+                  <span className="muted">Reopened:</span>
+                  <span>
+                    {formatDateTime(draft.reopenedAt)}
+                    {draft.reopenReason ? ` — ${draft.reopenReason}` : ''}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Req 73: the four credit-hour numbers, always in view while building */}
