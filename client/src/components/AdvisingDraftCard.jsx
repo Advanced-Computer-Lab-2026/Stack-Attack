@@ -11,6 +11,7 @@
 //         incomplete schedule can be left and edited again later by anyone.
 // Req 79: the validation issues, checked again after every course change.
 // Req 75-78: the slots of each course (SlotAssignmentCard), after the courses are chosen.
+// Req 80-81: Ready for Student Review, then Process (ReviewProcessCard), last.
 
 import { useEffect, useState } from 'react';
 import Button from './Button';
@@ -18,6 +19,7 @@ import MandatoryCoursesCard from './MandatoryCoursesCard';
 import OtherCoursesCard from './OtherCoursesCard';
 import SlotAssignmentCard from './SlotAssignmentCard';
 import ValidationCard from './ValidationCard';
+import ReviewProcessCard from './ReviewProcessCard';
 import { getErrorMessage } from '../services/api';
 import {
   getAdvisingDraft,
@@ -35,6 +37,7 @@ const column = { display: 'flex', flexDirection: 'column', gap: '0.5rem' };
 const heading = { margin: '0 0 0.25rem' };
 
 // onCreated(student) lets the page refresh its "Schedule status" badge
+// (called after creating the draft, Req 62, and after Req 80 and 81 change the status)
 // onCoursesChanged: called after the draft's courses change (mandatory saved, course added or removed),
 // so cards outside this one (bachelor project, removal requests) can reload their lists
 export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChanged }) {
@@ -54,6 +57,16 @@ export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChang
   const [coursesVersion, setCoursesVersion] = useState(0);
   // Req 75-78: goes up on any slot change, so the validation card checks again
   const [slotsVersion, setSlotsVersion] = useState(0);
+  // Req 80-81: goes up when the status changes, so every card reloads (and becomes read-only)
+  const [statusVersion, setStatusVersion] = useState(0);
+
+  const handleStatusChanged = (result) => {
+    setDraft(result.draft);
+    setHours(result.hours);
+    setSavedAt(null);
+    setStatusVersion((v) => v + 1);
+    onCreated?.(result.student);
+  };
 
   // Both course cards report the updated draft and hours after each change
   const handleCoursesChanged = (updatedDraft, updatedHours) => {
@@ -225,7 +238,7 @@ export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChang
       {!loading && draft && (
         <MandatoryCoursesCard
           studentId={studentId}
-          reloadKey={mandatoryVersion}
+          reloadKey={`${mandatoryVersion}-${statusVersion}`}
           onSaved={handleMandatorySaved}
           onPendingChange={setPendingMandatory}
         />
@@ -233,16 +246,35 @@ export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChang
 
       {/* Req 70-72: step 2, the other courses */}
       {!loading && draft && (
-        <OtherCoursesCard studentId={studentId} reloadKey={mandatoryVersion} onChanged={handleCoursesChanged} />
+        <OtherCoursesCard
+          studentId={studentId}
+          reloadKey={`${mandatoryVersion}-${statusVersion}`}
+          onChanged={handleCoursesChanged}
+        />
       )}
 
       {/* Req 75-78: step 3, the lecture, tutorial and lab groups of each course */}
       {!loading && draft && (
-        <SlotAssignmentCard studentId={studentId} reloadKey={coursesVersion} onChanged={() => setSlotsVersion((v) => v + 1)} />
+        <SlotAssignmentCard
+          studentId={studentId}
+          reloadKey={`${coursesVersion}-${statusVersion}`}
+          onChanged={() => setSlotsVersion((v) => v + 1)}
+        />
       )}
 
       {/* Req 79: step 4, everything that is still wrong before review and processing */}
-      {!loading && draft && <ValidationCard studentId={studentId} reloadKey={`${coursesVersion}-${slotsVersion}`} />}
+      {!loading && draft && (
+        <ValidationCard studentId={studentId} reloadKey={`${coursesVersion}-${slotsVersion}-${statusVersion}`} />
+      )}
+
+      {/* Req 80-81: step 5, send it to the student for review, then make it final */}
+      {!loading && draft && (
+        <ReviewProcessCard
+          studentId={studentId}
+          reloadKey={`${coursesVersion}-${slotsVersion}`}
+          onStatusChanged={handleStatusChanged}
+        />
+      )}
     </>
   );
 }

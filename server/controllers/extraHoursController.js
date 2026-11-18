@@ -75,7 +75,8 @@ async function appliedExtraHours(student, term) {
 
 // A request that was refunded, or whose deferred charge was cancelled (Req 102), is over.
 // A request whose GATEWAY checkout was cancelled or failed is not: the student can retry (Req 93).
-async function isReversed(request) {
+// Also used by Req 81 (advisingController.js): a schedule cannot be processed while extra hours are unpaid.
+export async function isReversed(request) {
   if (request.settlementStatus === 'Refunded') return true;
   if (request.settlementStatus !== 'Cancelled') return false;
   return Boolean(await Payment.exists({ request: request._id, reversedBy: { $ne: null } }));

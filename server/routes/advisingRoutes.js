@@ -22,6 +22,9 @@
 //   Req 72     DELETE /api/advising/students/:studentId/draft/courses/:courseId   remove a non-mandatory course
 //   Req 74     POST   /api/advising/students/:studentId/draft/save                save the incomplete schedule as a draft
 //   Req 79     GET    /api/advising/students/:studentId/draft/validation          every validation issue in the schedule
+//   Req 80-81  GET    /api/advising/students/:studentId/draft/next-steps          can 80 / 81 happen now, and what blocks them
+//   Req 80     POST   /api/advising/students/:studentId/draft/ready               mark Ready for Student Review
+//   Req 81     POST   /api/advising/students/:studentId/draft/process             process (finalize) the schedule
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -44,6 +47,9 @@ import {
   removeOtherCourse,
   saveDraft,
   getValidation,
+  getNextSteps,
+  markReadyForReview,
+  processSchedule,
 } from '../controllers/advisingController.js';
 
 const router = Router();
@@ -94,5 +100,10 @@ router.post('/students/:studentId/draft/save', ...staffForStudent, asyncHandler(
 
 // Req 79: an advisor or coordinator views the validation issues
 router.get('/students/:studentId/draft/validation', ...staffForStudent, asyncHandler(getValidation));
+
+// Req 80-81: an advisor or coordinator marks the schedule Ready for Student Review, then processes it
+router.get('/students/:studentId/draft/next-steps', ...staffForStudent, asyncHandler(getNextSteps));
+router.post('/students/:studentId/draft/ready', ...staffForStudent, asyncHandler(markReadyForReview));
+router.post('/students/:studentId/draft/process', ...staffForStudent, asyncHandler(processSchedule));
 
 export default router;
