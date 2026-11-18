@@ -45,7 +45,7 @@ import { setWorkflowStatus } from '../utils/workflow.js';
 import logActivity from '../utils/logActivity.js';
 import notify from '../utils/notify.js';
 import { releaseEntrySeats } from '../utils/seats.js';
-import { bachelorLimitProblem } from './extraHoursController.js';
+import { bachelorLimitProblem, isReversed } from './extraHoursController.js';
 
 // Req 52 "pending-request type". Slot-change and extra-hours requests are built in
 // Sprint 2, so for now a request counts as pending when the student's workflow
@@ -911,6 +911,8 @@ export const getValidation = async (req, res) => {
 
 const CAN_MARK_READY = ['Draft', 'Reopened'];
 const CAN_PROCESS = ['Ready for Student Review'];
+// Approved extra hours that are not paid or deferred yet (same list as extraHoursController.js)
+const UNSETTLED_EXTRA_HOURS = ['Awaiting Payment Choice', 'Failed', 'Cancelled'];
 
 // Req 80: what stops "Ready for Student Review"
 async function readyBlockers(student, term, schedule) {
@@ -931,15 +933,32 @@ async function processBlockers(student, term, schedule) {
 
   const blockers = [];
   const forTerm = { student: student._id, term: term._id };
-  const [pendingSlotChanges, pendingExtra, awaitingPayment, pendingRemovals] = await Promise.all([
+  const [pendingSlotChanges, pendingExtra, unsettledExtra, pendingRemovals] = await Promise.all([
     SlotChangeRequest.countDocuments({ schedule: schedule._id, status: 'Pending' }),
     ExtraHoursRequest.countDocuments({ ...forTerm, decision: 'Pending' }),
-    ExtraHoursRequest.countDocuments({ ...forTerm, decision: 'Approved', settlementStatus: 'Awaiting Payment Choice' }),
+    // Approved but not paid or deferred yet: no choice made, or the online payment failed or was cancelled
+    ExtraHoursRequest.find({
+      ...forTerm,
+      decision: 'Approved',
+      hoursApplied: false,
+      settlementStatus: { $in: UNSETTLED_EXTRA_HOURS },
+    }).select('settlementStatus'),
     MandatoryRemovalRequest.countDocuments({ ...forTerm, status: 'Pending' }),
   ]);
   if (pendingSlotChanges > 0) blockers.push(`${plural(pendingSlotChanges, 'slot-change request')} still pending.`);
   if (pendingExtra > 0) blockers.push('An extra-hours request is still waiting for approval.');
-  if (awaitingPayment > 0) blockers.push("Approved extra hours are still waiting for the student's payment choice.");
+
+  // Same rule as extraHoursController.js: a request refunded or cancelled by the coordinator
+  // (isReversed) is over and no longer blocks; a failed or cancelled checkout can still be retried
+  const unpaid = [];
+  for (const r of unsettledExtra) if (!(await isReversed(r))) unpaid.push(r);
+  if (unpaid.some((r) => r.settlementStatus === 'Awaiting Payment Choice')) {
+    blockers.push("Approved extra hours are still waiting for the student's payment choice.");
+  }
+  if (unpaid.some((r) => r.settlementStatus !== 'Awaiting Payment Choice')) {
+    blockers.push("The student's payment for approved extra hours failed or was cancelled, so they are still unpaid.");
+  }
+
   if (pendingRemovals > 0) blockers.push('A mandatory-course removal request is still waiting for a decision.');
 
   // A slot-change approval may have changed the slots since Req 80, so check everything again
