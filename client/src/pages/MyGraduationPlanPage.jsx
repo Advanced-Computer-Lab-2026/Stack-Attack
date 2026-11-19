@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import { getMyPlan } from '../services/graduationApi';
+import BackLink from '../components/BackLink';
 
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 
@@ -26,6 +27,7 @@ export default function MyGraduationPlanPage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>My graduation plan</h1>
@@ -33,7 +35,6 @@ export default function MyGraduationPlanPage() {
         </div>
         <div className="actions">
           <Link to="/exit-exams" className="btn btn-secondary">Exit exam</Link>
-          <Link to="/home" className="btn btn-secondary">Back to home</Link>
         </div>
       </div>
 

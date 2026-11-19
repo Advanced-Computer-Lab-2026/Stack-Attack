@@ -9,13 +9,14 @@
 // advising schedules that are still open (they also go out daily near the deadline).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import Table from '../components/Table';
-import FormInput from '../components/FormInput';
+import FilterBar from '../components/FilterBar';
 import Button from '../components/Button';
 import { getErrorMessage } from '../services/api';
 import { getDashboard, sendAdvisingReminders } from '../services/dashboardApi';
 import { capitalize, statusBadgeClass } from '../constants';
+import BackLink from '../components/BackLink';
 
 const EMPTY = { search: '', studentType: '', advisor: '', status: '', request: '' };
 const GROUPINGS = [
@@ -94,9 +95,8 @@ export default function CoordinatorDashboardPage() {
     }
   };
 
-  const change = (e) => setFilters((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const show = (patch) => setFilters({ ...EMPTY, ...patch });
-  const hasFilters = Object.values(filters).some((v) => v !== '');
 
   const normal = data?.byStudentType.find((g) => g.studentType === 'normal');
   const advising = data?.byStudentType.find((g) => g.studentType === 'advising');
@@ -106,6 +106,7 @@ export default function CoordinatorDashboardPage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>Pending work</h1>
@@ -114,7 +115,6 @@ export default function CoordinatorDashboardPage() {
           </p>
         </div>
         <div className="row">
-          <Link to="/home" className="btn btn-secondary">Back to home</Link>
           <Button variant="secondary" onClick={load} loading={loading && Boolean(data)}>Refresh</Button>
           <Button onClick={remind} loading={reminding}>Send deadline reminders</Button>
         </div>
@@ -249,19 +249,20 @@ export default function CoordinatorDashboardPage() {
 
           <div className="card">
             <h2>Students</h2>
-            <div className="toolbar">
-              <FormInput className="grow" label="Search" name="search" value={filters.search} onChange={change} placeholder="Name, GUC email or student ID" />
-              <FormInput label="Type" as="select" name="studentType" value={filters.studentType} onChange={change} placeholder="All types"
-                options={[{ value: 'normal', label: 'Normal' }, { value: 'advising', label: 'Advising' }]} />
-              <FormInput label="Advisor" as="select" name="advisor" value={filters.advisor} onChange={change} placeholder="All advisors" options={advisorOptions} />
-              <FormInput label="Workflow status" as="select" name="status" value={filters.status} onChange={change} placeholder="Any status" options={statusOptions} />
-              <FormInput label="Waiting request" as="select" name="request" value={filters.request} onChange={change} placeholder="Any or none"
-                options={[{ value: 'any', label: 'Has any waiting request' }, ...requestTypes.map((t) => ({ value: t.key, label: t.label }))]} />
-            </div>
-            <div className="row">
-              <Button variant="secondary" size="sm" onClick={() => setFilters(EMPTY)} disabled={!hasFilters}>Clear filters</Button>
-              <span className="muted">{plural(rows.length, 'student')}</span>
-            </div>
+            <FilterBar
+              search={{ value: filters.search, onChange: (v) => setFilter('search', v), placeholder: 'Name, GUC email or student ID' }}
+              filters={[
+                { key: 'studentType', label: 'Type', options: [{ value: 'normal', label: 'Normal' }, { value: 'advising', label: 'Advising' }] },
+                { key: 'advisor', label: 'Advisor', options: advisorOptions },
+                { key: 'status', label: 'Workflow status', options: statusOptions },
+                { key: 'request', label: 'Waiting request', options: [{ value: 'any', label: 'Has any waiting request' }, ...requestTypes.map((t) => ({ value: t.key, label: t.label }))] },
+              ]}
+              values={filters}
+              onChange={setFilter}
+              onClear={() => setFilters((f) => ({ ...EMPTY, search: f.search }))}
+              count={rows.length}
+              noun="student"
+            />
           </div>
 
           <div className="card">

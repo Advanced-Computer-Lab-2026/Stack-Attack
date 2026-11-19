@@ -84,7 +84,7 @@ export default function BachelorProjectCard({ studentId, onChanged }) {
   const courseList = (title, list, left) =>
     list.length > 0 && (
       <div>
-        <h4 style={{ margin: '1rem 0 0.25rem' }}>
+        <h4 className="subsection-title">
           {title} <span className="muted small">({left} more allowed)</span>
         </h4>
         <ul className="list">
@@ -113,23 +113,43 @@ export default function BachelorProjectCard({ studentId, onChanged }) {
       {error && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
 
-      <p>
-        <span className={`badge ${eligibility.eligible ? 'badge-success' : 'badge-warning'}`}>
-          {eligibility.eligible ? 'Eligible' : 'Not eligible'}
-        </span>{' '}
-        <span className="muted">{eligibility.reason}</span>
-      </p>
-      <p className="muted small">
-        With the project the student takes at most {limits.maxCourses} courses: {limits.maxCore} core and {limits.maxHumanities}{' '}
-        humanities. In the schedule now: {inSchedule.total} ({inSchedule.core} core, {inSchedule.humanities} humanities).
-      </p>
+      <dl className="details">
+        <div className="wide">
+          <dt>Eligibility</dt>
+          <dd>
+            <span className={`badge ${eligibility.eligible ? 'badge-success' : 'badge-danger'}`}>
+              {eligibility.eligible ? 'Eligible' : 'Not eligible'}
+            </span>
+            <span className="muted">{eligibility.reason}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Limit with the project</dt>
+          <dd>
+            {limits.maxCourses} courses
+            <span className="muted">
+              {limits.maxCore} core · {limits.maxHumanities} humanities
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>In the schedule now</dt>
+          <dd>
+            {inSchedule.total} course{inSchedule.total === 1 ? '' : 's'}
+            <span className="muted">
+              {inSchedule.core} core · {inSchedule.humanities} humanities
+            </span>
+          </dd>
+        </div>
+      </dl>
 
       {!data.canAddProject && data.blockedReason && eligibility.eligible && (
-        <div className="alert alert-info">{data.blockedReason}</div>
+        <div className="alert alert-info" style={{ marginTop: 'var(--space-4)' }}>{data.blockedReason}</div>
       )}
 
       {data.canAddProject && (
         <>
+          <h3 className="section-title">{bachelorProject.included ? 'Change the project' : 'Add the project'}</h3>
           <div className="grid-3">
             <FormInput
               label="Project season"
@@ -191,7 +211,7 @@ export default function BachelorProjectCard({ studentId, onChanged }) {
 
       {data.requests.length > 0 && (
         <>
-          <h3 style={{ margin: '1.5rem 0 0.5rem' }}>Bachelor-project course requests</h3>
+          <h3 className="section-title">Bachelor-project course requests</h3>
           <ul className="list">
             {data.requests.map((r) => (
               <li key={r._id} className="list-item">

@@ -7,14 +7,27 @@
 // in the exact centre of the screen, bell + you + log out on the right.
 // A red pill slides under the active link. On smaller screens the links move
 // to a second row (still centred) that scrolls sideways on phones.
+// Look 'desk' (config/look.js): the same bar becomes a dark sidebar on the left, with the
+// links listed under their group headings (the `group` of each route in routes.jsx).
 
-import { useLayoutEffect, useRef } from 'react';
+import { Fragment, useLayoutEffect, useRef } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { navLinksFor } from '../routes';
 import NotificationBell from './NotificationBell';
 import Icon from './Icons';
 import BrandLogo from './BrandLogo';
+import { LOOK } from '../config/look';
+
+const GROUP_ORDER = ['Overview', 'My studies', 'Payments', 'Students', 'Requests', 'Records', 'Setup'];
+
+// [[group, links], ...] in sidebar order; the other looks keep one plain list
+function groupLinks(links) {
+  if (LOOK !== 'desk') return [['', links]];
+  const rank = (g) => (GROUP_ORDER.includes(g) ? GROUP_ORDER.indexOf(g) : GROUP_ORDER.length);
+  const groups = [...new Set(links.map((l) => l.group ?? 'More'))].sort((a, b) => rank(a) - rank(b));
+  return groups.map((g) => [g, links.filter((l) => (l.group ?? 'More') === g)]);
+}
 
 const initials = (name = '') =>
   name
@@ -77,11 +90,16 @@ export default function Navbar({ progressRef, scrolled = false }) {
         </Link>
 
         <nav className="navbar-links" aria-label="Main" ref={linksRef}>
-          <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />
-          {links.map((link) => (
-            <NavLink key={link.path} to={link.path}>
-              {link.nav}
-            </NavLink>
+          {LOOK !== 'desk' && <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />}
+          {groupLinks(links).map(([group, items]) => (
+            <Fragment key={group || 'all'}>
+              {group && <span className="nav-group">{group}</span>}
+              {items.map((link) => (
+                <NavLink key={link.path} to={link.path}>
+                  {link.nav}
+                </NavLink>
+              ))}
+            </Fragment>
           ))}
         </nav>
 

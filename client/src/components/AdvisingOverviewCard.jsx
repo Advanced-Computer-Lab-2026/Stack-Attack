@@ -56,7 +56,7 @@ export default function AdvisingOverviewCard({ studentId }) {
 
       {overview && (
         <>
-          <dl className="details">
+          <dl className="details details-2">
             <div>
               <dt>Advising reason</dt>
               <dd>{overview.advisingReason || '—'}</dd>
@@ -94,14 +94,18 @@ export default function AdvisingOverviewCard({ studentId }) {
             </div>
           </dl>
 
-          <h3 style={{ margin: '1.25rem 0 0.5rem' }}>Bachelor project</h3>
-          <p style={{ margin: '0 0 0.5rem' }}>
-            <span className={`badge ${project.eligible ? 'badge-success' : 'badge-danger'}`}>
-              {project.eligible ? 'Eligible' : 'Not eligible'}
-            </span>{' '}
-            {project.reason}
-          </p>
-          <dl className="details">
+          <div className="card-section">
+          <h3>Bachelor project</h3>
+          <dl className="details details-2">
+            <div className="full">
+              <dt>Eligibility</dt>
+              <dd>
+                <span className={`badge ${project.eligible ? 'badge-success' : 'badge-danger'}`}>
+                  {project.eligible ? 'Eligible' : 'Not eligible'}
+                </span>
+                <span className="muted">{project.reason}</span>
+              </dd>
+            </div>
             <div>
               <dt>English courses (incl. RPW)</dt>
               <dd>{project.englishComplete ? 'Complete' : `Missing ${courseList(project.missingEnglish)}`}</dd>
@@ -110,11 +114,12 @@ export default function AdvisingOverviewCard({ studentId }) {
               <dt>Failed semester 1-6 courses</dt>
               <dd>{project.failedCourses.length ? courseList(project.failedCourses) : 'None'}</dd>
             </div>
-            <div>
+            <div className="wide">
               <dt>Other semester 1-6 courses left</dt>
               <dd>{project.notTakenCourses.length ? courseList(project.notTakenCourses) : 'None'}</dd>
             </div>
           </dl>
+          </div>
         </>
       )}
     </div>

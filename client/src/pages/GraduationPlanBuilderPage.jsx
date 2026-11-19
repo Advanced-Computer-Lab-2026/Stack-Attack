@@ -9,7 +9,7 @@
 // returns the problems, which are listed above the plan.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import Table from '../components/Table';
 import FormInput from '../components/FormInput';
 import Button from '../components/Button';
@@ -18,6 +18,7 @@ import {
   getPlanningInfo, getPlan, createPlan, updatePlan, deletePlan, submitPlan, requestExitExam, getPlanIssues,
 } from '../services/graduationApi';
 import { statusBadgeClass } from '../constants';
+import BackLink from '../components/BackLink';
 
 const termKey = (t) => `${t.season} ${t.academicYear}`;
 
@@ -99,6 +100,7 @@ export default function GraduationPlanBuilderPage() {
 
   return (
     <>
+      <BackLink to="/graduation">Back to graduation plans</BackLink>
       <div className="page-header">
         <div>
           <h1>Graduation plan{info ? `: ${info.student.fullName}` : ''}</h1>
@@ -107,9 +109,6 @@ export default function GraduationPlanBuilderPage() {
               {info.student.studentId} · {info.student.major} · semester {info.student.currentSemester} · {info.student.academicStanding}
             </p>
           )}
-        </div>
-        <div className="actions">
-          <Link to="/graduation" className="btn btn-secondary">Back to graduation plans</Link>
         </div>
       </div>
 

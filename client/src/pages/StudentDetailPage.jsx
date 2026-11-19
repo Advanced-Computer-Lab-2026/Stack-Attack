@@ -7,10 +7,9 @@
 // draft here too, with the student's preferences shown below it.
 
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
-import Icon from '../components/Icons';
 import StudentScheduleCard from '../components/StudentScheduleCard';
 import AdvisingDraftCard from '../components/AdvisingDraftCard';
 import AdvisingOverviewCard from '../components/AdvisingOverviewCard';
@@ -18,6 +17,7 @@ import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import { getErrorMessage } from '../services/api';
 import { getStudent, setAccountActive } from '../services/studentApi';
 import { capitalize, formatDate, statusBadgeClass } from '../constants';
+import BackLink from '../components/BackLink';
 
 export default function StudentDetailPage() {
   const { id } = useParams();
@@ -74,10 +74,7 @@ export default function StudentDetailPage() {
 
   return (
     <>
-      <Link to="/students" className="back-link">
-        <Icon name="back" />
-        Back to students
-      </Link>
+      <BackLink to="/students">Back to students</BackLink>
 
       <div className="page-header">
         <div>

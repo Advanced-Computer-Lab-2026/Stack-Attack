@@ -14,6 +14,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
+import FilterBar from '../components/FilterBar';
 import { getErrorMessage } from '../services/api';
 import { listRemovalRequests, getRemovalRequest, decideRemovalRequest } from '../services/removalApi';
 import { statusBadgeClass } from '../constants';
@@ -22,11 +23,10 @@ const NO_FILTERS = { search: '', status: '', advisor: '', from: '', to: '' };
 const statusBadge = (status) => <span className={`badge ${statusBadgeClass(status)}`}>{status}</span>;
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
-const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 
 const columns = [
-  { key: 'submittedAt', header: 'Submitted', render: (r) => formatDate(r.submittedAt) },
-  { key: 'studentId', header: 'Student ID', render: (r) => r.student?.studentId ?? '—' },
+  { key: 'submittedAt', header: 'Submitted', nowrap: true, render: (r) => formatDate(r.submittedAt) },
+  { key: 'studentId', header: 'Student ID', nowrap: true, render: (r) => r.student?.studentId ?? '—' },
   { key: 'student', header: 'Student', render: (r) => r.student?.fullName ?? '—' },
   { key: 'course', header: 'Course', render: (r) => (r.course ? `${r.course.code} ${r.course.name}` : '—') },
   { key: 'reasonType', header: 'Reason' },
@@ -106,7 +106,7 @@ function RequestDetails({ id, onDecided, onClose }) {
         <div><dt>Requested by</dt><dd>{request.advisor?.fullName ?? '—'}</dd></div>
       </dl>
 
-      <h3 style={sectionHeading}>Course and reason</h3>
+      <h3 className="section-title">Course and reason</h3>
       <dl className="details">
         <div>
           <dt>Course</dt>
@@ -126,7 +126,7 @@ function RequestDetails({ id, onDecided, onClose }) {
         <span className="muted">Advisor’s explanation:</span> {request.reason}
       </p>
 
-      <h3 style={sectionHeading}>Student</h3>
+      <h3 className="section-title">Student</h3>
       <dl className="details">
         <div><dt>Major</dt><dd>{student?.major ?? '—'}</dd></div>
         <div><dt>Semester</dt><dd>{student?.currentSemester ?? '—'}</dd></div>
@@ -141,7 +141,7 @@ function RequestDetails({ id, onDecided, onClose }) {
 
       {facts?.courseAttempts?.length > 0 && (
         <>
-          <h3 style={sectionHeading}>Attempts at this course</h3>
+          <h3 className="section-title">Attempts at this course</h3>
           <div style={{ overflowX: 'auto' }}>
             <table className="table">
               <thead>
@@ -163,7 +163,7 @@ function RequestDetails({ id, onDecided, onClose }) {
         </>
       )}
 
-      <h3 style={sectionHeading}>Advising schedule</h3>
+      <h3 className="section-title">Advising schedule</h3>
       <p>
         {schedule
           ? `${schedule.status} · ${schedule.courseInSchedule ? `the course is in it with ${schedule.slotsAssigned} slot${schedule.slotsAssigned === 1 ? '' : 's'}` : 'the course is not in it'}`
@@ -182,7 +182,7 @@ function RequestDetails({ id, onDecided, onClose }) {
       {/* Req 69 */}
       {request.status === 'Pending' && (
         <>
-          <h3 style={sectionHeading}>Decision</h3>
+          <h3 className="section-title">Decision</h3>
           {error && <div className="alert alert-error">{error}</div>}
           <FormInput
             label="Response note"
@@ -244,7 +244,7 @@ export default function MandatoryRemovalsPage() {
     };
   }, [filters, reloadKey]);
 
-  const handleChange = (e) => setFilters((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const hasFilters = Object.values(filters).some(Boolean);
 
   const handleDecided = (result) => {
@@ -267,47 +267,23 @@ export default function MandatoryRemovalsPage() {
       {error && <div className="alert alert-error">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
 
+      {/* Req 66 (search), Req 67 (filters) */}
       <div className="card">
-        {/* Req 66 */}
-        <FormInput
-          label="Search"
-          name="search"
-          value={filters.search}
-          onChange={handleChange}
-          maxLength={100}
-          placeholder="Student ID, course code, Advisor name or GUC email"
-          hint="Part of it is enough, e.g. 54-18 or CSEN 1"
+        <FilterBar
+          search={{ value: filters.search, onChange: (v) => setFilter('search', v), placeholder: 'Student ID, course code, Advisor name or GUC email' }}
+          filters={[
+            { key: 'status', label: 'Status', options: (options?.statuses ?? []).map((s) => ({ value: s, label: s })) },
+            { key: 'advisor', label: 'Advisor', options: (options?.advisors ?? []).map((a) => ({ value: a._id, label: a.fullName })) },
+            { key: 'from', label: 'Submitted from', type: 'date', max: filters.to || undefined },
+            { key: 'to', label: 'Submitted to', type: 'date', min: filters.from || undefined },
+          ]}
+          values={filters}
+          onChange={setFilter}
+          onClear={() => setFilters((f) => ({ ...NO_FILTERS, search: f.search }))}
+          count={requests.length}
+          noun="request"
+          loading={loading}
         />
-        {/* Req 67 */}
-        <div className="grid-3">
-          <FormInput
-            label="Advisor"
-            as="select"
-            name="advisor"
-            value={filters.advisor}
-            onChange={handleChange}
-            placeholder="All advisors"
-            options={(options?.advisors ?? []).map((a) => ({ value: a._id, label: a.fullName }))}
-          />
-          <FormInput
-            label="Status"
-            as="select"
-            name="status"
-            value={filters.status}
-            onChange={handleChange}
-            placeholder="All statuses"
-            options={(options?.statuses ?? []).map((s) => ({ value: s, label: s }))}
-          />
-          <div />
-          <FormInput label="Submitted from" type="date" name="from" value={filters.from} onChange={handleChange} max={filters.to || undefined} />
-          <FormInput label="Submitted to" type="date" name="to" value={filters.to} onChange={handleChange} min={filters.from || undefined} />
-        </div>
-        <div className="row">
-          <Button variant="secondary" size="sm" disabled={!hasFilters} onClick={() => setFilters(NO_FILTERS)}>
-            Clear filters
-          </Button>
-          <span className="muted">{loading ? 'Loading…' : `${requests.length} request${requests.length === 1 ? '' : 's'}`}</span>
-        </div>
       </div>
 
       {/* Req 68, 69 */}

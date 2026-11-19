@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import Button from './Button';
 import FormInput from './FormInput';
 import Table from './Table';
+import FilterBar from './FilterBar';
 import { getErrorMessage } from '../services/api';
 import { listPlans, getPlan, decidePlan, getPlanIssues } from '../services/graduationApi';
 import { statusBadgeClass } from '../constants';
@@ -19,7 +20,6 @@ const NO_FILTERS = { search: '', status: '', advisor: '', from: '', to: '' };
 const statusBadge = (status) => <span className={`badge ${statusBadgeClass(status)}`}>{status}</span>;
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
-const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 
 // a returned plan is the advisor's private draft again; show it as "Rejected" like the list does
 const shownStatus = (plan) => (plan.status === 'Draft' ? 'Rejected' : plan.status);
@@ -51,7 +51,7 @@ function DecisionForm({ plan, onDecided }) {
 
   return (
     <>
-      <h3 style={sectionHeading}>Decision</h3>
+      <h3 className="section-title">Decision</h3>
       <p className="muted small" style={{ marginTop: 0 }}>
         Accepting confirms the student can finish their remaining courses within one year. Rejecting sends the plan
         back to the advisor as a private draft to fix and resubmit.
@@ -147,7 +147,7 @@ function PlanDetails({ id, canDecide, onClose, onDecided }) {
 
       {plan.terms.map((term) => (
         <div key={`${term.season} ${term.academicYear}`}>
-          <h3 style={sectionHeading}>
+          <h3 className="section-title">
             {term.season} {term.academicYear} <span className="muted small">· {term.totalHours} credit hours</span>
           </h3>
           <Table
@@ -164,7 +164,7 @@ function PlanDetails({ id, canDecide, onClose, onDecided }) {
 
       {history.length > 0 && (
         <>
-          <h3 style={sectionHeading}>Decisions</h3>
+          <h3 className="section-title">Decisions</h3>
           <ul className="list">
             {history.map((d) => (
               <li key={`${d.at}-${d.decision}`} className="list-item">
@@ -225,7 +225,7 @@ export default function GraduationPlanReview({ isCoordinator = false }) {
     };
   }, [filters, reloadKey]);
 
-  const handleChange = (e) => setFilters((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const hasFilters = Object.values(filters).some(Boolean);
 
   const columns = [
@@ -250,50 +250,27 @@ export default function GraduationPlanReview({ isCoordinator = false }) {
           <span className="badge badge-primary">{plans.length}</span>
         </div>
 
-        <div className="toolbar">
-          {/* Req 112 */}
-          {isCoordinator && (
-            <FormInput
-              label="Search"
-              name="search"
-              className="grow"
-              value={filters.search}
-              onChange={handleChange}
-              maxLength={100}
-              placeholder="Student ID, advisor name or GUC email"
-            />
-          )}
-          {/* Req 111 */}
-          <FormInput
-            label="Status"
-            as="select"
-            name="status"
-            value={filters.status}
-            onChange={handleChange}
-            placeholder="All statuses"
-            options={(options?.statuses ?? []).map((s) => ({ value: s, label: s }))}
-          />
-          {isCoordinator && (
-            <>
-              <FormInput
-                label="Advisor"
-                as="select"
-                name="advisor"
-                value={filters.advisor}
-                onChange={handleChange}
-                placeholder="All advisors"
-                options={(options?.advisors ?? []).map((a) => ({ value: a._id, label: a.fullName }))}
-              />
-              <FormInput label="Submitted from" type="date" name="from" value={filters.from} onChange={handleChange} max={filters.to || undefined} />
-              <FormInput label="Submitted to" type="date" name="to" value={filters.to} onChange={handleChange} min={filters.from || undefined} />
-            </>
-          )}
-        </div>
-        {hasFilters && (
-          <Button variant="secondary" size="sm" onClick={() => setFilters(NO_FILTERS)}>
-            Clear search and filters
-          </Button>
-        )}
+        {/* Req 112 (search, Coordinator), Req 111 (filters) */}
+        <FilterBar
+          search={isCoordinator ? { value: filters.search, onChange: (v) => setFilter('search', v), placeholder: 'Student ID, advisor name or GUC email' } : undefined}
+          filters={[
+            { key: 'status', label: 'Status', options: (options?.statuses ?? []).map((s) => ({ value: s, label: s })) },
+            ...(isCoordinator
+              ? [
+                  { key: 'advisor', label: 'Advisor', options: (options?.advisors ?? []).map((a) => ({ value: a._id, label: a.fullName })) },
+                  { key: 'from', label: 'Submitted from', type: 'date', max: filters.to || undefined },
+                  { key: 'to', label: 'Submitted to', type: 'date', min: filters.from || undefined },
+                ]
+              : []),
+          ]}
+          values={filters}
+          onChange={setFilter}
+          onClear={() => setFilters((f) => ({ ...NO_FILTERS, search: f.search }))}
+          count={plans.length}
+          noun="plan"
+          loading={loading}
+        />
+        <div style={{ height: 'var(--space-4)' }} />
 
         <Table
           columns={columns}

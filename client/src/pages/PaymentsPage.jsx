@@ -2,16 +2,15 @@
 // Owner: Member 7 — Requests, Payments & Graduation
 
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Button from '../components/Button';
+
 import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import { getMyWallet } from '../services/paymentApi';
+import BackLink from '../components/BackLink';
 
 const formatEgp = (amount) => `${Number(amount ?? 0).toLocaleString()} EGP`;
 
 export default function PaymentsPage() {
-  const navigate = useNavigate();
   const [wallet, setWallet] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -71,15 +70,11 @@ export default function PaymentsPage() {
 
   return (
     <>
+      <BackLink to="/my-schedule">Back to my schedule</BackLink>
       <div className="page-header">
         <div>
           <h1>Wallet</h1>
           <p className="subtitle">Your current balance and transaction history.</p>
-        </div>
-        <div className="actions">
-          <Button variant="secondary" onClick={() => navigate('/my-schedule')}>
-            Back to my schedule
-          </Button>
         </div>
       </div>
 

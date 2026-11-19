@@ -129,7 +129,7 @@ export default function SlotAssignmentCard({ studentId, reloadKey, onChanged }) 
         <h2>Slots</h2>
         {view && !editable && <span className="badge">Read only — the schedule is “{view.draft.status}”</span>}
       </div>
-      <p className="muted small" style={{ marginTop: 0 }}>
+      <p className="card-intro">
         Choose a course, then assign one group of each type. All weekly sessions of a group are assigned together.
       </p>
 
@@ -159,7 +159,7 @@ export default function SlotAssignmentCard({ studentId, reloadKey, onChanged }) 
 
           {view && (
             <div aria-live="polite">
-              <h3 style={{ margin: '1rem 0 0.5rem' }}>
+              <h3 className="section-title">
                 {view.course.code} · {view.course.name}
               </h3>
 
@@ -180,7 +180,7 @@ export default function SlotAssignmentCard({ studentId, reloadKey, onChanged }) 
                 const held = groups.find((g) => g.assignedToStudent);
                 return (
                   <div key={type}>
-                    <h4 style={{ margin: '1.25rem 0 0.5rem' }}>{capitalize(type)} groups</h4>
+                    <h4 className="subsection-title">{capitalize(type)} groups</h4>
                     <ul className="list">
                       {groups.map((g) => (
                         <li key={g.groupNumber} className="list-item">
