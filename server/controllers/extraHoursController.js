@@ -52,6 +52,7 @@ import {
   SETTLEMENT_OPTIONS,
   SETTLEMENT_STATUSES,
   TERM_SEASONS,
+  isEditableSchedule,
 } from '../utils/constants.js';
 
 const termName = (term) => `${term.season} ${term.academicYear}`;
@@ -121,8 +122,12 @@ async function syncWorkflow(student, settledAs = null) {
       return setWorkflowStatus(student, 'Awaiting Payment Choice', 'Student must pay or defer the extra hours');
     }
   }
-  if (settledAs) return setWorkflowStatus(student, settledAs);
-  if (EXTRA_HOURS_WORKFLOW.includes(student.workflowStatus)) return setWorkflowStatus(student, 'Draft');
+  // Req 82: while a processed schedule is reopened, "back to editing" means 'Reopened', not 'Draft'
+  const editing = (await Schedule.exists({ student: student._id, term: term._id, kind: 'advising', status: 'Reopened' }))
+    ? 'Reopened'
+    : 'Draft';
+  if (settledAs) return setWorkflowStatus(student, settledAs === 'Draft' ? editing : settledAs);
+  if (EXTRA_HOURS_WORKFLOW.includes(student.workflowStatus)) return setWorkflowStatus(student, editing);
 }
 
 // ---------- Req 59: advising overview ----------
@@ -590,7 +595,7 @@ export const getBachelorProject = async (req, res) => {
   let blockedReason = null;
   if (!bachelor.eligible) blockedReason = `Not eligible: ${bachelor.reason}`;
   else if (!schedule) blockedReason = 'Create the advising draft first';
-  else if (schedule.status !== 'Draft') blockedReason = `The schedule is "${schedule.status}", so it can no longer be changed`;
+  else if (!isEditableSchedule(schedule)) blockedReason = `The schedule is "${schedule.status}", so it can no longer be changed`;
 
   let coursesBlockedReason = blockedReason;
   if (!coursesBlockedReason) {
@@ -605,7 +610,7 @@ export const getBachelorProject = async (req, res) => {
   res.json({
     term: { _id: term._id, name: termName(term), season: term.season },
     eligibility: bachelor,
-    draft: schedule ? { _id: schedule._id, status: schedule.status, editable: schedule.status === 'Draft' } : null,
+    draft: schedule ? { _id: schedule._id, status: schedule.status, editable: isEditableSchedule(schedule) } : null,
     bachelorProject: {
       included: Boolean(schedule?.bachelorProject?.included),
       season: schedule?.bachelorProject?.season ?? null,
@@ -654,7 +659,7 @@ export const saveBachelorProject = async (req, res) => {
   ]);
   if (!bachelor.eligible) throw new AppError(`Not eligible for the bachelor project: ${bachelor.reason}`, 400);
   if (schedule instanceof Error) throw schedule;
-  if (schedule.status !== 'Draft') {
+  if (!isEditableSchedule(schedule)) {
     throw new AppError(`The schedule is "${schedule.status}", so it can no longer be changed`, 409);
   }
 
@@ -733,12 +738,12 @@ export const saveBachelorProject = async (req, res) => {
       request = null;
       if (requestDoc) [request] = await ExtraHoursRequest.create([requestDoc], { session });
       const updated = await Schedule.updateOne(
-        { _id: schedule._id, status: 'Draft' },
+        { _id: schedule._id, status: schedule.status }, // still the Draft / Reopened status it was loaded with
         { $set: { bachelorProject: { included: true, season } } },
         { session }
       );
       if (updated.matchedCount === 0) {
-        throw new AppError('The schedule was changed by someone else and is no longer a draft. Reload the page', 409);
+        throw new AppError('The schedule was changed by someone else and can no longer be edited. Reload the page', 409);
       }
     });
   } catch (err) {
@@ -797,7 +802,7 @@ export const removeBachelorProject = async (req, res) => {
   const student = req.targetStudent;
   const term = await getCurrentTerm();
   const schedule = await loadBachelorDraft(student, term);
-  if (schedule.status !== 'Draft') {
+  if (!isEditableSchedule(schedule)) {
     throw new AppError(`The schedule is "${schedule.status}", so it can no longer be changed`, 409);
   }
   if (!schedule.bachelorProject?.included) throw new AppError('The bachelor project is not in this schedule', 404);

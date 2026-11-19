@@ -78,3 +78,7 @@ export const markReadyForReview = (studentId) =>
 // Req 81: process (finalize) the schedule. returns { draft, hours, student }
 export const processSchedule = (studentId) =>
   api.post(`/advising/students/${studentId}/draft/process`).then((r) => r.data);
+
+// Req 82: reopen a processed schedule so it can be changed again (reason required). returns { draft, hours, student }
+export const reopenSchedule = (studentId, reason) =>
+  api.post(`/advising/students/${studentId}/draft/reopen`, { reason }).then((r) => r.data);

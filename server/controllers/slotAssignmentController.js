@@ -16,7 +16,7 @@
 //   schedule.courses  the chosen courses (Req 63, 71), each with its offering
 //   schedule.entries  the assigned slots: { offering, course, slotId }
 // Slots can only be assigned for a course that is already in the draft, and only while the draft is
-// still 'Draft' (the same rule as Req 63, 71, 72).
+// still 'Draft', or 'Reopened' after Req 82 (the same rule as Req 63, 71, 72).
 //
 // GROUPS. A lecture, tutorial or lab GROUP can meet more than once a week (a 4-hour tutorial is two
 // sessions). Each session is its own slot, and the sessions of one group share type + groupNumber.
@@ -36,7 +36,7 @@ import Offering from '../models/Offering.js';
 import Course from '../models/Course.js';
 import { slotsClash } from '../models/Slot.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { SLOT_TYPES } from '../utils/constants.js';
+import { SLOT_TYPES, EDITABLE_SCHEDULE_STATUSES, isEditableSchedule } from '../utils/constants.js';
 import { takeSeat, releaseSeat } from '../utils/seats.js';
 
 // "2 hours = 1 lecture or 1 tutorial or 1 lab" (curriculum sheet), the same rule Req 79 uses
@@ -94,9 +94,9 @@ async function loadContext(req) {
   return { student, term, schedule, course, offering };
 }
 
-// Same rule as Req 63, 71, 72: only a draft in status 'Draft' can be changed
+// Same rule as Req 63, 71, 72: only a schedule in 'Draft' (or 'Reopened', Req 82) can be changed
 function assertEditable(schedule) {
-  if (schedule.status !== 'Draft') {
+  if (!isEditableSchedule(schedule)) {
     throw new AppError(`The schedule is "${schedule.status}", so its slots can no longer be changed`, 409);
   }
 }
@@ -148,7 +148,7 @@ async function progress(course, offering, schedule) {
   return result;
 }
 
-const draftInfo = (schedule) => ({ _id: schedule._id, status: schedule.status, editable: schedule.status === 'Draft' });
+const draftInfo = (schedule) => ({ _id: schedule._id, status: schedule.status, editable: isEditableSchedule(schedule) });
 const courseInfo = (course) => ({ _id: course._id, code: course.code, name: course.name });
 
 // ---------- seats and the schedule write ----------
@@ -269,7 +269,7 @@ export const assignSlots = async (req, res) => {
   const taken = await takeSeats(offering, newSlots);
   try {
     const updated = await Schedule.findOneAndUpdate(
-      { _id: schedule._id, status: 'Draft', ...versionLock(schedule) },
+      { _id: schedule._id, status: { $in: EDITABLE_SCHEDULE_STATUSES }, ...versionLock(schedule) },
       { $push: { entries: { $each: newSlots.map((s) => toEntry(offering, course, s)) } }, $inc: { __v: 1 } },
       { new: true }
     );
@@ -327,7 +327,7 @@ export const changeSlot = async (req, res) => {
   try {
     // ONE update swaps the old group's entries for the new group's, so the schedule is never half-changed
     const updated = await Schedule.findOneAndUpdate(
-      { _id: schedule._id, status: 'Draft', ...versionLock(schedule) },
+      { _id: schedule._id, status: { $in: EDITABLE_SCHEDULE_STATUSES }, ...versionLock(schedule) },
       [
         {
           $set: {
@@ -392,7 +392,7 @@ export const removeSlot = async (req, res) => {
   const before = await Schedule.findOneAndUpdate(
     {
       _id: schedule._id,
-      status: 'Draft',
+      status: { $in: EDITABLE_SCHEDULE_STATUSES },
       entries: { $elemMatch: { course: course._id, slotId: { $in: removeIds } } },
     },
     { $pull: { entries: { course: course._id, slotId: { $in: removeIds } } }, $inc: { __v: 1 } },

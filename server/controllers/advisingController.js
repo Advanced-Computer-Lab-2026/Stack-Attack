@@ -14,6 +14,7 @@
 // Req 79  all validation issues in the schedule
 // Req 80  mark a complete and valid schedule as Ready for Student Review
 // Req 81  process a valid schedule (blocked by pending requests or unresolved approvals / payments)
+// Req 82  (Member 1) reopen a processed schedule with a reason, so it can be edited again
 
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -39,6 +40,7 @@ import {
   standardAllowance,
   ACTIVITY_ACTIONS,
   NOTIFICATION_TYPES,
+  isEditableSchedule,
 } from '../utils/constants.js';
 import { cleanPreferenceItems } from '../utils/preferenceValidation.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
@@ -322,6 +324,8 @@ function draftResponse(schedule) {
     mandatoryReviewedAt: schedule.mandatoryReviewedAt ?? null, // Req 63: set once the mandatory step is saved
     readyForReviewAt: schedule.readyForReviewAt ?? null, // Req 80
     processedAt: schedule.processedAt ?? null, // Req 81
+    reopenedAt: schedule.reopenedAt ?? null, // Req 82
+    reopenReason: schedule.reopenReason || null, // Req 82
     createdAt: schedule.createdAt,
     updatedAt: schedule.updatedAt,
   };
@@ -485,7 +489,7 @@ async function mandatoryResponse(student, term, schedule) {
   return {
     term: termInfo(term),
     draft: draftResponse(schedule),
-    editable: schedule.status === 'Draft',
+    editable: isEditableSchedule(schedule),
     items: candidates.map((c) => ({ ...c, selected: chosen.has(String(c.courseId)) })),
     hours: await hoursSummary(student, term, schedule), // Req 73
   };
@@ -509,7 +513,7 @@ export const saveMandatorySelection = async (req, res) => {
   const term = await getCurrentTerm();
   const schedule = await loadDraft(student, term);
 
-  if (schedule.status !== 'Draft') {
+  if (!isEditableSchedule(schedule)) {
     throw new AppError(`The schedule is "${schedule.status}", so its courses can no longer be changed`, 409);
   }
 
@@ -659,7 +663,7 @@ async function otherCoursesResponse(student, term, schedule) {
   return {
     term: termInfo(term),
     draft: draftResponse(schedule),
-    editable: schedule.status === 'Draft',
+    editable: isEditableSchedule(schedule),
     mandatoryDone: Boolean(schedule.mandatoryReviewedAt),
     added,
     eligible: eligible.filter((c) => !c.inDraft),
@@ -668,7 +672,7 @@ async function otherCoursesResponse(student, term, schedule) {
 }
 
 function assertEditable(schedule) {
-  if (schedule.status !== 'Draft') {
+  if (!isEditableSchedule(schedule)) {
     throw new AppError(`The schedule is "${schedule.status}", so its courses can no longer be changed`, 409);
   }
 }
@@ -755,7 +759,7 @@ export const removeOtherCourse = async (req, res) => {
 // ---------- Req 74: save an incomplete schedule as a draft ----------
 // Every change above is already stored, so the draft can always be left and opened again
 // later (by the same advisor, another advisor or a coordinator) to continue editing.
-// This is the explicit "Save draft" action: it keeps the schedule in 'Draft', records the
+// This is the explicit "Save draft" action: it keeps the schedule in 'Draft' (or 'Reopened'), records the
 // save time (updatedAt, shown as "Last saved") and confirms it on the page.
 
 // POST /api/advising/students/:studentId/draft/save
@@ -764,7 +768,7 @@ export const saveDraft = async (req, res) => {
   const term = await getCurrentTerm();
   const schedule = await loadDraft(student, term);
 
-  if (schedule.status !== 'Draft') {
+  if (!isEditableSchedule(schedule)) {
     throw new AppError(`The schedule is "${schedule.status}", so it can no longer be saved as a draft`, 409);
   }
 
@@ -990,6 +994,8 @@ export const getNextSteps = async (req, res) => {
     processedAt: schedule.processedAt ?? null,
     ready: { allowed: ready.length === 0, blockers: ready },
     process: { allowed: process.length === 0, blockers: process },
+    // Req 82: only a processed schedule can be reopened
+    reopen: { allowed: schedule.status === 'Processed', reopenedAt: schedule.reopenedAt ?? null, reason: schedule.reopenReason || null },
   });
 };
 
@@ -1047,6 +1053,52 @@ export const processSchedule = async (req, res) => {
   });
 
   res.json({ draft: draftResponse(schedule), hours: await hoursSummary(student, term, schedule), student: studentStatus(student) });
+};
+
+// ---------- Req 82 (Member 1): reopen a processed schedule ----------
+// Processed --82--> Reopened --(edit, Req 63-79)--> Ready for Student Review (80) --> Processed (81)
+// A reason is required; it is kept on the schedule and in the activity history (Req 123-126),
+// and the student is told. The courses, slots and seats stay as they were until the
+// advisor changes them.
+
+const REOPEN_REASON_MAX = 500;
+
+// POST /api/advising/students/:studentId/draft/reopen   body: { reason }
+export const reopenSchedule = async (req, res) => {
+  const student = req.targetStudent;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!reason) throw new AppError('Write why the schedule is being reopened', 400);
+  if (reason.length > REOPEN_REASON_MAX) throw new AppError(`The reason can be at most ${REOPEN_REASON_MAX} characters`, 400);
+
+  const term = await getCurrentTerm();
+  const schedule = await loadDraft(student, term);
+
+  // Only from Processed, and only once even if two people click at the same time
+  const reopened = await Schedule.findOneAndUpdate(
+    { _id: schedule._id, status: 'Processed' },
+    { $set: { status: 'Reopened', reopenedAt: new Date(), reopenReason: reason } },
+    { new: true }
+  );
+  if (!reopened) {
+    throw new AppError(`Only a processed schedule can be reopened. This one is "${schedule.status}".`, 409);
+  }
+
+  await setWorkflowStatus(student, 'Reopened', 'Advisor is changing the processed schedule');
+  await logActivity(req.user, ACTIVITY_ACTIONS.SCHEDULE_REOPENED, {
+    student,
+    term: reopened.term,
+    reason,
+    details: `${termName(term)} schedule reopened`,
+  });
+  await notify(student._id, {
+    title: 'Schedule reopened',
+    message: `Your ${termName(term)} schedule was reopened for changes. Reason: ${reason}`,
+    type: NOTIFICATION_TYPES.SCHEDULE,
+    link: '/my-schedule',
+  });
+
+  const draft = await loadDraft(student, term);
+  res.json({ draft: draftResponse(draft), hours: await hoursSummary(student, term, draft), student: studentStatus(student) });
 };
 
 // Req 64: the removal requests (requestController.js) use the same mandatory list as Req 63

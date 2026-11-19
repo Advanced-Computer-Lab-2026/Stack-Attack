@@ -25,6 +25,7 @@
 //   Req 80-81  GET    /api/advising/students/:studentId/draft/next-steps          can 80 / 81 happen now, and what blocks them
 //   Req 80     POST   /api/advising/students/:studentId/draft/ready               mark Ready for Student Review
 //   Req 81     POST   /api/advising/students/:studentId/draft/process             process (finalize) the schedule
+//   Req 82     POST   /api/advising/students/:studentId/draft/reopen              reopen a processed schedule (body: reason)
 
 import { Router } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
@@ -50,6 +51,7 @@ import {
   getNextSteps,
   markReadyForReview,
   processSchedule,
+  reopenSchedule,
 } from '../controllers/advisingController.js';
 
 const router = Router();
@@ -105,5 +107,7 @@ router.get('/students/:studentId/draft/validation', ...staffForStudent, asyncHan
 router.get('/students/:studentId/draft/next-steps', ...staffForStudent, asyncHandler(getNextSteps));
 router.post('/students/:studentId/draft/ready', ...staffForStudent, asyncHandler(markReadyForReview));
 router.post('/students/:studentId/draft/process', ...staffForStudent, asyncHandler(processSchedule));
+// Req 82: an advisor or coordinator reopens a processed schedule, with a reason
+router.post('/students/:studentId/draft/reopen', ...staffForStudent, asyncHandler(reopenSchedule));
 
 export default router;
