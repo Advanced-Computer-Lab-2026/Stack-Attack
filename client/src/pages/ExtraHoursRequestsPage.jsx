@@ -4,7 +4,7 @@
 // Req 84: all requests with the student, requesting Advisor, courses and hours,
 //         eligibility checks, itemized cost, decision, settlement status and submission date
 // Req 85: search by student ID
-// Req 86: filter by requesting Advisor, decision, settlement option and settlement status
+// Req 86: filter by requesting Advisor, decision, settlement option and settlement status (FilterBar)
 // Req 95: the status and decision history of the selected request
 // Req 87: approve or reject a pending request with a response note. Approval only makes the
 //         request ready for the student to settle; it does not add the hours yet.
@@ -14,6 +14,7 @@ import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import ExtraHoursHistory from '../components/ExtraHoursHistory';
 import Table from '../components/Table';
+import FilterBar from '../components/FilterBar';
 import { getErrorMessage } from '../services/api';
 import {
   listExtraHoursRequests,
@@ -48,7 +49,6 @@ const columns = [
   { key: 'settlementStatus', header: 'Settlement status', render: (r) => r.settlementStatus ?? '—' },
 ];
 
-const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 
 // One request in full, with the decision form while it is pending (Req 84, 87)
 function RequestDetails({ request, onDecided, onClose }) {
@@ -98,7 +98,7 @@ function RequestDetails({ request, onDecided, onClose }) {
         <div><dt>Settlement status</dt><dd>{request.settlementStatus ?? '—'}</dd></div>
       </dl>
 
-      <h3 style={sectionHeading}>Eligibility checks (at submission)</h3>
+      <h3 className="section-title">Eligibility checks (at submission)</h3>
       <dl className="details">
         <div><dt>Allowed hours</dt><dd>{e.allowedHours ?? '—'}</dd></div>
         <div><dt>Hours before this request</dt><dd>{e.currentHours ?? '—'}</dd></div>
@@ -112,7 +112,7 @@ function RequestDetails({ request, onDecided, onClose }) {
         </div>
       </dl>
 
-      <h3 style={sectionHeading}>Itemized cost</h3>
+      <h3 className="section-title">Itemized cost</h3>
       <div style={{ overflowX: 'auto' }}>
         <table className="table">
           <thead>
@@ -145,7 +145,7 @@ function RequestDetails({ request, onDecided, onClose }) {
       </div>
 
       {/* Req 95 */}
-      <h3 style={sectionHeading}>Status and decision history</h3>
+      <h3 className="section-title">Status and decision history</h3>
       <ExtraHoursHistory history={request.history} />
 
       {request.decision !== 'Pending' && request.responseNote && (
@@ -158,7 +158,7 @@ function RequestDetails({ request, onDecided, onClose }) {
       {/* Req 87: approve or reject, only while pending */}
       {request.decision === 'Pending' && (
         <>
-          <h3 style={sectionHeading}>Decision</h3>
+          <h3 className="section-title">Decision</h3>
           {error && <div className="alert alert-error">{error}</div>}
           <FormInput
             label="Response note"
@@ -235,7 +235,7 @@ export default function ExtraHoursRequestsPage() {
     };
   }, [filters]);
 
-  const handleChange = (e) => setFilters((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const hasFilters = Object.values(filters).some(Boolean);
   const selected = requests.find((r) => r._id === selectedId) ?? null;
 
@@ -257,60 +257,21 @@ export default function ExtraHoursRequestsPage() {
       {success && <div className="alert alert-success">{success}</div>}
 
       <div className="card">
-        <FormInput
-          label="Search"
-          name="search"
-          value={filters.search}
-          onChange={handleChange}
-          placeholder="Student ID, e.g. 55-20417"
-          hint="Part of the ID is enough"
+        <FilterBar
+          search={{ value: filters.search, onChange: (v) => setFilter('search', v), placeholder: 'Student ID, e.g. 55-20417' }}
+          filters={[
+            { key: 'advisor', label: 'Requesting advisor', options: (options?.advisors ?? []).map((a) => ({ value: a._id, label: a.fullName })) },
+            { key: 'decision', label: 'Coordinator decision', options: asOptions(options?.decisions ?? []) },
+            { key: 'settlementOption', label: 'Settlement option', options: asOptions(options?.settlementOptions ?? []) },
+            { key: 'settlementStatus', label: 'Settlement status', options: asOptions(options?.settlementStatuses ?? []) },
+          ]}
+          values={filters}
+          onChange={setFilter}
+          onClear={() => setFilters((f) => ({ ...NO_FILTERS, search: f.search }))}
+          count={requests.length}
+          noun="request"
+          loading={loading}
         />
-        <div className="grid-3">
-          <FormInput
-            label="Requesting advisor"
-            as="select"
-            name="advisor"
-            value={filters.advisor}
-            onChange={handleChange}
-            placeholder="All advisors"
-            options={(options?.advisors ?? []).map((a) => ({ value: a._id, label: a.fullName }))}
-          />
-          <FormInput
-            label="Coordinator decision"
-            as="select"
-            name="decision"
-            value={filters.decision}
-            onChange={handleChange}
-            placeholder="All decisions"
-            options={asOptions(options?.decisions ?? [])}
-          />
-          <FormInput
-            label="Settlement option"
-            as="select"
-            name="settlementOption"
-            value={filters.settlementOption}
-            onChange={handleChange}
-            placeholder="All options"
-            options={asOptions(options?.settlementOptions ?? [])}
-          />
-          <FormInput
-            label="Settlement status"
-            as="select"
-            name="settlementStatus"
-            value={filters.settlementStatus}
-            onChange={handleChange}
-            placeholder="All statuses"
-            options={asOptions(options?.settlementStatuses ?? [])}
-          />
-        </div>
-        <div className="row">
-          <Button variant="secondary" size="sm" disabled={!hasFilters} onClick={() => setFilters(NO_FILTERS)}>
-            Clear filters
-          </Button>
-          <span className="muted">
-            {loading ? 'Loading…' : `${requests.length} request${requests.length === 1 ? '' : 's'}`}
-          </span>
-        </div>
       </div>
 
       {selected && (

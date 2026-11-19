@@ -6,12 +6,13 @@
 // The order of the list is the priority: the first row is the most important.
 
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import PreferenceList, { describePreference } from '../components/PreferenceList';
 import { getErrorMessage } from '../services/api';
 import { getMyPreferences, getPreferenceOptions, saveMyPreferences } from '../services/advisingApi';
+import BackLink from '../components/BackLink';
 
 const KIND_OPTIONS = [
   { value: 'preferredDay', label: 'Preferred day' },
@@ -37,7 +38,6 @@ function toServer(item, index) {
 }
 
 export default function PreferencesPage() {
-  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -173,6 +173,7 @@ export default function PreferencesPage() {
 
   return (
     <>
+      <BackLink to="/my-schedule">Back to my schedule</BackLink>
       <div className="page-header">
         <div>
           <h1>Scheduling preferences</h1>
@@ -181,11 +182,6 @@ export default function PreferencesPage() {
               {info.term.name} — advising deadline {new Date(info.advisingDeadline).toLocaleDateString()}
             </p>
           )}
-        </div>
-        <div className="actions">
-          <Button variant="secondary" onClick={() => navigate('/my-schedule')}>
-            Back to my schedule
-          </Button>
         </div>
       </div>
 

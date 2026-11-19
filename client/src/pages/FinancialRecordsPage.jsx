@@ -9,10 +9,11 @@
 // Req 127: export exactly the records on screen (same search and filters) as a CSV file
 
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
+import FilterBar from '../components/FilterBar';
 import { getErrorMessage } from '../services/api';
 import {
   listFinancialRecords,
@@ -21,6 +22,7 @@ import {
   downloadFinancialRecordsCsv,
 } from '../services/paymentApi';
 import { capitalize, termLabel, statusBadgeClass } from '../constants';
+import BackLink from '../components/BackLink';
 
 const NO_FILTERS = { search: '', status: '', settlementOption: '', from: '', to: '' };
 const statusBadge = (status) => <span className={`badge ${statusBadgeClass(status)}`}>{status}</span>;
@@ -29,7 +31,6 @@ const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '�
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
 const shortId = (id) => (id ? String(id).slice(-6).toUpperCase() : '—');
 const reference = (r) => r.transactionReference || r.deferredChargeReference || '—';
-const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 const onlyFilled = (filters) => Object.fromEntries(Object.entries(filters).filter(([, v]) => v.trim()));
 
 // Req 102: refund or cancel, with a required note and a confirmation step
@@ -55,7 +56,7 @@ function ReversalPanel({ record, onReversed }) {
 
   return (
     <>
-      <h3 style={sectionHeading}>{isRefund ? 'Refund' : 'Cancel deferred charge'}</h3>
+      <h3 className="section-title">{isRefund ? 'Refund' : 'Cancel deferred charge'}</h3>
       <p className="muted small" style={{ marginTop: 0 }}>
         {isRefund
           ? `${money(record.amount)} goes back to the student's wallet. A charge can only be refunded once.`
@@ -154,7 +155,7 @@ function RecordDetails({ id, onClose, onReversed }) {
         </div>
       )}
 
-      <h3 style={sectionHeading}>Student</h3>
+      <h3 className="section-title">Student</h3>
       <dl className="details">
         <div><dt>Student ID</dt><dd>{student?.studentId ?? '—'}</dd></div>
         <div><dt>Email</dt><dd>{student?.email ?? '—'}</dd></div>
@@ -164,7 +165,7 @@ function RecordDetails({ id, onClose, onReversed }) {
 
       {request && (
         <>
-          <h3 style={sectionHeading}>Extra-hours request {shortId(request._id)}</h3>
+          <h3 className="section-title">Extra-hours request {shortId(request._id)}</h3>
           <dl className="details">
             <div><dt>Term</dt><dd>{termLabel(request.term) || '—'}</dd></div>
             <div><dt>Requested by</dt><dd>{request.advisor?.fullName ?? '—'}</dd></div>
@@ -187,7 +188,7 @@ function RecordDetails({ id, onClose, onReversed }) {
             emptyMessage="No courses"
           />
 
-          <h3 style={sectionHeading}>History</h3>
+          <h3 className="section-title">History</h3>
           <ul className="list">
             {[...request.history].reverse().map((h, i) => (
               <li key={`${h.at}-${i}`} className="list-item">
@@ -203,7 +204,7 @@ function RecordDetails({ id, onClose, onReversed }) {
 
       {record.attempts.length > 1 && (
         <>
-          <h3 style={sectionHeading}>Every payment record for this request</h3>
+          <h3 className="section-title">Every payment record for this request</h3>
           <Table
             columns={[
               { key: 'date', header: 'Date', render: (r) => formatDateTime(r.date) },
@@ -267,7 +268,7 @@ export default function FinancialRecordsPage() {
     };
   }, [filters, reloadKey]);
 
-  const handleChange = (e) => setFilters((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const hasFilters = Object.values(filters).some(Boolean);
 
   // Req 127
@@ -296,13 +297,13 @@ export default function FinancialRecordsPage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>Financial records</h1>
           <p className="subtitle">Every extra-hours payment, deferred charge, refund and cancellation. Click a record to open it.</p>
         </div>
         <div className="row">
-          <Link to="/home" className="btn btn-secondary">Back to home</Link>
           <Button onClick={exportCsv} loading={exporting} disabled={loading || records.length === 0}>Export CSV</Button>
         </div>
       </div>
@@ -311,50 +312,24 @@ export default function FinancialRecordsPage() {
       {success && <div className="alert alert-success">{success}</div>}
 
       <div className="card">
-        <div className="toolbar">
-          {/* Req 99 */}
-          <FormInput
-            label="Search"
-            name="search"
-            className="grow"
-            value={filters.search}
-            onChange={handleChange}
-            maxLength={100}
-            placeholder="Student ID, request ID or reference"
-            hint="Part of it is enough, e.g. 55-20, WAL-3F or DEF-"
-          />
-          {/* Req 100 */}
-          <FormInput
-            label="Status"
-            as="select"
-            name="status"
-            value={filters.status}
-            onChange={handleChange}
-            placeholder="All statuses"
-            options={(options?.statuses ?? []).map((s) => ({ value: s }))}
-          />
-          <FormInput
-            label="Settlement"
-            as="select"
-            name="settlementOption"
-            value={filters.settlementOption}
-            onChange={handleChange}
-            placeholder="All options"
-            options={(options?.settlementOptions ?? []).map((s) => ({ value: s }))}
-          />
-          <FormInput label="From" type="date" name="from" value={filters.from} onChange={handleChange} max={filters.to || undefined} />
-          <FormInput label="To" type="date" name="to" value={filters.to} onChange={handleChange} min={filters.from || undefined} />
-        </div>
-        <div className="row">
-          <span className="muted small">
-            {records.length} record{records.length === 1 ? '' : 's'} · {money(totalAmount)}
-          </span>
-          {hasFilters && (
-            <Button variant="secondary" size="sm" onClick={() => setFilters(NO_FILTERS)}>
-              Clear search and filters
-            </Button>
-          )}
-        </div>
+        {/* Req 99 (search), Req 100 (filters) */}
+        <FilterBar
+          search={{ value: filters.search, onChange: (v) => setFilter('search', v), placeholder: 'Student ID, request ID or reference (e.g. 55-20, WAL-3F, DEF-)' }}
+          filters={[
+            { key: 'status', label: 'Status', options: (options?.statuses ?? []).map((s) => ({ value: s })) },
+            { key: 'settlementOption', label: 'Settlement', options: (options?.settlementOptions ?? []).map((s) => ({ value: s })) },
+            { key: 'from', label: 'From', type: 'date', max: filters.to || undefined },
+            { key: 'to', label: 'To', type: 'date', min: filters.from || undefined },
+          ]}
+          values={filters}
+          onChange={setFilter}
+          onClear={() => setFilters((f) => ({ ...NO_FILTERS, search: f.search }))}
+          count={records.length}
+          noun="record"
+          countSuffix={money(totalAmount)}
+          loading={loading}
+        />
+        <div style={{ height: 'var(--space-4)' }} />
 
         <Table
           columns={columns}

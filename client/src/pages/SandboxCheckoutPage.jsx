@@ -14,6 +14,7 @@ import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import { getErrorMessage } from '../services/api';
 import { getMyPayment, finishCheckout } from '../services/extraHoursApi';
+import BackLink from '../components/BackLink';
 
 const egp = (amount) => `${Number(amount ?? 0).toLocaleString()} EGP`;
 
@@ -58,15 +59,11 @@ export default function SandboxCheckoutPage() {
 
   return (
     <>
+      <BackLink to="/my-extra-hours">Back to extra hours</BackLink>
       <div className="page-header">
         <div>
           <h1>Sandbox checkout</h1>
           <p className="subtitle">Test payment gateway: no real money is charged</p>
-        </div>
-        <div className="actions">
-          <Button variant="secondary" onClick={() => navigate('/my-extra-hours')}>
-            Back to extra hours
-          </Button>
         </div>
       </div>
 

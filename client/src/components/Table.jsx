@@ -6,6 +6,7 @@
 //       { key: 'studentId', header: 'ID' },
 //       { key: 'fullName', header: 'Name' },
 //       { key: 'status', header: 'Status', render: (row) => <span className="badge">{row.workflowStatus}</span> },
+//       { key: 'createdAt', header: 'Submitted', nowrap: true, render: ... },   // nowrap: never break the value
 //     ]}
 //     rows={students}
 //     loading={loading}
@@ -42,13 +43,16 @@ function numericColumns(columns, rows) {
 
 export default function Table({ columns, rows = [], loading = false, emptyMessage = 'Nothing to show yet', onRowClick, rowKey = '_id' }) {
   const numeric = numericColumns(columns, rows);
+  // nowrap: true on a column keeps short values (dates, amounts, IDs) on one line
+  const cellClass = (c) => [numeric.has(c.key) && 'num', c.nowrap && 'nowrap'].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className="table-wrap">
       <table className="table">
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} className={numeric.has(c.key) ? 'num' : undefined}>{c.header}</th>
+              <th key={c.key} className={cellClass(c)}>{c.header}</th>
             ))}
           </tr>
         </thead>
@@ -71,7 +75,7 @@ export default function Table({ columns, rows = [], loading = false, emptyMessag
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={numeric.has(c.key) ? 'num' : undefined}>
+                  <td key={c.key} className={cellClass(c)}>
                     {c.render ? c.render(row) : row[c.key] ?? '—'}
                   </td>
                 ))}

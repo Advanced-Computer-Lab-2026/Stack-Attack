@@ -30,12 +30,8 @@ import {
 } from '../services/advisingApi';
 import { statusBadgeClass } from '../constants';
 
-const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
+const formatDateTime = (value) => (value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
-// Two columns (Schedule | Credit hours) that stack on narrow screens, with even row spacing
-const columns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem' };
-const column = { display: 'flex', flexDirection: 'column', gap: '0.5rem' };
-const heading = { margin: '0 0 0.25rem' };
 
 // onCreated(student) lets the page refresh its "Schedule status" badge
 // (called after creating the draft, Req 62, and after Req 80 and 81 change the status)
@@ -178,70 +174,69 @@ export default function AdvisingDraftCard({ studentId, onCreated, onCoursesChang
         )}
 
         {!loading && draft && (
-          <div style={columns}>
-            <div style={column}>
-              <h3 style={heading}>Schedule</h3>
-              <div className="row">
-                <span className="muted">Status:</span>
+          <dl className="details details-2">
+            <div>
+              <dt>Status</dt>
+              <dd>
                 <span className={`badge ${statusBadgeClass(draft.status)}`}>{draft.status}</span>
-              </div>
-              <div className="row">
-                <span className="muted">Built by:</span>
-                <span>{draft.advisor?.fullName ?? '—'}</span>
-              </div>
-              <div className="row">
-                <span className="muted">Courses:</span>
-                <span>{draft.courseCount}</span>
-              </div>
-              <div className="row">
-                <span className="muted">Created:</span>
-                <span>{formatDateTime(draft.createdAt)}</span>
-              </div>
-              <div className="row">
-                <span className="muted">Last saved:</span>
-                <span>{formatDateTime(draft.updatedAt)}</span>
-              </div>
-              {/* Req 82: when and why a processed schedule was reopened */}
-              {draft.reopenedAt && (
-                <div className="row">
-                  <span className="muted">Reopened:</span>
-                  <span>
-                    {formatDateTime(draft.reopenedAt)}
-                    {draft.reopenReason ? ` — ${draft.reopenReason}` : ''}
-                  </span>
-                </div>
-              )}
+              </dd>
             </div>
+            <div>
+              <dt>Built by</dt>
+              <dd>{draft.advisor?.fullName ?? '—'}</dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>{formatDateTime(draft.createdAt)}</dd>
+            </div>
+            <div>
+              <dt>Last saved</dt>
+              <dd>{formatDateTime(draft.updatedAt)}</dd>
+            </div>
+            {/* Req 82: when and why a processed schedule was reopened */}
+            {draft.reopenedAt && (
+              <div className="full">
+                <dt>Reopened</dt>
+                <dd>
+                  {formatDateTime(draft.reopenedAt)}
+                  {draft.reopenReason && <span className="muted">{draft.reopenReason}</span>}
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
 
-            {/* Req 73: the four credit-hour numbers, always in view while building */}
-            {hours && (
-              <div style={column}>
-                <h3 style={heading}>Credit hours</h3>
-                <div className="row">
-                  <span className="muted">Selected:</span>
-                  <span>{hours.selected}</span>
-                </div>
-                <div className="row">
-                  <span className="muted">Allowed:</span>
-                  <span>
-                    {hours.allowed}
-                    {hours.probation && <span className="muted"> (probation, standard {hours.standard})</span>}
-                  </span>
-                </div>
-                <div className="row">
-                  <span className="muted">Extra:</span>
-                  <span>{hours.extra}</span>
-                </div>
-                <div className="row">
-                  <span className="muted">Remaining:</span>
+        {/* Req 73: the credit-hour numbers, always in view while building */}
+        {!loading && draft && hours && (
+          <div className="card-section">
+            <h3>Credit hours · {draft.courseCount} course{draft.courseCount === 1 ? '' : 's'}</h3>
+            <dl className="details details-2">
+              <div>
+                <dt>Selected</dt>
+                <dd>{hours.selected}</dd>
+              </div>
+              <div>
+                <dt>Allowed</dt>
+                <dd>
+                  {hours.allowed}
+                  {hours.probation && <span className="muted">Probation · standard {hours.standard}</span>}
+                </dd>
+              </div>
+              <div>
+                <dt>Extra</dt>
+                <dd>{hours.extra}</dd>
+              </div>
+              <div>
+                <dt>Remaining</dt>
+                <dd>
                   {hours.over ? (
                     <span className="badge badge-warning">Over by {hours.selected - hours.total}</span>
                   ) : (
-                    <span>{hours.remaining}</span>
+                    hours.remaining
                   )}
-                </div>
+                </dd>
               </div>
-            )}
+            </dl>
           </div>
         )}
       </div>

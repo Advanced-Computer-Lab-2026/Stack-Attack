@@ -88,7 +88,7 @@ export default function RemovalRequestsCard({ studentId }) {
           <p className="muted">This student has no mandatory courses this term.</p>
         ) : (
           <form onSubmit={send}>
-            <p className="muted small" style={{ marginTop: 0 }}>
+            <p className="card-intro">
               Ask the Coordinator to remove a failed or unattended course from this term’s mandatory courses.
             </p>
             <div className="grid-2">
@@ -131,7 +131,7 @@ export default function RemovalRequestsCard({ studentId }) {
         )
       )}
 
-      <h3 style={{ margin: isAdvisor ? '1.5rem 0 0.5rem' : '0 0 0.5rem' }}>Requests this term</h3>
+      <h3 className={isAdvisor ? 'section-title' : 'subsection-title'}>Requests this term</h3>
       {!requests ? (
         <span className="spinner" aria-label="Loading" />
       ) : requests.length === 0 ? (

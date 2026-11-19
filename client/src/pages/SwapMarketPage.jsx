@@ -9,7 +9,7 @@
 // Req 39  withdraw my open request
 
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+
 import Timetable, { TimetableLegend } from '../components/Timetable';
 import Table from '../components/Table';
 import Button from '../components/Button';
@@ -19,6 +19,7 @@ import {
   createSwapRequest, getOpenSwapRequests, completeSwap, getMySwapRequests, withdrawSwapRequest,
 } from '../services/swapApi';
 import { statusBadgeClass } from '../constants';
+import BackLink from '../components/BackLink';
 
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
 const groupList = (numbers = []) => numbers.map((n) => `Group ${n}`).join(', ');
@@ -79,6 +80,7 @@ export default function SwapMarketPage() {
 
   return (
     <>
+      <BackLink to="/my-schedule">Back to my schedule</BackLink>
       <div className="page-header">
         <div>
           <h1>Group swaps</h1>
@@ -86,9 +88,6 @@ export default function SwapMarketPage() {
             Swap your whole schedule with a student in another group that takes exactly the same courses
             {mine?.groupNumber ? ` (you are in group ${mine.groupNumber})` : ''}.
           </p>
-        </div>
-        <div className="actions">
-          <Link to="/my-schedule" className="btn btn-secondary">Back to my schedule</Link>
         </div>
       </div>
 

@@ -9,6 +9,7 @@ import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import { getMyExitExams } from '../services/graduationApi';
 import { statusBadgeClass } from '../constants';
+import BackLink from '../components/BackLink';
 
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
 
@@ -26,6 +27,7 @@ export default function MyExitExamsPage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>Exit exam</h1>
@@ -35,7 +37,6 @@ export default function MyExitExamsPage() {
         </div>
         <div className="actions">
           <Link to="/my-graduation-plan" className="btn btn-secondary">My graduation plan</Link>
-          <Link to="/home" className="btn btn-secondary">Back to home</Link>
         </div>
       </div>
       {error && <div className="alert alert-error">{error}</div>}

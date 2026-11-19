@@ -26,7 +26,6 @@ const egp = (amount) => `${Number(amount ?? 0).toLocaleString()} EGP`;
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 
 
-const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 const tableWrap = { overflowX: 'auto' };
 const hoursInput = { width: '5rem' };
 
@@ -119,7 +118,7 @@ export default function ExtraHoursRequestCard({ studentId }) {
           <div>
             <dt>Allowance</dt>
             <dd>
-              {limits.allowed} hours <span className="muted">(standard {limits.standard})</span>
+              {limits.allowed} hours <span className="muted">Standard {limits.standard}</span>
             </dd>
           </div>
           <div>
@@ -129,17 +128,10 @@ export default function ExtraHoursRequestCard({ studentId }) {
           <div>
             <dt>Maximum total</dt>
             <dd>
-              {limits.maxTotal} hours{' '}
+              {limits.maxTotal} hours
               <span className="muted">
-                ({limits.graduatingWithinYear ? 'graduating within one year' : 'standard + 3, not graduating within one year'})
+                {limits.graduatingWithinYear ? 'Graduating within one year' : 'Standard + 3 (not graduating within one year)'}
               </span>
-            </dd>
-          </div>
-          <div>
-            <dt>Graduating within one year?</dt>
-            <dd>
-              {limits.graduatingWithinYear ? 'Yes' : 'No'}
-              {limits.graduationBasis && <div className="muted">{limits.graduationBasis}</div>}
             </dd>
           </div>
           <div>
@@ -148,13 +140,20 @@ export default function ExtraHoursRequestCard({ studentId }) {
               <strong>{limits.maxRequestable} hours</strong>
             </dd>
           </div>
+          <div className="full">
+            <dt>Graduating within one year?</dt>
+            <dd>
+              {limits.graduatingWithinYear ? 'Yes' : 'No'}
+              {limits.graduationBasis && <span className="muted">{limits.graduationBasis}</span>}
+            </dd>
+          </div>
         </dl>
       )}
 
       {/* Req 83: the request form, for Advisors only */}
       {isAdvisor && limits && (
         <>
-          <h3 style={sectionHeading}>New request</h3>
+          <h3 className="section-title">New request</h3>
           {!limits.canRequest ? (
             <div className="alert alert-info">{limits.blockedReason}</div>
           ) : options.courses.length === 0 ? (
@@ -226,7 +225,7 @@ export default function ExtraHoursRequestCard({ studentId }) {
         </>
       )}
 
-      <h3 style={sectionHeading}>Requests this term</h3>
+      <h3 className="section-title">Requests this term</h3>
       {requests.length === 0 ? (
         <p className="muted">None yet.</p>
       ) : (

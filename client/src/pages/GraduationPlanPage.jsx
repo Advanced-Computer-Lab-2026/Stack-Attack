@@ -8,7 +8,7 @@
 //              and decide exit-exam requests with a response note (Req 109).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import Table from '../components/Table';
 import FormInput from '../components/FormInput';
 import Button from '../components/Button';
@@ -18,6 +18,7 @@ import { listAdvisingStudents } from '../services/advisingApi';
 import { listExitExams, decideExitExam } from '../services/graduationApi';
 import GraduationPlanReview from '../components/GraduationPlanReview';
 import { statusBadgeClass } from '../constants';
+import BackLink from '../components/BackLink';
 
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
 
@@ -182,6 +183,7 @@ export default function GraduationPlanPage() {
   const isCoordinator = user?.role === 'coordinator';
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>Graduation plans</h1>
@@ -190,9 +192,6 @@ export default function GraduationPlanPage() {
               ? 'Review submitted graduation plans and decide exit-exam requests. Every decision needs a note.'
               : 'Plan every remaining course of an advising student over the next three terms, or request an exit exam.'}
           </p>
-        </div>
-        <div className="actions">
-          <Link to="/home" className="btn btn-secondary">Back to home</Link>
         </div>
       </div>
       {isCoordinator ? <CoordinatorView /> : <AdvisorView />}

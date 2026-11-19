@@ -23,15 +23,17 @@ import StudentScheduleCard from '../components/StudentScheduleCard';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingStudent } from '../services/advisingApi';
 import { statusBadgeClass } from '../constants';
+import BackLink from '../components/BackLink';
 
-const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
-const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
+const formatDateTime = (value) => (value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
-function Detail({ label, children }) {
+// One label/value pair in the shared grid (styles: .details in theme.css)
+function Detail({ label, children, wide = false }) {
   return (
-    <div className="row">
-      <span className="muted">{label}:</span>
-      <span>{children ?? '—'}</span>
+    <div className={wide ? 'wide' : undefined}>
+      <dt>{label}</dt>
+      <dd>{children ?? '—'}</dd>
     </div>
   );
 }
@@ -74,11 +76,7 @@ export default function AdvisingStudentDetailPage() {
     setDraftKey((k) => k + 1);
   };
 
-  const backButton = (
-    <Button variant="secondary" onClick={() => navigate('/advising')}>
-      Back to advising students
-    </Button>
-  );
+  const backButton = <BackLink to="/advising">Back to advising students</BackLink>;
 
   if (loading) {
     return (
@@ -91,9 +89,9 @@ export default function AdvisingStudentDetailPage() {
   if (!student) {
     return (
       <>
+        {backButton}
         <div className="page-header">
           <h1>Student details</h1>
-          <div className="actions">{backButton}</div>
         </div>
         <div className="alert alert-error">{error || 'Student not found'}</div>
       </>
@@ -102,6 +100,7 @@ export default function AdvisingStudentDetailPage() {
 
   return (
     <>
+      {backButton}
       <div className="page-header">
         <div>
           <h1>{student.fullName}</h1>
@@ -110,7 +109,6 @@ export default function AdvisingStudentDetailPage() {
           </p>
         </div>
         <div className="actions">
-          {backButton}
           <Button onClick={() => navigate(`/advising/students/${student._id}/history`)}>Academic history</Button>
         </div>
       </div>
@@ -118,6 +116,7 @@ export default function AdvisingStudentDetailPage() {
       <div className="grid-2">
         <div className="card">
           <h2>Student</h2>
+          <dl className="details">
           <Detail label="Faculty">{student.faculty}</Detail>
           <Detail label="Major">{student.major}</Detail>
           <Detail label="Current semester">{student.currentSemester}</Detail>
@@ -131,23 +130,25 @@ export default function AdvisingStudentDetailPage() {
               {student.isActive ? 'Active' : 'Inactive'}
             </span>
           </Detail>
+          </dl>
         </div>
 
         <div className="card">
           <h2>Advising</h2>
+          <dl className="details">
           <Detail label="Advisor">{student.advisor?.fullName ?? 'Not assigned'}</Detail>
-          <Detail label="Advising reason">{student.advisingReason}</Detail>
+          <Detail label="Advising reason" wide>{student.advisingReason}</Detail>
           <Detail label="Schedule status">
             <span className={`badge ${statusBadgeClass(student.workflowStatus)}`}>{student.workflowStatus}</span>
           </Detail>
           <Detail label="Blocking step">{student.blockingStep}</Detail>
           <Detail label="Last update">{formatDateTime(student.workflowUpdatedAt)}</Detail>
+          </dl>
 
           {student.advisorHistory.length > 0 && (
-            <>
-              {/* Space above so the heading doesn't touch "Last update", and less below so it sits with its list */}
-              <h3 style={{ margin: '1.25rem 0 0.5rem' }}>Advisor history</h3>
-              <ul style={{ marginTop: 0 }}>
+            <div className="card-section">
+              <h3>Advisor history</h3>
+              <ul className="plain-list">
                 {student.advisorHistory.map((h, i) => (
                   <li key={`${i}-${h.assignedAt}`}>
                     {h.advisor?.fullName ?? 'Unknown advisor'}: {formatDate(h.assignedAt)} to{' '}
@@ -155,7 +156,7 @@ export default function AdvisingStudentDetailPage() {
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
         </div>
       </div>

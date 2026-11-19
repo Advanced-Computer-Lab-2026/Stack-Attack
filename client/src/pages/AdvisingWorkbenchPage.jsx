@@ -3,15 +3,15 @@
 //
 // Req 50: every advising student with advisor, workflow status, blocking step, last update
 // Req 51: search by student ID, full name or GUC email
-// Req 52: combinable filters; choosing yourself as Advisor shows "My assigned students"
+// Req 52: combinable filters (FilterBar: pick a filter, then its value); choosing yourself as Advisor shows "My assigned students"
 // Req 53: click a row to open the student's advising details
 // Coming: Sprint 2 (draft schedules)
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
-import FormInput from '../components/FormInput';
 import Table from '../components/Table';
+import FilterBar from '../components/FilterBar';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import { getFilterOptions, listAdvisingStudents } from '../services/advisingApi';
@@ -26,11 +26,12 @@ const NO_FILTERS = {
   pendingRequestType: '',
 };
 
-const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
+const formatDateTime = (value) =>
+  value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
 const asOptions = (values) => values.map((v) => ({ value: v, label: v }));
 
 const columns = [
-  { key: 'studentId', header: 'Student ID' },
+  { key: 'studentId', header: 'Student ID', nowrap: true },
   {
     key: 'fullName',
     header: 'Name',
@@ -45,7 +46,7 @@ const columns = [
   { key: 'advisor', header: 'Advisor', render: (s) => s.advisor?.fullName ?? <span className="muted">Not assigned</span> },
   { key: 'workflowStatus', header: 'Status', render: (s) => <span className={`badge ${statusBadgeClass(s.workflowStatus)}`}>{s.workflowStatus ?? '—'}</span> },
   { key: 'blockingStep', header: 'Blocking step' },
-  { key: 'workflowUpdatedAt', header: 'Last update', render: (s) => formatDateTime(s.workflowUpdatedAt) },
+  { key: 'workflowUpdatedAt', header: 'Last update', nowrap: true, render: (s) => formatDateTime(s.workflowUpdatedAt) },
 ];
 
 export default function AdvisingWorkbenchPage() {
@@ -90,7 +91,7 @@ export default function AdvisingWorkbenchPage() {
     };
   }, [filters]);
 
-  const handleChange = (e) => setFilters((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const hasFilters = Object.values(filters).some(Boolean);
   const myId = user?.id ?? user?._id;
 
@@ -122,27 +123,22 @@ export default function AdvisingWorkbenchPage() {
       {error && <div className="alert alert-error">{error}</div>}
 
       <div className="card">
-        <FormInput
-          label="Search"
-          name="search"
-          value={filters.search}
-          onChange={handleChange}
-          placeholder="Student ID, full name or GUC email"
-          hint="Part of the text is enough"
+        <FilterBar
+          search={{ value: filters.search, onChange: (v) => setFilter('search', v), placeholder: 'Student ID, full name or GUC email' }}
+          filters={[
+            { key: 'advisor', label: 'Advisor', options: advisorChoices },
+            { key: 'major', label: 'Major', options: asOptions(options?.majors ?? []) },
+            { key: 'advisingReason', label: 'Advising reason', options: asOptions(options?.advisingReasons ?? []) },
+            { key: 'scheduleStatus', label: 'Schedule status', options: asOptions(options?.scheduleStatuses ?? []) },
+            { key: 'pendingRequestType', label: 'Pending request', options: asOptions(options?.pendingRequestTypes ?? []) },
+          ]}
+          values={filters}
+          onChange={setFilter}
+          onClear={() => setFilters((f) => ({ ...NO_FILTERS, search: f.search }))}
+          count={students.length}
+          noun="student"
+          loading={loading}
         />
-        <div className="grid-3">
-          <FormInput label="Advisor" as="select" name="advisor" value={filters.advisor} onChange={handleChange} placeholder="All advisors" options={advisorChoices} />
-          <FormInput label="Major" as="select" name="major" value={filters.major} onChange={handleChange} placeholder="All majors" options={asOptions(options?.majors ?? [])} />
-          <FormInput label="Advising reason" as="select" name="advisingReason" value={filters.advisingReason} onChange={handleChange} placeholder="All reasons" options={asOptions(options?.advisingReasons ?? [])} />
-          <FormInput label="Schedule status" as="select" name="scheduleStatus" value={filters.scheduleStatus} onChange={handleChange} placeholder="All statuses" options={asOptions(options?.scheduleStatuses ?? [])} />
-          <FormInput label="Pending request" as="select" name="pendingRequestType" value={filters.pendingRequestType} onChange={handleChange} placeholder="Any request" options={asOptions(options?.pendingRequestTypes ?? [])} />
-        </div>
-        <div className="row">
-          <Button variant="secondary" size="sm" disabled={!hasFilters} onClick={() => setFilters(NO_FILTERS)}>
-            Clear filters
-          </Button>
-          <span className="muted">{loading ? 'Loading…' : `${students.length} student${students.length === 1 ? '' : 's'}`}</span>
-        </div>
       </div>
 
       <div className="card">

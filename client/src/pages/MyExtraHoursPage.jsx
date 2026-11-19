@@ -34,7 +34,6 @@ const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : 'â
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : 'â€”');
 
 
-const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 
 // Req 90-93: the choice, then a confirmation of the chosen option
 function SettleForm({ request, walletBalance, onDone }) {
@@ -84,7 +83,7 @@ function SettleForm({ request, walletBalance, onDone }) {
 
   return (
     <>
-      <h3 style={sectionHeading}>{retry ? 'Try the payment again' : 'How do you want to settle it?'}</h3>
+      <h3 className="section-title">{retry ? 'Try the payment again' : 'How do you want to settle it?'}</h3>
       {retry && (
         <div className="alert alert-info">
           The last gateway payment {request.settlementStatus === 'Failed' ? 'failed' : 'was cancelled'}. Nothing

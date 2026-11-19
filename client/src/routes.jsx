@@ -5,6 +5,7 @@
 //   roles:        which roles may open it (leave out = every logged-in user)
 //   studentTypes: for student pages, 'normal' and/or 'advising'
 //   nav:          label in the navbar (leave out = not in the navbar)
+//   group:        the heading it is listed under in the sidebar (Overview, Students, Requests…)
 //   sprint:       2 = hidden from the navbar until Sprint 2 work starts
 
 import HomePage from './pages/HomePage';
@@ -41,43 +42,43 @@ const STAFF_ADVISING = ['advisor', 'coordinator'];
 
 export const appRoutes = [
   // ----- everyone: the home dashboard (the logo links here) -----
-  { path: '/home', element: <HomePage />, nav: 'Home' },
+  { path: '/home', element: <HomePage />, nav: 'Home', group: 'Overview' },
 
   // ----- students -----
-  { path: '/my-schedule', element: <MySchedulePage />, roles: ['student'], nav: 'My schedule' },
-  { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps' },
-  { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences' },
-  { path: '/academic-history', element: <AcademicHistoryPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Academic history' },
-  { path: '/wallet', element: <PaymentsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Wallet' },
-  { path: '/my-extra-hours', element: <MyExtraHoursPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Extra hours' }, // Req 88-93
+  { path: '/my-schedule', element: <MySchedulePage />, roles: ['student'], nav: 'My schedule', group: 'My studies' },
+  { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps', group: 'My studies' },
+  { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences', group: 'My studies' },
+  { path: '/academic-history', element: <AcademicHistoryPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Academic history', group: 'My studies' },
+  { path: '/wallet', element: <PaymentsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Wallet', group: 'Payments' },
+  { path: '/my-extra-hours', element: <MyExtraHoursPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Extra hours', group: 'Payments' }, // Req 88-93
   { path: '/my-extra-hours/checkout/:paymentId', element: <SandboxCheckoutPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 91, 93
-  { path: '/exit-exams', element: <MyExitExamsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Exit exam' }, // Req 115
+  { path: '/exit-exams', element: <MyExitExamsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Exit exam', group: 'My studies' }, // Req 115
   { path: '/my-graduation-plan', element: <MyGraduationPlanPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 114 (button on Exit exam; the navbar is full)
   { path: '/my-slot-changes', element: <MySlotChangesPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 40-42 (button on My schedule; the navbar is full)
 
   // ----- advisors & coordinators -----
-  { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students' },
+  { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students', group: 'Students' },
   { path: '/advising/students/:studentId', element: <AdvisingStudentDetailPage />, roles: STAFF_ADVISING },
   { path: '/advising/students/:studentId/history', element: <AcademicHistoryPage />, roles: STAFF_ADVISING },
-  { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Pending work' }, // Req 122
-  { path: '/mandatory-removals', element: <MandatoryRemovalsPage />, roles: ['coordinator'], nav: 'Course removals' }, // Req 65-67
+  { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Pending work', group: 'Overview' }, // Req 122
+  { path: '/mandatory-removals', element: <MandatoryRemovalsPage />, roles: ['coordinator'], nav: 'Course removals', group: 'Requests' }, // Req 65-67
   { path: '/mandatory-removals/:id', element: <MandatoryRemovalsPage />, roles: ['coordinator'] }, // Req 68-69 (notification link)
-  { path: '/extra-hours', element: <ExtraHoursRequestsPage />, roles: ['coordinator'], nav: 'Extra hours' }, // Req 84-87
-  { path: '/requests', element: <RequestsPage />, roles: STAFF_ADVISING, nav: 'Slot changes' }, // Req 43-46
-  { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans' }, // Req 103-113
+  { path: '/extra-hours', element: <ExtraHoursRequestsPage />, roles: ['coordinator'], nav: 'Extra hours', group: 'Requests' }, // Req 84-87
+  { path: '/requests', element: <RequestsPage />, roles: STAFF_ADVISING, nav: 'Slot changes', group: 'Requests' }, // Req 43-46
+  { path: '/graduation', element: <GraduationPlanPage />, roles: STAFF_ADVISING, nav: 'Graduation plans', group: 'Requests' }, // Req 103-113
   { path: '/graduation/students/:studentId', element: <GraduationPlanBuilderPage />, roles: ['advisor'] }, // Req 103-108
 
   // ----- coordinators & admins -----
-  { path: '/students', element: <StudentDirectoryPage />, roles: ['coordinator', 'admin'], nav: 'Students' },
+  { path: '/students', element: <StudentDirectoryPage />, roles: ['coordinator', 'admin'], nav: 'Students', group: 'Students' },
   { path: '/students/:id', element: <StudentDetailPage />, roles: ['coordinator', 'admin'] },
-  { path: '/advisors', element: <AdvisorsPage />, roles: ['coordinator'], nav: 'Advisors' },
-  { path: '/templates', element: <ScheduleTemplatesPage />, roles: ['coordinator'], nav: 'Group schedules' },
-  { path: '/activity', element: <ActivityHistoryPage />, roles: ['coordinator', 'admin'], nav: 'Activity history' }, // Req 123-126
-  { path: '/financial-records', element: <FinancialRecordsPage />, roles: ['coordinator', 'admin'], nav: 'Financial records' }, // Req 98-102, 127
+  { path: '/advisors', element: <AdvisorsPage />, roles: ['coordinator'], nav: 'Advisors', group: 'Students' },
+  { path: '/templates', element: <ScheduleTemplatesPage />, roles: ['coordinator'], nav: 'Group schedules', group: 'Students' },
+  { path: '/activity', element: <ActivityHistoryPage />, roles: ['coordinator', 'admin'], nav: 'Activity history', group: 'Records' }, // Req 123-126
+  { path: '/financial-records', element: <FinancialRecordsPage />, roles: ['coordinator', 'admin'], nav: 'Financial records', group: 'Records' }, // Req 98-102, 127
 
   // ----- admins -----
-  { path: '/catalogue', element: <CourseCataloguePage />, roles: ['admin'], nav: 'Terms & courses' },
-  { path: '/offerings', element: <OfferingManagerPage />, roles: ['admin'], nav: 'Offerings' },
+  { path: '/catalogue', element: <CourseCataloguePage />, roles: ['admin'], nav: 'Terms & courses', group: 'Setup' },
+  { path: '/offerings', element: <OfferingManagerPage />, roles: ['admin'], nav: 'Offerings', group: 'Setup' },
 
   // ----- everyone -----
   { path: '/profile', element: <ProfilePage /> }, // opened by clicking your name in the navbar

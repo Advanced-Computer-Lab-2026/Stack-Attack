@@ -19,6 +19,7 @@ import CalendarSyncCard from '../components/CalendarSyncCard';
 import { getErrorMessage } from '../services/api';
 import { getMySchedule, getMyCourses, getMyCourse, getPrintSchedule } from '../services/scheduleApi';
 import { termLabel, capitalize } from '../constants';
+import BackLink from '../components/BackLink';
 
 export default function MySchedulePage() {
   const { user } = useAuth();
@@ -84,12 +85,10 @@ export default function MySchedulePage() {
   if (error && !schedule) {
     return (
       <>
+        <BackLink to="/home">Back to home</BackLink>
         <div className="page-header">
           <div>
             <h1>My schedule</h1>
-          </div>
-          <div className="actions">
-            <Link to="/home" className="btn btn-secondary">Back to home</Link>
           </div>
         </div>
         <div className="card empty">
@@ -104,6 +103,7 @@ export default function MySchedulePage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>My schedule</h1>
@@ -113,7 +113,6 @@ export default function MySchedulePage() {
           </p>
         </div>
         <div className="actions">
-          <Link to="/home" className="btn btn-secondary">Back to home</Link>
           {/* Req 40-42: advising students ask to change a slot before the schedule is processed */}
           {user.studentType === 'advising' && (
             <Link to="/my-slot-changes" className="btn btn-secondary">Slot change requests</Link>

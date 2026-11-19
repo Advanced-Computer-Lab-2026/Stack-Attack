@@ -7,12 +7,13 @@
 // Req 126: export exactly what is displayed (same filters and search) as a CSV
 
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+
 import Table from '../components/Table';
-import FormInput from '../components/FormInput';
 import Button from '../components/Button';
+import FilterBar from '../components/FilterBar';
 import { getErrorMessage } from '../services/api';
 import { getActivity, getActivityActions, downloadActivityCsv } from '../services/activityApi';
+import BackLink from '../components/BackLink';
 
 const EMPTY = { search: '', action: '', from: '', to: '' };
 const PAGE_SIZE = 20;
@@ -62,7 +63,7 @@ export default function ActivityHistoryPage() {
     };
   }, [query, page]);
 
-  const change = (e) => setFilters((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value }));
   const hasFilters = Object.values(filters).some((v) => v !== '');
   const pages = Math.max(Math.ceil(total / PAGE_SIZE), 1);
 
@@ -80,30 +81,33 @@ export default function ActivityHistoryPage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>Activity history</h1>
           <p className="subtitle">Every schedule that was processed or reopened, recorded automatically.</p>
         </div>
         <div className="row">
-          <Link to="/home" className="btn btn-secondary">Back to home</Link>
           <Button onClick={exportCsv} loading={exporting} disabled={total === 0}>Export CSV</Button>
         </div>
       </div>
 
       <div className="card">
-        <div className="toolbar">
-          <FormInput className="grow" label="Search" name="search" value={filters.search} onChange={change}
-            placeholder="Student ID, or staff name or GUC email" />
-          <FormInput label="Action" as="select" name="action" value={filters.action} onChange={change}
-            placeholder="All actions" options={actions} />
-          <FormInput label="From" type="date" name="from" value={filters.from} onChange={change} max={filters.to || undefined} />
-          <FormInput label="To" type="date" name="to" value={filters.to} onChange={change} min={filters.from || undefined} />
-        </div>
-        <div className="row">
-          <Button variant="secondary" size="sm" onClick={() => setFilters(EMPTY)} disabled={!hasFilters}>Clear filters</Button>
-          <span className="muted">{loading ? 'Searching…' : `${total} entr${total === 1 ? 'y' : 'ies'}`}</span>
-        </div>
+        <FilterBar
+          search={{ value: filters.search, onChange: (v) => setFilter('search', v), placeholder: 'Student ID, or staff name or GUC email' }}
+          filters={[
+            { key: 'action', label: 'Action', options: actions },
+            { key: 'from', label: 'From', type: 'date', max: filters.to || undefined },
+            { key: 'to', label: 'To', type: 'date', min: filters.from || undefined },
+          ]}
+          values={filters}
+          onChange={setFilter}
+          onClear={() => setFilters((f) => ({ ...EMPTY, search: f.search }))}
+          count={total}
+          noun="entry"
+          nounPlural="entries"
+          loading={loading}
+        />
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}

@@ -1,0 +1,200 @@
+/* desk.css — the 'desk' look (config/look.js)
+   Owner: Member 1 — Scrum & Integration (shared)
+
+   Only applies when <html data-look="desk">, so switching LOOK back to 'paper'
+   brings the old look back exactly. It changes how things look, never what they do.
+
+   - a dark sidebar on the left (wide screens), links under group headings;
+     on narrow screens it is a dark top bar whose links scroll sideways
+   - stone-grey pages, white cards, plain sentence-case labels
+   - Schibsted Grotesk for titles, Public Sans for everything else
+   - GUC red only for main actions, GUC gold for the open page
+
+   Contrast (WCAG AA): text #22201d on #f3f3f1 15:1 · muted #625d55 on white 6.4:1 ·
+   sidebar links #d6cdc1 on #211d1b 11:1 · gold #f3c64f on #211d1b 10:1 · white on red 6.0:1 */
+
+:root[data-look='desk'] {
+  --font: 'Public Sans Variable', 'Public Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Schibsted Grotesk Variable', 'Schibsted Grotesk', system-ui, sans-serif;
+
+  --desk-ink: #22201d;
+  --desk-side: #211d1b;
+  --desk-side-text: #d6cdc1;
+  --desk-side-muted: #8f857a;
+  --desk-gold: #f3c64f;
+  --sidebar-width: 252px;
+
+  --color-bg: #f3f3f1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f6f5f2;
+  --color-border: #e2e0db;
+  --color-border-strong: #cfccc5;
+  --color-text: var(--desk-ink);
+  --color-text-muted: #625d55;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 10px;
+  --shadow: 0 1px 2px rgba(34, 32, 29, 0.06);
+}
+
+:root[data-look='desk'] body { background: var(--color-bg); }
+
+/* ---------- type ---------- */
+:root[data-look='desk'] h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+:root[data-look='desk'] h2 { font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+:root[data-look='desk'] h3 { font-family: var(--font-display); }
+:root[data-look='desk'] .details dt,
+:root[data-look='desk'] .stat-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #77716a;
+}
+:root[data-look='desk'] .table th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--desk-ink);
+  background: var(--color-surface-muted);
+}
+:root[data-look='desk'] .table tbody tr:nth-child(even) { background: #faf9f7; }
+
+/* ---------- page frame ---------- */
+:root[data-look='desk'] .page-header { border-bottom: 2px solid var(--desk-ink); }
+:root[data-look='desk'] .page-header > div:first-child::before { display: none; }
+:root[data-look='desk'] .card { box-shadow: var(--shadow); }
+:root[data-look='desk'] .stat { box-shadow: none; background: var(--color-surface); border: 1px solid var(--color-border); }
+:root[data-look='desk'] .stat::before { display: none; }
+:root[data-look='desk'] .back-link { border-radius: var(--radius-sm); }
+
+/* ---------- buttons and tabs: flat, no gloss ---------- */
+:root[data-look='desk'] .btn { border-radius: var(--radius-sm); }
+:root[data-look='desk'] .btn-primary { box-shadow: none; }
+:root[data-look='desk'] .btn-primary::after { display: none; }
+:root[data-look='desk'] .liquid-crest {
+  border-radius: var(--radius-sm);
+  background: var(--guc-red);
+  box-shadow: none;
+  font-weight: 650;
+}
+:root[data-look='desk'] .liquid-crest:hover { background: var(--guc-red-deep); transform: none; }
+:root[data-look='desk'] .liquid-crest > div { display: none; }
+:root[data-look='desk'] .tabs { border-radius: var(--radius); background: var(--color-surface); border-color: var(--color-border); box-shadow: none; }
+:root[data-look='desk'] .tab { border-radius: var(--radius-sm); color: var(--color-text-muted); }
+:root[data-look='desk'] .tab.active { background: var(--desk-ink); color: #fff; }
+
+/* ---------- navigation: shared dark colours ---------- */
+:root[data-look='desk'] .crest-ribbon,
+:root[data-look='desk'] .scroll-progress { display: none; }
+:root[data-look='desk'] .navbar,
+:root[data-look='desk'] .navbar.scrolled {
+  background: var(--desk-side);
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+:root[data-look='desk'] .brand-text b { color: #fff; font-family: var(--font-display); }
+:root[data-look='desk'] .navbar-links { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+:root[data-look='desk'] .navbar-links a {
+  border-radius: var(--radius-sm);
+  color: var(--desk-side-text);
+  font-weight: 550;
+  font-size: 14px;
+}
+:root[data-look='desk'] .navbar-links a:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+:root[data-look='desk'] .navbar-links a.active,
+:root[data-look='desk'] .navbar-links:not(.has-indicator) a.active {
+  background: rgba(227, 168, 33, 0.13);
+  color: var(--desk-gold);
+  box-shadow: inset 3px 0 0 var(--guc-gold);
+}
+:root[data-look='desk'] .nav-group { color: var(--desk-side-muted); font-size: 12px; font-weight: 600; }
+:root[data-look='desk'] .navbar-user .user-name { color: #fff; }
+:root[data-look='desk'] .navbar-user .role { color: #a99f93; }
+:root[data-look='desk'] .navbar-user .icon-btn,
+:root[data-look='desk'] .navbar-user .notif-button {
+  background: transparent;
+  color: var(--desk-side-text);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+}
+:root[data-look='desk'] .navbar-user .icon-btn:hover,
+:root[data-look='desk'] .navbar-user .notif-button:hover { color: var(--desk-gold); border-color: var(--guc-gold); }
+:root[data-look='desk'] .navbar a:focus-visible,
+:root[data-look='desk'] .navbar button:focus-visible { outline: 2px solid var(--desk-gold); outline-offset: 2px; }
+
+/* ---------- wide screens: the sidebar ---------- */
+@media (min-width: 1000px) {
+  :root[data-look='desk'] .navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--sidebar-width);
+    z-index: 30;
+  }
+  :root[data-look='desk'] .navbar-inner,
+  :root[data-look='desk'] .navbar.scrolled .navbar-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    padding: 22px 14px 16px;
+    gap: 20px;
+  }
+  :root[data-look='desk'] .navbar-brand { padding: 0 10px; }
+  :root[data-look='desk'] .navbar-links {
+    flex-direction: column;
+    align-items: stretch;
+    justify-self: stretch;
+    flex: 1;
+    gap: 1px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  :root[data-look='desk'] .navbar-links a { padding: 8px 12px; }
+  :root[data-look='desk'] .nav-group { padding: 16px 12px 6px; }
+  :root[data-look='desk'] .nav-group:first-child { padding-top: 0; }
+  :root[data-look='desk'] .navbar-user {
+    justify-self: stretch;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 12px 6px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  :root[data-look='desk'] .navbar-user .user-chip { order: -1; flex: 1 1 100%; margin-bottom: 8px; }
+  :root[data-look='desk'] .navbar-user .notif-panel { left: 0; right: auto; bottom: calc(100% + 8px); top: auto; }
+
+  :root[data-look='desk'] .app-main {
+    margin-left: var(--sidebar-width);
+    max-width: min(1200px, calc(100% - var(--sidebar-width)));
+    padding: 40px var(--space-7) var(--space-8);
+  }
+}
+
+/* ---------- narrow screens: a dark top bar, links scroll sideways ---------- */
+@media (max-width: 999px) {
+  :root[data-look='desk'] .nav-group { display: none; }
+  :root[data-look='desk'] .navbar-links a.active { box-shadow: inset 0 -2px 0 var(--guc-gold); }
+}
+
+/* ---------- things the old look only set for 'paper' ---------- */
+/* the light-stroke logo on the dark sidebar */
+:root[data-look='desk'] .navbar .brand-logo .logo-ink { display: none; }
+:root[data-look='desk'] .navbar .brand-logo .logo-light { display: block; }
+:root[data-look='desk'] .to-top { background: var(--desk-side); color: var(--desk-gold); }
+
+/* the welcome banner on each home screen: the same dark as the sidebar */
+:root[data-look='desk'] .home-hero.cinematic {
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--desk-side);
+  box-shadow: none;
+}
+@media (max-width: 760px) { :root[data-look='desk'] .home-hero.cinematic { padding: var(--space-5); } }

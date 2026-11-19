@@ -10,7 +10,7 @@
 // Advisors and coordinators open /advising/students/:studentId/history.
 
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import Button from '../components/Button';
 import Table from '../components/Table';
 import Icon from '../components/Icons';
@@ -18,7 +18,7 @@ import { getErrorMessage } from '../services/api';
 import { getHistory, getTranscript, getMandatoryCourses } from '../services/academicApi';
 import { downloadTranscriptPdf } from '../lib/transcriptPdf';
 import { statusBadgeClass } from '../constants';
-
+import BackLink from '../components/BackLink';
 
 const courseColumns = [
   { key: 'code', header: 'Code' },
@@ -109,6 +109,7 @@ export default function AcademicHistoryPage() {
 
   return (
     <>
+      <BackLink to={back}>{isStaffView ? 'Back to student' : 'Back to home'}</BackLink>
       <div className="page-header">
         <div>
           <h1>Academic history</h1>
@@ -119,7 +120,6 @@ export default function AcademicHistoryPage() {
           )}
         </div>
         <div className="actions">
-          <Link to={back} className="btn btn-secondary">{isStaffView ? 'Back to student' : 'Back to home'}</Link>
           {tab === 'transcript' && transcript && (
             <Button onClick={downloadPdf} loading={downloading}>
               <Icon name="download" /> Download PDF
