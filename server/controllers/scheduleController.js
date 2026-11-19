@@ -108,9 +108,17 @@ export const getTemplates = async (req, res) => {
   if (semester) filter.semester = semester;
 
   const templates = await ScheduleTemplate.find(filter);
+
+  // Which students already have each group's schedule, so the coordinator is not offered them again
+  const assigned = await Schedule.find({ template: { $in: templates.map((t) => t._id) } }).select('student template').lean();
+  const items = templates.map((t) => ({
+    ...t.toObject(),
+    assignedStudents: assigned.filter((a) => String(a.template) === String(t._id)).map((a) => String(a.student)),
+  }));
+
   res.json({
-    items: templates,
-    total: templates.length
+    items,
+    total: items.length
   });
 };
 

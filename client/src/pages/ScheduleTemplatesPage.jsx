@@ -164,13 +164,16 @@ export default function ScheduleTemplatesPage() {
       // the student now has a group, so they leave the list
       setStudents((list) => list.map((s) => (s._id === assignTo ? { ...s, workflowStatus: 'Schedule Assigned' } : s)));
       setAssignTo('');
+      await loadTemplates(term._id);
     } catch (err) {
       say('error', getErrorMessage(err));
     }
   };
 
-  // students who already have a group schedule are left out of the list
-  const hasNoGroup = (s) => !s.workflowStatus || s.workflowStatus === 'Not Assigned';
+  // students who already have a group schedule this term are left out of the list:
+  // checked against the real schedules (assignedStudents), not only the workflow status
+  const scheduledIds = new Set(templates.flatMap((t) => t.assignedStudents ?? []));
+  const hasNoGroup = (s) => !scheduledIds.has(s._id) && (!s.workflowStatus || s.workflowStatus === 'Not Assigned');
   const eligibleStudents = selected
     ? students.filter((s) => s.major === selected.major && s.currentSemester === selected.semester && hasNoGroup(s))
     : [];
