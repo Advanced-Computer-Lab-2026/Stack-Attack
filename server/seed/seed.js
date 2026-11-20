@@ -34,7 +34,9 @@ import GraduationPlan from '../models/GraduationPlan.js';
 import ExitExamRequest from '../models/ExitExamRequest.js';
 import CalendarConnection from '../models/CalendarConnection.js';
 import { slotsClash } from '../models/Slot.js';
-import { DAYS, SLOT_TIMES } from '../utils/constants.js';
+import { DAYS, SLOT_TIMES, EXTRA_HOUR_PRICE, NOTIFICATION_TYPES, SETTLEMENT_OPTIONS, TERM_SEASONS } from '../utils/constants.js';
+import { allowedHours } from '../utils/creditHours.js';
+import { buildPlan } from '../controllers/graduationController.js';
 import { initialWorkflowStatus, setWorkflowStatus } from '../utils/workflow.js';
 import { staff, advisingStudents, normalStudents, electives, humaSemesters } from './data/people.js';
 
@@ -625,6 +627,211 @@ async function seedSlotChangeRequests(term, offerings, advisingDocs) {
   return count;
 }
 
+// Req 98-102, 127 (Member 7): extra-hours financial records, so Financial records is not
+// empty after a reseed. They all belong to PAST terms, so nothing about the current term
+// changes: no extra hours are reserved this term, no workflow status moves, and Youssef and
+// Nour stay free for the live extra-hours demo (Req 83-93).
+//  - Karim  (Spring 2025/2026): a failed card attempt, then a paid one (can be refunded live, Req 102)
+//  - Hassan (Spring 2025/2026): deferred to the next installment, still outstanding (can be cancelled live)
+//  - Ahmed  (Winter 2025/2026): paid by card, then refunded to his wallet
+async function seedExtraHoursRecords(terms, advisingDocs, coordinator) {
+  const byId = (id) => advisingDocs.find((s) => s.studentId === id);
+  const at = (day, time = '10:00') => new Date(`${day}T${time}:00+02:00`);
+
+  // a course the student really took in that term, so the record matches the transcript
+  async function courseTakenIn(student, term, hours) {
+    const records = await AcademicRecord.find({
+      student: student._id, academicYear: term.academicYear, term: term.season,
+    }).populate('course', 'code creditHours');
+    const fit = records.map((r) => r.course).filter((c) => c && c.creditHours >= hours);
+    if (fit.length === 0) throw new Error(`Seed: ${student.studentId} has no ${term.season} ${term.academicYear} course for an extra-hours record`);
+    return fit[0];
+  }
+
+  const specs = [
+    { studentId: '54-18652', term: terms.previousSpring, hours: 3, requestedOn: '2026-02-16', decidedOn: '2026-02-18' }, // Karim
+    { studentId: '54-19033', term: terms.previousSpring, hours: 2, requestedOn: '2026-02-17', decidedOn: '2026-02-19' }, // Hassan
+    { studentId: '53-12560', term: terms.previousWinter, hours: 2, requestedOn: '2025-09-24', decidedOn: '2025-09-25' }, // Ahmed
+  ];
+  const requests = {};
+  for (const spec of specs) {
+    const student = byId(spec.studentId);
+    const course = await courseTakenIn(student, spec.term, spec.hours);
+    const price = EXTRA_HOUR_PRICE.NEW;
+    const base = allowedHours(student).allowed;
+    requests[spec.studentId] = await ExtraHoursRequest.create({
+      student: student._id, advisor: student.advisor, term: spec.term._id, reason: 'Over allowance',
+      courses: [{ course: course._id, creditHours: spec.hours, isRepeat: false, pricePerHour: price, subtotal: spec.hours * price }],
+      requestedHours: spec.hours, totalCost: spec.hours * price,
+      eligibility: { allowedHours: base, currentHours: base, isProbation: false, graduatingWithinYear: false, graduationBasis: 'remaining hours' },
+      decision: 'Approved', responseNote: 'Approved: the student is in good standing.',
+      decidedBy: coordinator._id, decidedAt: at(spec.decidedOn),
+      history: [
+        { status: 'Pending', note: 'Requested by the Advisor', by: student.advisor, at: at(spec.requestedOn) },
+        { status: 'Approved', note: 'Approved: the student is in good standing.', by: coordinator._id, at: at(spec.decidedOn) },
+      ],
+      createdAt: at(spec.requestedOn),
+    });
+  }
+
+  const karim = byId('54-18652');
+  const hassan = byId('54-19033');
+  const ahmed = byId('53-12560');
+  const kReq = requests['54-18652'];
+  const hReq = requests['54-19033'];
+  const aReq = requests['53-12560'];
+  const refundNote = 'The course fitted in the standard allowance after the timetable change, so the extra hours were not needed.';
+
+  const payments = await Payment.insertMany([
+    { // Karim: the first card attempt failed (Req 93: the retry is a new record)...
+      student: karim._id, request: kReq._id, amount: kReq.totalCost, settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+      method: 'gateway', status: 'Failed', transactionReference: 'SBX-7C1D0E93A2',
+      failedAt: at('2026-02-21', '11:05'), createdAt: at('2026-02-21', '11:04'),
+    },
+    { // ...and the retry was paid
+      student: karim._id, request: kReq._id, amount: kReq.totalCost, settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+      method: 'gateway', status: 'Paid', transactionReference: 'SBX-4F2A91C07D',
+      paidAt: at('2026-02-21', '11:20'), createdAt: at('2026-02-21', '11:19'),
+    },
+    { // Hassan: added to the next installment, not collected yet
+      student: hassan._id, request: hReq._id, amount: hReq.totalCost, settlementOption: SETTLEMENT_OPTIONS.DEFER,
+      method: null, status: 'Outstanding', deferredChargeReference: 'DEF-2A6C9E41B0',
+      installment: 'Winter 2026/2027 — installment 1', createdAt: at('2026-02-24', '16:10'),
+    },
+    { // Ahmed: paid by card, later refunded to his wallet (Req 102)
+      student: ahmed._id, request: aReq._id, amount: aReq.totalCost, settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+      method: 'gateway', status: 'Refunded', transactionReference: 'SBX-B83E5D2F16',
+      paidAt: at('2025-09-26', '09:40'), refundedAt: at('2025-10-08', '13:30'),
+      reversedBy: coordinator._id, reversalNote: refundNote, createdAt: at('2025-09-26', '09:39'),
+    },
+  ]);
+
+  // the requests as they stand after those payments
+  kReq.settlementOption = SETTLEMENT_OPTIONS.PAY_NOW;
+  kReq.settlementStatus = 'Paid';
+  kReq.hoursApplied = true;
+  kReq.history.push(
+    { status: 'Failed', note: 'Gateway SBX-7C1D0E93A2', by: karim._id, at: at('2026-02-21', '11:05') },
+    { status: 'Paid', note: 'Gateway SBX-4F2A91C07D', by: karim._id, at: at('2026-02-21', '11:20') },
+  );
+  hReq.settlementOption = SETTLEMENT_OPTIONS.DEFER;
+  hReq.settlementStatus = 'Deferred to Next Installment';
+  hReq.hoursApplied = true;
+  hReq.history.push({
+    status: 'Deferred to Next Installment', note: 'Winter 2026/2027 — installment 1 (DEF-2A6C9E41B0)',
+    by: hassan._id, at: at('2026-02-24', '16:10'),
+  });
+  aReq.settlementOption = SETTLEMENT_OPTIONS.PAY_NOW;
+  aReq.settlementStatus = 'Refunded';
+  aReq.hoursApplied = false;
+  aReq.history.push(
+    { status: 'Paid', note: 'Gateway SBX-B83E5D2F16', by: ahmed._id, at: at('2025-09-26', '09:40') },
+    { status: 'Refunded', note: `Refunded to the wallet: ${refundNote}`, by: coordinator._id, at: at('2025-10-08', '13:30') },
+  );
+  await Promise.all([kReq.save(), hReq.save(), aReq.save()]);
+
+  // Ahmed's refund went to his wallet
+  ahmed.walletBalance = (ahmed.walletBalance ?? 0) + aReq.totalCost;
+  await ahmed.save();
+  await WalletTransaction.create({
+    student: ahmed._id, type: 'credit', amount: aReq.totalCost,
+    description: 'Refund of extra-hours payment SBX-B83E5D2F16',
+    relatedModel: 'Payment', relatedId: payments[3]._id, balanceAfter: ahmed.walletBalance,
+    createdAt: at('2025-10-08', '13:30'),
+  });
+  await Notification.create({
+    user: ahmed._id, title: 'Extra-hours payment refunded', type: NOTIFICATION_TYPES.PAYMENT, link: '/my-extra-hours', isRead: true,
+    message: `${aReq.totalCost.toLocaleString()} EGP was refunded to your wallet and the ${aReq.requestedHours} extra hours were removed. Note: ${refundNote}`,
+    createdAt: at('2025-10-08', '13:30'),
+  });
+  return payments.length;
+}
+
+// Req 110-114 (Member 7): one graduation plan waiting for the Coordinator and one already
+// accepted, so the review list and the student's plan page have data after a reseed.
+//  - Ahmed (advisor Mohamed Ezzat): Accepted, so he sees it on My graduation plan (Req 114)
+//  - Hassan (advisor Heba Samy):    Submitted, for the Coordinator to accept or reject live
+// The plans are built from each student's real remaining courses and checked with the same
+// rules as the app (buildPlan in graduationController.js), so they are always valid.
+async function seedGraduationPlans(currentTerm, advisingDocs, coordinator) {
+  const daysAgo = (n, hour = 10) => {
+    const d = new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+    d.setHours(hour, 0, 0, 0);
+    return d;
+  };
+
+  // the 3 terms after the current one (Winter 2026/2027 -> Spring, Summer, next Winter)
+  const upcoming = [];
+  let index = TERM_SEASONS.indexOf(currentTerm.season);
+  let [start, end] = currentTerm.academicYear.split('/').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    index += 1;
+    if (index === TERM_SEASONS.length) { index = 0; start += 1; end += 1; }
+    upcoming.push({ season: TERM_SEASONS[index], academicYear: `${start}/${end}` });
+  }
+
+  // place each remaining course in the earliest term that offers it, after its prerequisites
+  async function planFor(student) {
+    const records = await AcademicRecord.find({ student: student._id }).populate('course', 'code');
+    const done = new Set(records.filter((r) => ['passed', 'current'].includes(r.status)).map((r) => r.course.code));
+    const curriculum = await Course.find({ majors: student.major, courseType: { $ne: 'elective' } })
+      .sort({ recommendedSemester: 1, code: 1 });
+    let left = curriculum.filter((c) => !done.has(c.code));
+    const limit = allowedHours(student).allowed;
+    const terms = upcoming.map((t) => {
+      let hours = 0;
+      const picked = left.filter((c) => {
+        const ok = ['Any', t.season].includes(c.offeringSeason)
+          && c.prerequisites.every((p) => done.has(p))
+          && hours + c.creditHours <= limit;
+        if (ok) hours += c.creditHours;
+        return ok;
+      });
+      picked.forEach((c) => done.add(c.code));
+      left = left.filter((c) => !picked.includes(c));
+      return { ...t, courses: picked.map((c) => c._id) };
+    });
+    const { issues, terms: checked } = await buildPlan(student, terms, { complete: true });
+    if (issues.length > 0) throw new Error(`Seed: the graduation plan for ${student.studentId} is not valid: ${issues.join('; ')}`);
+    return checked;
+  }
+
+  const ahmed = advisingDocs.find((s) => s.studentId === '53-12560');
+  const hassan = advisingDocs.find((s) => s.studentId === '54-19033');
+  const acceptNote = 'Every remaining course fits within one year and the prerequisites are in order.';
+
+  await GraduationPlan.insertMany([
+    {
+      student: ahmed._id, advisor: ahmed.advisor, status: 'Accepted', terms: await planFor(ahmed),
+      submittedAt: daysAgo(6), responseNote: acceptNote, decidedBy: coordinator._id, decidedAt: daysAgo(4),
+      decisionHistory: [{ decision: 'Accepted', note: acceptNote, by: coordinator._id, at: daysAgo(4) }],
+      createdAt: daysAgo(7),
+    },
+    {
+      student: hassan._id, advisor: hassan.advisor, status: 'Submitted', terms: await planFor(hassan),
+      submittedAt: daysAgo(2), createdAt: daysAgo(3),
+    },
+  ]);
+
+  // the notifications the app would have sent (Req 107, 113, 114)
+  const coordinators = await User.find({ role: 'coordinator', isActive: true }).select('_id');
+  await Notification.insertMany([
+    ...coordinators.map((c) => ({
+      user: c._id, title: 'Graduation plan submitted', type: NOTIFICATION_TYPES.GRADUATION, link: '/graduation',
+      message: `A graduation plan for ${hassan.fullName} is waiting for your decision.`, createdAt: daysAgo(2),
+    })),
+    {
+      user: ahmed.advisor, title: 'Graduation plan accepted', type: NOTIFICATION_TYPES.GRADUATION, link: '/graduation', isRead: true,
+      message: `The graduation plan for ${ahmed.fullName} was accepted. Note: ${acceptNote}`, createdAt: daysAgo(4),
+    },
+    {
+      user: ahmed._id, title: 'Your graduation plan is ready', type: NOTIFICATION_TYPES.GRADUATION, link: '/my-graduation-plan',
+      message: 'The coordinator accepted the graduation plan your advisor made for your remaining courses.', createdAt: daysAgo(4),
+    },
+  ]);
+  return 2;
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -654,6 +861,9 @@ async function main() {
   await seedPreferences(advisingDocs, terms.current);
   const slotChangeCount = await seedSlotChangeRequests(terms.current, offerings, advisingDocs);
   const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
+  const coordinator = staffDocs.find((u) => u.role === 'coordinator');
+  const paymentCount = await seedExtraHoursRecords(terms, advisingDocs, coordinator);
+  const planCount = await seedGraduationPlans(terms.current, advisingDocs, coordinator);
 
   console.log(`
 Done.
@@ -668,6 +878,8 @@ Done.
   Academic records:${recordCount}
   Slot changes:    ${slotChangeCount} requests from 3 advising students (Req 43-46)
   Notifications:   ${notificationCount}
+  Payments:        ${paymentCount} extra-hours records from last year (paid, outstanding, refunded, failed)
+  Graduation plans:${planCount} (Ahmed accepted, Hassan submitted)
 
 Log in with any of these (password for all: ${SEED_PASSWORD})`);
   console.table([

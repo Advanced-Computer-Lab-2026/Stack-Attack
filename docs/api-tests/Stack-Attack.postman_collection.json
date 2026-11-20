@@ -8987,138 +8987,6 @@
               }
             },
             {
-              "name": "Setup - Hassan's remaining courses and the next 3 terms",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const info = pm.response.json();",
-                      "const left = info.remainingCourses.slice();",
-                      "const remaining = new Set(left.map((c) => c.code));",
-                      "const done = new Set();",
-                      "const terms = info.upcomingTerms.map((t) => {",
-                      "  let hours = 0; const picked = [];",
-                      "  for (const c of left.slice()) {",
-                      "    if (![\"Any\", t.season].includes(c.offeringSeason)) continue;",
-                      "    if (c.prerequisites.some((p) => remaining.has(p) && !done.has(p))) continue;",
-                      "    if (hours + c.creditHours > t.creditHourLimit) continue;",
-                      "    picked.push(c); hours += c.creditHours; left.splice(left.indexOf(c), 1);",
-                      "  }",
-                      "  picked.forEach((c) => done.add(c.code));",
-                      "  return { season: t.season, academicYear: t.academicYear, courses: picked.map((c) => c.courseId) };",
-                      "});",
-                      "pm.test(\"Every remaining course fits in the next three terms\", () => pm.expect(left.map((c) => c.code)).to.eql([]));",
-                      "pm.collectionVariables.set(\"gradHassanTerms\", JSON.stringify(terms));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/students/{{gradHassanId}}/planning-info",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "students",
-                    "{{gradHassanId}}",
-                    "planning-info"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - Create Hassan's plan (Req 103)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set(\"gradPlanAccept\", pm.response.json().plan._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/students/{{gradHassanId}}/plans",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "students",
-                    "{{gradHassanId}}",
-                    "plans"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"terms\": {{gradHassanTerms}},\n  \"asDraft\": false\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Submit Hassan's plan (Req 107)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/submit",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans",
-                    "{{gradPlanAccept}}",
-                    "submit"
-                  ]
-                }
-              }
-            },
-            {
               "name": "Req 110 - Advisor sees the plans they submitted",
               "event": [
                 {
@@ -9128,8 +8996,10 @@
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                       "const items = pm.response.json().items;",
-                      "pm.test(\"Hassan's plan is listed as Submitted\", () => pm.expect(items.find((p) => p._id === pm.collectionVariables.get(\"gradPlanAccept\")).status).to.eql(\"Submitted\"));",
-                      "pm.test(\"Only this advisor's plans\", () => items.forEach((p) => pm.expect(p.advisor.email).to.eql(pm.collectionVariables.get(\"gradAdvisorEmail\"))));"
+                      "const plan = items.find((p) => p.student.studentId === \"54-19033\");",
+                      "pm.test(\"Hassan's seeded plan is listed as Submitted\", () => { pm.expect(plan).to.be.ok; pm.expect(plan.status).to.eql(\"Submitted\"); });",
+                      "pm.test(\"Only this advisor's plans\", () => items.forEach((p) => pm.expect(p.advisor.email).to.eql(pm.collectionVariables.get(\"gradAdvisorEmail\"))));",
+                      "pm.collectionVariables.set(\"gradPlanAccept\", plan._id);"
                     ]
                   }
                 }
@@ -9239,7 +9109,21 @@
               }
             },
             {
-              "name": "Setup - Ahmed's remaining courses and the next 3 terms",
+              "name": "Req 110 - Advisor Ezzat sees Ahmed's accepted plan",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans"
+                  ]
+                }
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9247,128 +9131,13 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const info = pm.response.json();",
-                      "const left = info.remainingCourses.slice();",
-                      "const remaining = new Set(left.map((c) => c.code));",
-                      "const done = new Set();",
-                      "const terms = info.upcomingTerms.map((t) => {",
-                      "  let hours = 0; const picked = [];",
-                      "  for (const c of left.slice()) {",
-                      "    if (![\"Any\", t.season].includes(c.offeringSeason)) continue;",
-                      "    if (c.prerequisites.some((p) => remaining.has(p) && !done.has(p))) continue;",
-                      "    if (hours + c.creditHours > t.creditHourLimit) continue;",
-                      "    picked.push(c); hours += c.creditHours; left.splice(left.indexOf(c), 1);",
-                      "  }",
-                      "  picked.forEach((c) => done.add(c.code));",
-                      "  return { season: t.season, academicYear: t.academicYear, courses: picked.map((c) => c.courseId) };",
-                      "});",
-                      "pm.test(\"Every remaining course fits in the next three terms\", () => pm.expect(left.map((c) => c.code)).to.eql([]));",
-                      "pm.collectionVariables.set(\"gradAhmedTerms\", JSON.stringify(terms));"
+                      "const plan = pm.response.json().items.find((p) => p.student.studentId === \"53-12560\");",
+                      "pm.test(\"Ahmed's seeded plan is listed as Accepted\", () => { pm.expect(plan).to.be.ok; pm.expect(plan.status).to.eql(\"Accepted\"); });",
+                      "pm.collectionVariables.set(\"gradPlanAhmed\", plan._id);"
                     ]
                   }
                 }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/students/{{gradAhmedId}}/planning-info",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "students",
-                    "{{gradAhmedId}}",
-                    "planning-info"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - Create Ahmed's plan (Req 103)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set(\"gradPlanReject\", pm.response.json().plan._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/students/{{gradAhmedId}}/plans",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "students",
-                    "{{gradAhmedId}}",
-                    "plans"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"terms\": {{gradAhmedTerms}},\n  \"asDraft\": false\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Submit Ahmed's plan (Req 107)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanReject}}/submit",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans",
-                    "{{gradPlanReject}}",
-                    "submit"
-                  ]
-                }
-              }
+              ]
             },
             {
               "name": "Req 110 - Log in as coordinator",
@@ -9422,7 +9191,7 @@
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
-                      "pm.test(\"Both plans are listed\", () => pm.expect(body.items.map((p) => p._id)).to.include.members([pm.collectionVariables.get(\"gradPlanAccept\"), pm.collectionVariables.get(\"gradPlanReject\")]));",
+                      "pm.test(\"Hassan's submitted and Ahmed's accepted plans are listed\", () => pm.expect(body.items.map((p) => p._id)).to.include.members([pm.collectionVariables.get(\"gradPlanAccept\"), pm.collectionVariables.get(\"gradPlanAhmed\")]));",
                       "pm.test(\"No private drafts\", () => body.items.forEach((p) => pm.expect([\"Submitted\", \"Accepted\"]).to.include(p.status)));",
                       "pm.test(\"Filter choices are returned\", () => pm.expect(body.filters.statuses).to.eql([\"Submitted\", \"Accepted\"]));",
                       "pm.collectionVariables.set(\"gradHebaId\", body.filters.advisors.find((a) => a.email === pm.collectionVariables.get(\"gradAdvisorEmail\"))._id);"
@@ -9459,7 +9228,9 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Only submitted plans\", () => pm.response.json().items.forEach((p) => pm.expect(p.status).to.eql(\"Submitted\")));"
+                      "const items = pm.response.json().items;",
+                      "pm.test(\"Only submitted plans\", () => items.forEach((p) => pm.expect(p.status).to.eql(\"Submitted\")));",
+                      "pm.test(\"Hassan's plan is one of them\", () => pm.expect(items.map((p) => p._id)).to.include(pm.collectionVariables.get(\"gradPlanAccept\")));"
                     ]
                   }
                 }
@@ -9532,14 +9303,17 @@
               }
             },
             {
-              "name": "Req 111 - Filter by submission date (today)",
+              "name": "Req 111 - Filter by submission date (last 3 days)",
               "event": [
                 {
                   "listen": "prerequest",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.collectionVariables.set(\"today\", new Date().toISOString().slice(0, 10));"
+                      "const pad = (n) => String(n).padStart(2, \"0\");",
+                      "const day = (x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;",
+                      "pm.collectionVariables.set(\"today\", day(new Date()));",
+                      "pm.collectionVariables.set(\"since3\", day(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)));"
                     ]
                   }
                 },
@@ -9549,7 +9323,9 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Today's submissions are listed\", () => pm.expect(pm.response.json().total).to.be.at.least(2));"
+                      "const ids = pm.response.json().items.map((p) => p._id);",
+                      "pm.test(\"Hassan's plan (submitted 2 days ago) is listed\", () => pm.expect(ids).to.include(pm.collectionVariables.get(\"gradPlanAccept\")));",
+                      "pm.test(\"Ahmed's plan (submitted 6 days ago) is not\", () => pm.expect(ids).to.not.include(pm.collectionVariables.get(\"gradPlanAhmed\")));"
                     ]
                   }
                 }
@@ -9563,7 +9339,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans?from={{today}}&to={{today}}",
+                  "raw": "{{baseUrl}}/graduation/plans?from={{since3}}&to={{today}}",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -9574,7 +9350,7 @@
                   "query": [
                     {
                       "key": "from",
-                      "value": "{{today}}"
+                      "value": "{{since3}}"
                     },
                     {
                       "key": "to",
@@ -10060,6 +9836,329 @@
               }
             },
             {
+              "name": "Req 113 - Reject Hassan's plan back to his advisor",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Plan is a private draft again\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Draft\"));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans",
+                    "{{gradPlanAccept}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"note\": \"Move one course to a later term and resubmit.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 110 - The rejected plan is hidden from the coordinator",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Not listed\", () => pm.expect(pm.response.json().items.map((p) => p._id)).to.not.include(pm.collectionVariables.get(\"gradPlanAccept\")));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Req 113 - A private draft looks like it does not exist",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans",
+                    "{{gradPlanAccept}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Accepted\",\n  \"note\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 110 - Log in as advisor Heba Samy",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{gradAdvisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 110 - The advisor sees their rejected plan",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const p = pm.response.json().items.find((x) => x._id === pm.collectionVariables.get(\"gradPlanAccept\"));",
+                      "pm.test(\"Listed as Rejected with the note\", () => { pm.expect(p.status).to.eql(\"Rejected\"); pm.expect(p.responseNote).to.include(\"resubmit\"); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans?status=Rejected",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Rejected"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Setup - Heba resubmits Hassan's plan (Req 107)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/submit",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans",
+                    "{{gradPlanAccept}}",
+                    "submit"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Submitted again\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Submitted\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 113 - An advisor cannot decide plans",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans",
+                    "{{gradPlanAccept}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Accepted\",\n  \"note\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 113 - Log in as coordinator again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
               "name": "Req 113 - Accept Hassan's plan",
               "event": [
                 {
@@ -10149,15 +10248,14 @@
               }
             },
             {
-              "name": "Req 113 - Reject Ahmed's plan back to his advisor",
+              "name": "Req 113 - Ahmed's accepted plan cannot be decided again",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Plan is a private draft again\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Draft\"));"
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
                     ]
                   }
                 }
@@ -10171,20 +10269,20 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanReject}}/decision",
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/decision",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "graduation",
                     "plans",
-                    "{{gradPlanReject}}",
+                    "{{gradPlanAhmed}}",
                     "decision"
                   ]
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"note\": \"Move one course to a later term and resubmit.\"\n}",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"note\": \"Second try\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10194,212 +10292,7 @@
               }
             },
             {
-              "name": "Req 110 - The rejected plan is hidden from the coordinator",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Not listed\", () => pm.expect(pm.response.json().items.map((p) => p._id)).to.not.include(pm.collectionVariables.get(\"gradPlanReject\")));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Req 113 - A private draft looks like it does not exist",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanReject}}/decision",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans",
-                    "{{gradPlanReject}}",
-                    "decision"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"decision\": \"Accepted\",\n  \"note\": \"x\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Req 110 - Log in as advisor Mohamed Ezzat",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/auth/login",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{gradAdvisor2Email}}\",\n  \"password\": \"{{password}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Req 110 - The advisor sees their rejected plan",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const p = pm.response.json().items.find((x) => x._id === pm.collectionVariables.get(\"gradPlanReject\"));",
-                      "pm.test(\"Listed as Rejected with the note\", () => { pm.expect(p.status).to.eql(\"Rejected\"); pm.expect(p.responseNote).to.include(\"resubmit\"); });"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans?status=Rejected",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans"
-                  ],
-                  "query": [
-                    {
-                      "key": "status",
-                      "value": "Rejected"
-                    }
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Req 113 - An advisor cannot decide plans",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/decision",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans",
-                    "{{gradPlanAccept}}",
-                    "decision"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"decision\": \"Accepted\",\n  \"note\": \"x\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Req 114 - Log in as Hassan (advising student)",
+              "name": "Req 114 - Log in as Hassan again",
               "event": [
                 {
                   "listen": "test",
@@ -10513,6 +10406,78 @@
               }
             },
             {
+              "name": "Req 114 - Log in as Ahmed (advising student)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{gradStudent2Email}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Req 114 - Ahmed sees the accepted plan from the seed",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/my-plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "my-plan"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "const plan = pm.response.json().plan;",
+                      "pm.test(\"Plan with terms and the coordinator note\", () => { pm.expect(plan).to.be.ok; pm.expect(plan.terms.length).to.be.above(0); pm.expect(plan.responseNote).to.be.a(\"string\").and.not.empty; });"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
               "name": "Req 114 - Log in as a normal student",
               "event": [
                 {
@@ -10587,7 +10552,8 @@
                 }
               }
             }
-          ]
+          ],
+          "description": "npm run seed creates Hassan Ragab's plan as Submitted (advisor Heba Samy) and Ahmed Samir's as Accepted (advisor Mohamed Ezzat). This folder rejects Hassan's plan, has Heba resubmit it, then accepts it. Run npm run seed first."
         },
         {
           "name": "Req 98-102, 127 - Financial records (run after npm run seed)",
@@ -11313,7 +11279,8 @@
                       "pm.collectionVariables.set(\"finPaidRef\", paid.transactionReference);",
                       "pm.collectionVariables.set(\"finDeferredId\", deferred._id);",
                       "pm.collectionVariables.set(\"finDeferredRef\", deferred.deferredChargeReference);",
-                      "pm.collectionVariables.set(\"finRequestPart\", pm.collectionVariables.get(\"finRequest1\").slice(-6));"
+                      "pm.collectionVariables.set(\"finRequestPart\", pm.collectionVariables.get(\"finRequest1\").slice(-6));",
+                      "pm.test(\"The 4 seeded records are listed too (paid, outstanding, refunded, failed)\", () => [\"SBX-4F2A91C07D\", \"DEF-2A6C9E41B0\", \"SBX-B83E5D2F16\", \"SBX-7C1D0E93A2\"].forEach((ref) => pm.expect(body.items.some((r) => r.transactionReference === ref || r.deferredChargeReference === ref)).to.be.true));"
                     ]
                   }
                 }
@@ -11622,21 +11589,22 @@
               "name": "Req 100 - Filter by date (today)",
               "event": [
                 {
-                  "listen": "prerequest",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.collectionVariables.set(\"today\", new Date().toISOString().slice(0, 10));"
-                    ]
-                  }
-                },
-                {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
                       "pm.test(\"Today's records are listed\", () => pm.expect(pm.response.json().items.map((r) => r._id)).to.include.members([pm.collectionVariables.get(\"finPaidId\"), pm.collectionVariables.get(\"finDeferredId\")]));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const d = new Date(); const pad = (n) => String(n).padStart(2, \"0\");",
+                      "pm.collectionVariables.set(\"today\", `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);"
                     ]
                   }
                 }
@@ -12391,7 +12359,8 @@
                 }
               }
             }
-          ]
+          ],
+          "description": " The seed also adds 4 records from last year: Karim paid (after a failed card attempt), Hassan deferred, Ahmed refunded."
         }
       ]
     }
@@ -12539,6 +12508,18 @@
     },
     {
       "key": "today",
+      "value": ""
+    },
+    {
+      "key": "gradStudent2Email",
+      "value": "ahmed.samir@student.guc.edu.eg"
+    },
+    {
+      "key": "gradPlanAhmed",
+      "value": ""
+    },
+    {
+      "key": "since3",
       "value": ""
     }
   ]
