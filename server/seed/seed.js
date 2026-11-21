@@ -37,6 +37,7 @@ import { slotsClash } from '../models/Slot.js';
 import { DAYS, SLOT_TIMES } from '../utils/constants.js';
 import { initialWorkflowStatus, setWorkflowStatus } from '../utils/workflow.js';
 import { staff, advisingStudents, normalStudents, electives, humaSemesters } from './data/people.js';
+import seedSprint2Records from './sprint2Records.js';
 
 export const SEED_PASSWORD = 'Password123!';
 
@@ -654,6 +655,7 @@ async function main() {
   await seedPreferences(advisingDocs, terms.current);
   const slotChangeCount = await seedSlotChangeRequests(terms.current, offerings, advisingDocs);
   const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
+  const sprint2 = await seedSprint2Records({ terms, advisingDocs, staffDocs, coursesByCode });
 
   console.log(`
 Done.
@@ -668,6 +670,9 @@ Done.
   Academic records:${recordCount}
   Slot changes:    ${slotChangeCount} requests from 3 advising students (Req 43-46)
   Notifications:   ${notificationCount}
+  Extra hours:     ${sprint2.requests} requests, ${sprint2.payments} financial records (Req 84-102)
+  Graduation:      ${sprint2.plans} plans (accepted for Hassan, draft for Omar), ${sprint2.exitExams} pending exit exam (Req 104-115)
+  Activity:        ${sprint2.activity} history entries from last term (Req 123-126)
 
 Log in with any of these (password for all: ${SEED_PASSWORD})`);
   console.table([

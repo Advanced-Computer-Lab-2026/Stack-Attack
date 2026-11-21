@@ -1,0 +1,325 @@
+// sprint2Records.js — Sprint 2 records the seed adds, so every list has data
+// before anyone clicks anything (called from seed.js after the slot-change requests)
+// Owner: Member 1 — Scrum & Integration (shared)
+//
+// What it adds, and for which requirements:
+//  - Extra-hours requests in every state (Req 84-87, 95): pending, rejected, paid, deferred
+//  - Their financial records (Req 97-102, 127): a failed and a paid gateway payment,
+//    and an outstanding deferred charge, so a refund and a cancel can both be shown
+//  - Graduation plans: an accepted one for Hassan (Req 110-114) and an unfinished draft
+//    for Omar (Req 104-106). Each is checked with the app's own rules (buildPlan).
+//  - A pending exit-exam request (Req 109, 115)
+//  - Schedule activity history from last term (Req 123-126): processed and reopened
+//
+// Left free on purpose for the live test: Karim (54-18652), Mariam (56-30118) and
+// Ahmed Wael (53-12560) have no extra-hours request, graduation plan or exit exam,
+// so Req 83, 103-108 can be done from scratch. Each of them has exactly one remaining
+// failed course, so an exit exam can be requested for them (Req 108). Of all the
+// advising students, only Ahmed Wael and Hassan can have a COMPLETE graduation plan:
+// the others have more courses left than fit in the next three terms.
+
+import crypto from 'node:crypto';
+import AcademicRecord from '../models/AcademicRecord.js';
+import Course from '../models/Course.js';
+import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import Payment from '../models/Payment.js';
+import GraduationPlan from '../models/GraduationPlan.js';
+import ExitExamRequest from '../models/ExitExamRequest.js';
+import ActivityLog from '../models/ActivityLog.js';
+import { buildPlan } from '../controllers/graduationController.js';
+import {
+  ACTIVITY_ACTIONS,
+  EXTRA_HOUR_PRICE,
+  PROBATION_HOUR_REDUCTION,
+  SETTLEMENT_OPTIONS,
+  TERM_SEASONS,
+  standardAllowance,
+} from '../utils/constants.js';
+
+// Same shape as the app's references: WAL-/SBX-/DEF- and 10 hex characters
+const reference = (prefix) => `${prefix}-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+const daysAgo = (n, hour = 10) => {
+  const d = new Date(Date.now() - n * 24 * 60 * 60 * 1000);
+  d.setHours(hour, 0, 0, 0);
+  return d;
+};
+const byStudentId = (docs, id) => docs.find((s) => s.studentId === id);
+const byEmail = (docs, email) => docs.find((u) => u.email === email);
+
+// One requested course, priced the way the app prices it (Req 83, 88)
+function priced(course, isRepeat = false) {
+  const pricePerHour = isRepeat ? EXTRA_HOUR_PRICE.REPEATED : EXTRA_HOUR_PRICE.NEW;
+  return { course: course._id, creditHours: course.creditHours, isRepeat, pricePerHour, subtotal: course.creditHours * pricePerHour };
+}
+
+// ---------- extra-hours requests and their financial records ----------
+
+async function seedExtraHours({ term, advisingDocs, staffDocs, coursesByCode }) {
+  const coordinator = staffDocs.find((u) => u.role === 'coordinator');
+  const [elective1, elective2] = [...coursesByCode.values()].filter((c) => c.courseType === 'elective');
+
+  const request = (student, advisor, courses, extra) => {
+    const requestedHours = courses.reduce((sum, c) => sum + c.creditHours, 0);
+    return {
+      student: student._id,
+      advisor: advisor._id,
+      term: term._id,
+      reason: 'Over allowance',
+      courses,
+      requestedHours,
+      totalCost: courses.reduce((sum, c) => sum + c.subtotal, 0),
+      eligibility: {
+        allowedHours: standardAllowance(student.currentSemester),
+        currentHours: standardAllowance(student.currentSemester),
+        isProbation: student.academicStanding === 'Probation',
+        graduatingWithinYear: student.currentSemester >= 9,
+        graduationBasis: 'Remaining credit hours',
+      },
+      ...extra,
+    };
+  };
+  const requested = (advisor, at) => ({ status: 'Pending', note: 'Requested by the Advisor', by: advisor._id, at });
+
+  const hassan = byStudentId(advisingDocs, '54-19033'); // advisor Heba
+  const youssef = byStudentId(advisingDocs, '55-20417'); // advisor Sherif
+  const nour = byStudentId(advisingDocs, '55-21903'); // advisor Sherif
+  const omar = byStudentId(advisingDocs, '52-10234'); // advisor Dina, on probation
+  const heba = byEmail(staffDocs, 'heba.samy@guc.edu.eg');
+  const sherif = byEmail(staffDocs, 'sherif.nagy@guc.edu.eg');
+  const dina = byEmail(staffDocs, 'dina.fathy@guc.edu.eg');
+
+  // 1. Hassan: approved, the first gateway payment failed, the retry was paid (refundable, Req 102)
+  const failedRef = reference('SBX');
+  const paidRef = reference('SBX');
+  const hassanCourses = [priced(elective1)];
+  const hassanReq = request(hassan, heba, hassanCourses, {
+    decision: 'Approved',
+    responseNote: 'Approved: graduating this year and within the maximum load.',
+    decidedBy: coordinator._id,
+    decidedAt: daysAgo(9),
+    settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+    settlementStatus: 'Paid',
+    hoursApplied: true,
+    history: [
+      requested(heba, daysAgo(11)),
+      { status: 'Approved', note: 'Approved: graduating this year and within the maximum load.', by: coordinator._id, at: daysAgo(9) },
+      { status: 'Awaiting Payment Choice', note: '', by: null, at: daysAgo(9) },
+      { status: 'Failed', note: `Gateway ${failedRef} failed`, by: hassan._id, at: daysAgo(8, 12) },
+      { status: 'Paid', note: `Gateway ${paidRef}`, by: hassan._id, at: daysAgo(8, 13) },
+    ],
+  });
+
+  // 2. Youssef: approved and added to the next installment (cancellable, Req 102)
+  const youssefCourses = [priced(elective2)];
+  const youssefReq = request(youssef, sherif, youssefCourses, {
+    decision: 'Approved',
+    responseNote: 'Approved for this term only.',
+    decidedBy: coordinator._id,
+    decidedAt: daysAgo(6),
+    settlementOption: SETTLEMENT_OPTIONS.DEFER,
+    settlementStatus: 'Deferred to Next Installment',
+    hoursApplied: true,
+  });
+  const installment = (() => {
+    const [start, end] = term.academicYear.split('/').map(Number);
+    return term.season === 'Winter' ? `Spring ${start}/${end} — installment 1` : `Winter ${start + 1}/${end + 1} — installment 1`;
+  })();
+  const deferredRef = reference('DEF');
+  youssefReq.history = [
+    requested(sherif, daysAgo(7)),
+    { status: 'Approved', note: 'Approved for this term only.', by: coordinator._id, at: daysAgo(6) },
+    { status: 'Awaiting Payment Choice', note: '', by: null, at: daysAgo(6) },
+    { status: 'Deferred to Next Installment', note: `${installment} (${deferredRef})`, by: youssef._id, at: daysAgo(5) },
+  ];
+
+  // 3. Nour: waiting for the Coordinator (Req 87)
+  const nourReq = request(nour, sherif, [priced(elective1)], { history: [requested(sherif, daysAgo(2))] });
+
+  // 4. Omar: rejected, on probation (Req 86 filter by decision)
+  const omarReq = request(omar, dina, [priced(elective2, true)], {
+    decision: 'Rejected',
+    responseNote: 'Rejected: students on academic probation cannot take extra credit hours.',
+    decidedBy: coordinator._id,
+    decidedAt: daysAgo(3),
+    history: [
+      requested(dina, daysAgo(4)),
+      { status: 'Rejected', note: 'Rejected: students on academic probation cannot take extra credit hours.', by: coordinator._id, at: daysAgo(3) },
+    ],
+  });
+
+  const [hassanDoc, youssefDoc] = await ExtraHoursRequest.insertMany([hassanReq, youssefReq, nourReq, omarReq]);
+  // createdAt = submission date (Req 84): set it to when the Advisor asked
+  await Promise.all([
+    [hassanDoc, 11], [youssefDoc, 7],
+  ].map(([doc, days]) => ExtraHoursRequest.collection.updateOne({ _id: doc._id }, { $set: { createdAt: daysAgo(days) } })));
+  const others = await ExtraHoursRequest.find({ student: { $in: [nour._id, omar._id] } });
+  await Promise.all(others.map((doc) =>
+    ExtraHoursRequest.collection.updateOne({ _id: doc._id }, { $set: { createdAt: doc.history[0].at } })));
+
+  const payments = await Payment.insertMany([
+    {
+      student: hassan._id, request: hassanDoc._id, amount: hassanDoc.totalCost,
+      settlementOption: SETTLEMENT_OPTIONS.PAY_NOW, method: 'gateway', status: 'Failed',
+      transactionReference: failedRef, failedAt: daysAgo(8, 12),
+    },
+    {
+      student: hassan._id, request: hassanDoc._id, amount: hassanDoc.totalCost,
+      settlementOption: SETTLEMENT_OPTIONS.PAY_NOW, method: 'gateway', status: 'Paid',
+      transactionReference: paidRef, paidAt: daysAgo(8, 13),
+    },
+    {
+      student: youssef._id, request: youssefDoc._id, amount: youssefDoc.totalCost,
+      settlementOption: SETTLEMENT_OPTIONS.DEFER, method: null, status: 'Outstanding',
+      deferredChargeReference: deferredRef, installment,
+    },
+  ]);
+  const paymentDates = [daysAgo(8, 12), daysAgo(8, 13), daysAgo(5)];
+  await Promise.all(payments.map((p, i) => Payment.collection.updateOne({ _id: p._id }, { $set: { createdAt: paymentDates[i] } })));
+
+  return { requests: 4, payments: payments.length };
+}
+
+// ---------- graduation plans ----------
+
+// The next three terms after the current one (same order as the app: Winter -> Spring -> Summer)
+function nextTerms(term, count = 3) {
+  const list = [];
+  let i = TERM_SEASONS.indexOf(term.season);
+  let [start, end] = term.academicYear.split('/').map(Number);
+  for (let n = 0; n < count; n += 1) {
+    i += 1;
+    if (i === TERM_SEASONS.length) {
+      i = 0;
+      start += 1;
+      end += 1;
+    }
+    list.push({ season: TERM_SEASONS[i], academicYear: `${start}/${end}` });
+  }
+  return list;
+}
+
+// Places every remaining course in the earliest term that offers it, once its
+// prerequisites are done, within the term's hour limit. buildPlan checks the result.
+async function draftPlan(student, term, { complete = true } = {}) {
+  const records = await AcademicRecord.find({ student: student._id }).select('course status');
+  const doneIds = new Set(records.filter((r) => ['passed', 'current'].includes(r.status)).map((r) => String(r.course)));
+  const curriculum = await Course.find({ majors: student.major, courseType: { $ne: 'elective' } }).sort({ recommendedSemester: 1, code: 1 });
+  const done = new Set(curriculum.filter((c) => doneIds.has(String(c._id))).map((c) => c.code));
+  const extraDone = await Course.find({ _id: { $in: [...doneIds] } }).select('code');
+  extraDone.forEach((c) => done.add(c.code));
+  let left = curriculum.filter((c) => !doneIds.has(String(c._id)));
+
+  let semester = student.currentSemester;
+  const terms = [];
+  for (const t of nextTerms(term)) {
+    if (t.season !== 'Summer') semester += 1;
+    const standard = standardAllowance(Math.min(semester, 10));
+    // same limit as the app: 25% fewer hours on probation
+    const limit = student.academicStanding === 'Probation' ? Math.min(standard, Math.ceil(standard * (1 - PROBATION_HOUR_REDUCTION))) : standard;
+    const placed = [];
+    let hours = 0;
+    for (const c of left) {
+      const offered = ['Any', t.season].includes(c.offeringSeason);
+      const ready = c.prerequisites.every((p) => done.has(p));
+      if (offered && ready && hours + c.creditHours <= limit) {
+        placed.push(c);
+        hours += c.creditHours;
+      }
+    }
+    placed.forEach((c) => done.add(c.code)); // counts as done only for later terms
+    left = left.filter((c) => !placed.includes(c));
+    terms.push({ ...t, courses: placed.map((c) => c._id) });
+  }
+  const { issues, terms: checked } = await buildPlan(student, terms, { complete });
+  return issues.length ? { issues } : { terms: checked };
+}
+
+async function seedGraduationPlans({ term, advisingDocs, staffDocs }) {
+  const coordinator = staffDocs.find((u) => u.role === 'coordinator');
+  // Only Hassan (54-19033) and Ahmed Wael (53-12560) have few enough courses left to place
+  // them all in the next three terms, so only they can have a complete plan. Ahmed is left
+  // free for the live test (Req 103-107, 113): his advisor Mohamed Ezzat makes the plan.
+  const wanted = [
+    // [student ID, advisor email, status]
+    ['54-19033', 'heba.samy@guc.edu.eg', 'Accepted'], // the student can view it (Req 114)
+    ['52-10234', 'dina.fathy@guc.edu.eg', 'Draft'], // Dina can update or delete it (Req 104-105)
+  ];
+  let created = 0;
+  for (const [studentId, advisorEmail, status] of wanted) {
+    const student = byStudentId(advisingDocs, studentId);
+    const advisor = byEmail(staffDocs, advisorEmail);
+    // a draft is unfinished, so only its structure is checked (the same as Req 106)
+    const plan = await draftPlan(student, term, { complete: status !== 'Draft' });
+    if (plan.issues) {
+      console.warn(`  (no graduation plan for ${student.fullName}: ${plan.issues[0]})`);
+      continue;
+    }
+    const decided = status === 'Accepted'
+      ? {
+          submittedAt: daysAgo(12),
+          responseNote: 'Accepted: every remaining course is placed and each term is within the limit.',
+          decidedBy: coordinator._id,
+          decidedAt: daysAgo(10),
+          decisionHistory: [{ decision: 'Accepted', note: 'Accepted: every remaining course is placed and each term is within the limit.', by: coordinator._id, at: daysAgo(10) }],
+        }
+      : {};
+    await GraduationPlan.create({ student: student._id, advisor: advisor._id, status, terms: plan.terms, ...decided });
+    created += 1;
+  }
+  return created;
+}
+
+// ---------- exit exam ----------
+
+// Nour has exactly one remaining failed course (DE 404): a pending request for the Coordinator
+async function seedExitExam({ advisingDocs, staffDocs, coursesByCode }) {
+  const nour = byStudentId(advisingDocs, '55-21903');
+  const sherif = byEmail(staffDocs, 'sherif.nagy@guc.edu.eg');
+  const course = coursesByCode.get('DE 404');
+  if (!nour || !sherif || !course) return 0;
+  await ExitExamRequest.create({
+    student: nour._id,
+    advisor: sherif._id,
+    course: course._id,
+    reason: 'DE 404 is her only remaining failed course and it clashes with the courses she must take before graduating.',
+  });
+  return 1;
+}
+
+// ---------- schedule activity history (last term) ----------
+
+async function seedActivity({ terms, advisingDocs, staffDocs }) {
+  const spring = terms.previousSpring;
+  const springName = `${spring.season} ${spring.academicYear}`;
+  const entry = (actorEmail, action, studentId, at, reason = '') => {
+    const actor = byEmail(staffDocs, actorEmail);
+    const student = byStudentId(advisingDocs, studentId);
+    return {
+      actor: actor._id, actorName: actor.fullName, actorEmail: actor.email, actorRole: actor.role,
+      action, student: student._id, studentCode: student.studentId, studentName: student.fullName,
+      term: spring._id, reason,
+      details: `${springName} schedule ${action === ACTIVITY_ACTIONS.SCHEDULE_REOPENED ? 'reopened' : 'processed'}`,
+      createdAt: at, updatedAt: at,
+    };
+  };
+  const P = ACTIVITY_ACTIONS.SCHEDULE_PROCESSED;
+  const R = ACTIVITY_ACTIONS.SCHEDULE_REOPENED;
+  const docs = [
+    entry('dina.fathy@guc.edu.eg', P, '52-10234', new Date('2026-02-24T10:15:00')),
+    entry('heba.samy@guc.edu.eg', P, '54-19033', new Date('2026-02-25T11:40:00')),
+    entry('mohamed.ezzat@guc.edu.eg', P, '53-12560', new Date('2026-02-26T09:05:00')),
+    entry('rania.mahmoud@guc.edu.eg', R, '53-12560', new Date('2026-03-02T13:20:00'), 'A late grade change was recorded after processing, so the schedule had to be updated.'),
+    entry('mohamed.ezzat@guc.edu.eg', P, '53-12560', new Date('2026-03-03T10:00:00')),
+    entry('yasmine.adel@guc.edu.eg', P, '54-18652', new Date('2026-03-04T12:30:00')),
+  ];
+  await ActivityLog.collection.insertMany(docs); // keep the dates above (create() would set them to now)
+  return docs.length;
+}
+
+export default async function seedSprint2Records({ terms, advisingDocs, staffDocs, coursesByCode }) {
+  const extra = await seedExtraHours({ term: terms.current, advisingDocs, staffDocs, coursesByCode });
+  const plans = await seedGraduationPlans({ term: terms.current, advisingDocs, staffDocs });
+  const exitExams = await seedExitExam({ advisingDocs, staffDocs, coursesByCode });
+  const activity = await seedActivity({ terms, advisingDocs, staffDocs });
+  return { ...extra, plans, exitExams, activity };
+}
