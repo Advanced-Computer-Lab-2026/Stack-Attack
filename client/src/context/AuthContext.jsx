@@ -17,48 +17,25 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import * as authApi from '../services/authApi';
 
 const AuthContext = createContext(null);
-const SESSION_KEY = 'sa-tab-session';
-const markTab = (on) => {
+
+// Logging out in one tab logs out every open tab at once (the cookie is shared by all of them).
+const LOGOUT_SIGNAL = 'sa-logout';
+const tellOtherTabs = () => {
   try {
-    if (on) sessionStorage.setItem(SESSION_KEY, '1');
-    else sessionStorage.removeItem(SESSION_KEY);
+    localStorage.setItem(LOGOUT_SIGNAL, String(Date.now()));
   } catch {
-    /* storage blocked */
+    /* storage blocked: the other tabs notice on their next request (401) */
   }
 };
-
-// true when this page load was the user pressing refresh (not a new visit)
-function wasRefreshed() {
-  try {
-    const nav = performance.getEntriesByType('navigation')[0];
-    if (nav) return nav.type === 'reload';
-    return performance.navigation?.type === 1; // older browsers
-  } catch {
-    return false;
-  }
-}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true); // true until we know if the cookie is still valid
 
-  // On page load: is there a valid login cookie?
-  // Only a REFRESH keeps you logged in. Any other way of arriving (a new tab,
-  // typing the address, coming back from another site, reopening the browser)
-  // ends the old session, so you log in again.
+  // On page load: is there a valid login cookie? The login is kept for every tab, a typed
+  // address, a refresh, and coming back from another site (e.g. Google Calendar, Req 116),
+  // until the user logs out or the session ends (1 day, password reset, deactivation).
   useEffect(() => {
-    let openedBefore = false;
-    try {
-      openedBefore = sessionStorage.getItem(SESSION_KEY) === '1' && wasRefreshed();
-    } catch {
-      /* storage blocked: behave like a fresh visit */
-    }
-    if (!openedBefore) {
-      authApi.logout().catch(() => {}); // ends any session left from last time
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     authApi
       .getMe()
       .then((data) => setUser(data.user))
@@ -66,17 +43,13 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  // Coming back with the browser's Back button can show the page from memory
-  // without loading it again: treat that as leaving and coming back too.
+  // Another tab logged out: show the login page here too
   useEffect(() => {
-    const onPageShow = (event) => {
-      if (!event.persisted) return;
-      authApi.logout().catch(() => {});
-      markTab(false);
-      setUser(null);
+    const onStorage = (event) => {
+      if (event.key === LOGOUT_SIGNAL) setUser(null);
     };
-    window.addEventListener('pageshow', onPageShow);
-    return () => window.removeEventListener('pageshow', onPageShow);
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   // api.js fires this when the server says the session is no longer valid
@@ -89,7 +62,6 @@ export function AuthProvider({ children }) {
   // Req 1. Returns the user so the caller can redirect; throws on failure.
   const login = useCallback(async (email, password) => {
     const data = await authApi.login(email, password);
-    markTab(true);
     setUser(data.user);
     return data.user;
   }, []);
@@ -101,7 +73,7 @@ export function AuthProvider({ children }) {
     } catch {
       /* already logged out on the server, or unreachable: still log out locally */
     }
-    markTab(false);
+    tellOtherTabs();
     setUser(null);
   }, []);
 

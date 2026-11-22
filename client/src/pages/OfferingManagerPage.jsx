@@ -4,7 +4,9 @@
 // Req 22: offer a course in a term (instructors, which major/semester groups take it)
 // Req 23: add lecture / tutorial / lab slots (day, GUC time slot, room, capacity);
 //         the server rejects a room that is already used at that time
-// Req 25: change a slot's capacity (never below the students already in it)
+// Req 25: change a slot's day, time, room, group and capacity (never below the students
+//         already in it, and never into a clash for them), and an offering's instructors
+//         and eligible groups; every slot shows its remaining capacity (Req 23, 25)
 // Req 26: delete slots / offerings that have no students
 // Req 27: publish or unpublish the term's offerings so schedules can use them
 // Req 24: copy a previous Winter / Spring / Summer term's offerings into the
@@ -36,6 +38,8 @@ export default function OfferingManagerPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [newOffering, setNewOffering] = useState(null); // { course, instructors, groups: [{major, semester}] }
   const [slot, setSlot] = useState(EMPTY_SLOT);
+  const [editingSlotId, setEditingSlotId] = useState(null); // Req 25: the slot being changed in the form
+  const [details, setDetails] = useState(null); // Req 25: { instructors, groups } while editing the offering
   const [capacityEdit, setCapacityEdit] = useState({}); // slotId -> value
   const [confirm, setConfirm] = useState(null); // { text, run }
   const [saving, setSaving] = useState(false);
@@ -59,6 +63,13 @@ export default function OfferingManagerPage() {
       .catch((err) => say('error', getErrorMessage(err)))
       .finally(() => setLoading(false));
   }, []);
+
+  // a different offering (or none) closes the edit forms
+  useEffect(() => {
+    setEditingSlotId(null);
+    setDetails(null);
+    setSlot(EMPTY_SLOT);
+  }, [selectedId]);
 
   useEffect(() => {
     setSelectedId(null);
@@ -127,21 +138,56 @@ export default function OfferingManagerPage() {
   const saveSlot = async (e) => {
     e.preventDefault();
     const time = SLOT_TIMES.find((t) => String(t.slot) === slot.time);
+    const body = {
+      type: slot.type,
+      groupNumber: Number(slot.groupNumber),
+      day: slot.day,
+      startTime: time.startTime,
+      endTime: time.endTime,
+      room: slot.room.trim(),
+      capacity: Number(slot.capacity),
+    };
+    const ok = await run(
+      () => (editingSlotId ? updateSlot(selected._id, editingSlotId, body) : addSlot(selected._id, body)),
+      editingSlotId ? `${capitalize(slot.type)} group ${slot.groupNumber} updated.` : `${capitalize(slot.type)} slot added.`
+    );
+    if (ok) {
+      setEditingSlotId(null);
+      setSlot((s) => ({ ...EMPTY_SLOT, type: s.type, day: s.day }));
+    }
+  };
+
+  // Req 25: load a slot into the form to change it
+  const startSlotEdit = (s) => {
+    const time = SLOT_TIMES.find((t) => t.startTime === s.startTime) ?? SLOT_TIMES[0];
+    setEditingSlotId(s._id);
+    setSlot({ type: s.type, groupNumber: String(s.groupNumber), day: s.day, time: String(time.slot), room: s.room, capacity: String(s.capacity) });
+    detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const cancelSlotEdit = () => {
+    setEditingSlotId(null);
+    setSlot(EMPTY_SLOT);
+  };
+
+  // Req 25: instructors and eligible major/semester groups
+  const startDetailsEdit = () =>
+    setDetails({
+      instructors: selected.instructors.join(', '),
+      groups: selected.eligibleGroups?.length ? selected.eligibleGroups.map((g) => ({ major: g.major, semester: String(g.semester) })) : [{ major: 'CSEN', semester: '' }],
+    });
+  const saveDetails = async (e) => {
+    e.preventDefault();
     const ok = await run(
       () =>
-        addSlot(selected._id, {
-          type: slot.type,
-          groupNumber: Number(slot.groupNumber),
-          day: slot.day,
-          startTime: time.startTime,
-          endTime: time.endTime,
-          room: slot.room.trim(),
-          capacity: Number(slot.capacity),
+        updateOffering(selected._id, {
+          instructors: details.instructors.split(',').map((x) => x.trim()).filter(Boolean),
+          eligibleGroups: details.groups.filter((g) => g.semester).map((g) => ({ major: g.major, semester: Number(g.semester) })),
         }),
-      `${capitalize(slot.type)} slot added.`
+      'Offering details saved.'
     );
-    if (ok) setSlot((s) => ({ ...EMPTY_SLOT, type: s.type, day: s.day }));
+    if (ok) setDetails(null);
   };
+  const setGroup = (i, change) => setDetails((d) => ({ ...d, groups: d.groups.map((g, j) => (j === i ? { ...g, ...change } : g)) }));
 
   if (loading) {
     return (
@@ -282,14 +328,41 @@ export default function OfferingManagerPage() {
                 <Button variant="secondary" size="sm" onClick={() => run(() => updateOffering(selected._id, { isPublished: !selected.isPublished }), selected.isPublished ? 'Offering unpublished.' : 'Offering published.')}>
                   {selected.isPublished ? 'Unpublish' : 'Publish'}
                 </Button>
+                {!details && <Button variant="secondary" size="sm" onClick={startDetailsEdit}>Edit instructors and groups</Button>}
                 <Button variant="ghost" size="sm"
                   onClick={() => setConfirm({ text: `Delete the ${selected.course.code} offering and all its slots?`, run: () => run(() => deleteOffering(selected._id), 'Offering deleted.').then(() => setSelectedId(null)) })}>
                   Delete offering
                 </Button>
               </div>
+              {details && (
+                <form onSubmit={saveDetails} className="card">
+                  <h3>Instructors and eligible groups</h3>
+                  <FormInput label="Instructors" value={details.instructors} placeholder="Dr. Name, Eng. Name" hint="Separate names with commas"
+                    onChange={(e) => setDetails({ ...details, instructors: e.target.value })} />
+                  <strong className="small">Offered to</strong>
+                  {details.groups.map((g, i) => (
+                    <div key={i} className="toolbar">
+                      <FormInput label="Major" as="select" value={g.major} options={MAJORS.map((m) => ({ value: m }))} onChange={(e) => setGroup(i, { major: e.target.value })} />
+                      <FormInput label="Semester" type="number" min="1" max="10" value={g.semester} onChange={(e) => setGroup(i, { semester: e.target.value })} />
+                      {details.groups.length > 1 && (
+                        <Button variant="ghost" size="sm" onClick={() => setDetails({ ...details, groups: details.groups.filter((_, j) => j !== i) })}>Remove</Button>
+                      )}
+                    </div>
+                  ))}
+                  <div className="row">
+                    <Button variant="ghost" size="sm" onClick={() => setDetails({ ...details, groups: [...details.groups, { major: 'CSEN', semester: '' }] })}>Add another group</Button>
+                    <span className="spacer" />
+                    <Button variant="secondary" size="sm" onClick={() => setDetails(null)}>Cancel</Button>
+                    <Button type="submit" size="sm" loading={saving}>Save details</Button>
+                  </div>
+                </form>
+              )}
               <br />
 
-              <h3>Add a slot</h3>
+              <h3>{editingSlotId ? `Change ${slot.type} group ${slot.groupNumber}` : 'Add a slot'}</h3>
+              {editingSlotId && (
+                <p className="muted small">Students already in this slot keep it. A new day or time is refused if it would clash with anything else in their timetables.</p>
+              )}
               <form onSubmit={saveSlot}>
                 <div className="form-grid">
                   <FormInput label="Type" as="select" value={slot.type} onChange={(e) => setSlot({ ...slot, type: e.target.value })} options={SLOT_TYPES.map((t) => ({ value: t, label: capitalize(t) }))} />
@@ -300,7 +373,10 @@ export default function OfferingManagerPage() {
                   <FormInput label="Room" value={slot.room} placeholder="C7.301" onChange={(e) => setSlot({ ...slot, room: e.target.value })} required />
                   <FormInput label="Capacity" type="number" min="1" value={slot.capacity} onChange={(e) => setSlot({ ...slot, capacity: e.target.value })} required />
                 </div>
-                <Button type="submit" size="sm" loading={saving}>Add slot</Button>
+                <div className="row">
+                  <Button type="submit" size="sm" loading={saving}>{editingSlotId ? 'Save slot' : 'Add slot'}</Button>
+                  {editingSlotId && <Button variant="secondary" size="sm" onClick={cancelSlotEdit}>Cancel</Button>}
+                </div>
               </form>
           <br />
           <h3>Slots</h3>
@@ -312,6 +388,14 @@ export default function OfferingManagerPage() {
               { key: 'time', header: 'Time', render: (s) => `${s.startTime}–${s.endTime}` },
               { key: 'room', header: 'Room' },
               { key: 'assignedCount', header: 'Students' },
+              {
+                key: 'remaining',
+                header: 'Remaining',
+                render: (s) => {
+                  const left = s.capacity - s.assignedCount;
+                  return <span className={`badge ${left === 0 ? 'badge-danger' : left <= 3 ? 'badge-warning' : 'badge-success'}`}>{left} / {s.capacity}</span>;
+                },
+              },
               {
                 key: 'capacity',
                 header: 'Capacity',
@@ -331,9 +415,12 @@ export default function OfferingManagerPage() {
                 key: 'delete',
                 header: '',
                 render: (s) => (
+                  <span className="row">
+                  <Button variant="secondary" size="sm" onClick={() => startSlotEdit(s)}>Edit</Button>
                   <Button variant="ghost" size="sm" onClick={() => setConfirm({ text: `Delete ${s.type} group ${s.groupNumber} (${s.day} ${s.startTime})?`, run: () => run(() => deleteSlot(selected._id, s._id), 'Slot deleted.') })}>
                     Delete
                   </Button>
+                  </span>
                 ),
               },
             ]}

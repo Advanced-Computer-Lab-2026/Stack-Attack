@@ -65,16 +65,16 @@ function ReversalPanel({ record, onReversed }) {
       </p>
       {error && <div className="alert alert-error">{error}</div>}
       <FormInput
-        label="Reason (required)"
+        label="Reason (optional)"
         as="textarea"
         value={note}
         rows={2}
         maxLength={1000}
         onChange={(e) => setNote(e.target.value)}
-        hint="Kept in the record's history. The student and advisor see it in their notification."
+        hint="If you write one, it is kept in the record's history and the student and advisor see it in their notification."
       />
       {!confirming ? (
-        <Button variant="danger" disabled={!note.trim()} onClick={() => setConfirming(true)}>
+        <Button variant="danger" onClick={() => setConfirming(true)}>
           {isRefund ? 'Refund to wallet' : 'Cancel deferred charge'}
         </Button>
       ) : (

@@ -128,10 +128,19 @@ export default function ExtraHoursRequestCard({ studentId }) {
           <div>
             <dt>Maximum total</dt>
             <dd>
-              {limits.maxTotal} hours
-              <span className="muted">
-                {limits.graduatingWithinYear ? 'Graduating within one year' : 'Standard + 3 (not graduating within one year)'}
-              </span>
+              {limits.probation ? (
+                <>
+                  {limits.allowed} hours
+                  <span className="muted">On probation: no extra hours are allowed</span>
+                </>
+              ) : (
+                <>
+                  {limits.maxTotal} hours
+                  <span className="muted">
+                    {limits.graduatingWithinYear ? 'Graduating within one year' : 'Standard + 3 (not graduating within one year)'}
+                  </span>
+                </>
+              )}
             </dd>
           </div>
           <div>

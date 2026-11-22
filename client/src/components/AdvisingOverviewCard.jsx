@@ -15,7 +15,8 @@ import { statusBadgeClass } from '../constants';
 
 const courseList = (courses) => courses.map((c) => c.code).join(', ');
 
-export default function AdvisingOverviewCard({ studentId }) {
+// showBachelor={false}: the page already has the Bachelor project card (it shows eligibility once)
+export default function AdvisingOverviewCard({ studentId, showBachelor = true }) {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -94,6 +95,7 @@ export default function AdvisingOverviewCard({ studentId }) {
             </div>
           </dl>
 
+          {showBachelor && (
           <div className="card-section">
           <h3>Bachelor project</h3>
           <dl className="details details-2">
@@ -120,6 +122,7 @@ export default function AdvisingOverviewCard({ studentId }) {
             </div>
           </dl>
           </div>
+          )}
         </>
       )}
     </div>

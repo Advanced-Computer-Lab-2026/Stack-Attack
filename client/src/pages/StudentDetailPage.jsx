@@ -14,6 +14,7 @@ import StudentScheduleCard from '../components/StudentScheduleCard';
 import AdvisingDraftCard from '../components/AdvisingDraftCard';
 import AdvisingOverviewCard from '../components/AdvisingOverviewCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
+import ScheduleHistoryCard from '../components/ScheduleHistoryCard';
 import { getErrorMessage } from '../services/api';
 import { getStudent, setAccountActive } from '../services/studentApi';
 import { capitalize, formatDate, statusBadgeClass } from '../constants';
@@ -131,6 +132,9 @@ export default function StudentDetailPage() {
 
           {/* Req 31: coordinators and admins (read-only) see the student's schedule */}
           <StudentScheduleCard studentId={student._id} />
+
+          {/* Req 123: this student's schedule processing and reopening history */}
+          {student.studentType === 'advising' && <ScheduleHistoryCard studentCode={student.studentId} />}
 
           {user.role === 'admin' && (
             <div className="card">
