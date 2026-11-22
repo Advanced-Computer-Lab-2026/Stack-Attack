@@ -8897,276 +8897,13 @@
     },
     {
       "name": "Member 7 - Graduation review & Financial records (Req 98-102, 110-114, 127)",
-      "description": "Ali. Run on a freshly seeded database (cd server && npm run seed): the setup steps create real plans, extra-hours requests and payments through the team's own endpoints.",
+      "description": "Ali. Run right after cd server && npm run seed. The seed (server/seed/sprint2Records.js) gives Hassan an accepted graduation plan, Omar a private draft, a paid and a failed payment for Hassan and a deferred charge for Youssef. Ahmed is left free, so this folder makes his plan, rejects it, has it resubmitted and accepts it.",
       "item": [
         {
           "name": "Req 110-114 - Graduation plan review (run after npm run seed)",
           "item": [
             {
-              "name": "Setup - Log in as advisor Heba Samy",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/auth/login",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{gradAdvisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Find Hassan Ragab (54-19033)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const s = pm.response.json().items.find((x) => x.studentId === \"54-19033\");",
-                      "pm.test(\"Student found\", () => pm.expect(s).to.be.ok);",
-                      "pm.collectionVariables.set(\"gradHassanId\", s._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/advising/students?search=54-19033",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "advising",
-                    "students"
-                  ],
-                  "query": [
-                    {
-                      "key": "search",
-                      "value": "54-19033"
-                    }
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - Hassan's remaining courses and the next 3 terms",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const info = pm.response.json();",
-                      "const left = info.remainingCourses.slice();",
-                      "const remaining = new Set(left.map((c) => c.code));",
-                      "const done = new Set();",
-                      "const terms = info.upcomingTerms.map((t) => {",
-                      "  let hours = 0; const picked = [];",
-                      "  for (const c of left.slice()) {",
-                      "    if (![\"Any\", t.season].includes(c.offeringSeason)) continue;",
-                      "    if (c.prerequisites.some((p) => remaining.has(p) && !done.has(p))) continue;",
-                      "    if (hours + c.creditHours > t.creditHourLimit) continue;",
-                      "    picked.push(c); hours += c.creditHours; left.splice(left.indexOf(c), 1);",
-                      "  }",
-                      "  picked.forEach((c) => done.add(c.code));",
-                      "  return { season: t.season, academicYear: t.academicYear, courses: picked.map((c) => c.courseId) };",
-                      "});",
-                      "pm.test(\"Every remaining course fits in the next three terms\", () => pm.expect(left.map((c) => c.code)).to.eql([]));",
-                      "pm.collectionVariables.set(\"gradHassanTerms\", JSON.stringify(terms));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/students/{{gradHassanId}}/planning-info",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "students",
-                    "{{gradHassanId}}",
-                    "planning-info"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - Create Hassan's plan (Req 103)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set(\"gradPlanAccept\", pm.response.json().plan._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/students/{{gradHassanId}}/plans",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "students",
-                    "{{gradHassanId}}",
-                    "plans"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"terms\": {{gradHassanTerms}},\n  \"asDraft\": false\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Submit Hassan's plan (Req 107)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/submit",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans",
-                    "{{gradPlanAccept}}",
-                    "submit"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Req 110 - Advisor sees the plans they submitted",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const items = pm.response.json().items;",
-                      "pm.test(\"Hassan's plan is listed as Submitted\", () => pm.expect(items.find((p) => p._id === pm.collectionVariables.get(\"gradPlanAccept\")).status).to.eql(\"Submitted\"));",
-                      "pm.test(\"Only this advisor's plans\", () => items.forEach((p) => pm.expect(p.advisor.email).to.eql(pm.collectionVariables.get(\"gradAdvisorEmail\"))));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans"
-                  ]
-                }
-              }
-            },
-            {
               "name": "Setup - Log in as advisor Mohamed Ezzat",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -9194,24 +8931,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Setup - Find Ahmed Samir (53-12560)",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const s = pm.response.json().items.find((x) => x.studentId === \"53-12560\");",
-                      "pm.test(\"Student found\", () => pm.expect(s).to.be.ok);",
-                      "pm.collectionVariables.set(\"gradAhmedId\", s._id);"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Setup - Find Ahmed Samir (53-12560)",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9236,10 +8970,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Setup - Ahmed's remaining courses and the next 3 terms",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9247,27 +8978,17 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const info = pm.response.json();",
-                      "const left = info.remainingCourses.slice();",
-                      "const remaining = new Set(left.map((c) => c.code));",
-                      "const done = new Set();",
-                      "const terms = info.upcomingTerms.map((t) => {",
-                      "  let hours = 0; const picked = [];",
-                      "  for (const c of left.slice()) {",
-                      "    if (![\"Any\", t.season].includes(c.offeringSeason)) continue;",
-                      "    if (c.prerequisites.some((p) => remaining.has(p) && !done.has(p))) continue;",
-                      "    if (hours + c.creditHours > t.creditHourLimit) continue;",
-                      "    picked.push(c); hours += c.creditHours; left.splice(left.indexOf(c), 1);",
-                      "  }",
-                      "  picked.forEach((c) => done.add(c.code));",
-                      "  return { season: t.season, academicYear: t.academicYear, courses: picked.map((c) => c.courseId) };",
-                      "});",
-                      "pm.test(\"Every remaining course fits in the next three terms\", () => pm.expect(left.map((c) => c.code)).to.eql([]));",
-                      "pm.collectionVariables.set(\"gradAhmedTerms\", JSON.stringify(terms));"
+                      "",
+                      "const s = pm.response.json().items.find((x) => x.studentId === \"53-12560\");",
+                      "pm.test(\"Student found\", () => pm.expect(s).to.be.ok);",
+                      "pm.collectionVariables.set(\"gradAhmedId\", s._id);"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Setup - Ahmed's remaining courses and the next 3 terms",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9288,22 +9009,39 @@
                     "planning-info"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Setup - Create Ahmed's plan (Req 103)",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set(\"gradPlanReject\", pm.response.json().plan._id);"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const info = pm.response.json();",
+                      "const left = info.remainingCourses.slice();",
+                      "const remaining = new Set(left.map((c) => c.code));",
+                      "const done = new Set();",
+                      "const terms = info.upcomingTerms.map((t) => {",
+                      "  let hours = 0; const picked = [];",
+                      "  for (const c of left.slice()) {",
+                      "    if (![\"Any\", t.season].includes(c.offeringSeason)) continue;",
+                      "    if (c.prerequisites.some((p) => remaining.has(p) && !done.has(p))) continue;",
+                      "    if (hours + c.creditHours > t.creditHourLimit) continue;",
+                      "    picked.push(c); hours += c.creditHours; left.splice(left.indexOf(c), 1);",
+                      "  }",
+                      "  picked.forEach((c) => done.add(c.code));",
+                      "  return { season: t.season, academicYear: t.academicYear, courses: picked.map((c) => c.courseId) };",
+                      "});",
+                      "pm.test(\"Every remaining course fits in the next three terms\", () => pm.expect(left.map((c) => c.code)).to.eql([]));",
+                      "pm.collectionVariables.set(\"gradAhmedTerms\", JSON.stringify(terms));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Setup - Create Ahmed's plan (Req 103)",
               "request": {
                 "method": "POST",
                 "header": [
@@ -9333,21 +9071,22 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Setup - Submit Ahmed's plan (Req 107)",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set(\"gradPlanAhmed\", pm.response.json().plan._id);"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Setup - Submit Ahmed's plan (Req 107)",
               "request": {
                 "method": "POST",
                 "header": [
@@ -9357,32 +9096,70 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanReject}}/submit",
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/submit",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "graduation",
                     "plans",
-                    "{{gradPlanReject}}",
+                    "{{gradPlanAhmed}}",
                     "submit"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 110 - Log in as coordinator",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Submitted\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Submitted\"));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 110 - The advisor sees the plan they submitted",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const items = pm.response.json().items;",
+                      "pm.test(\"Ahmed's plan is listed as Submitted\", () => pm.expect(items.find((p) => p._id === pm.collectionVariables.get(\"gradPlanAhmed\")).status).to.eql(\"Submitted\"));",
+                      "pm.test(\"Only this advisor's plans\", () => items.forEach((p) => pm.expect(p.advisor.email).to.eql(pm.collectionVariables.get(\"gradAdvisor2Email\"))));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 110 - Log in as coordinator",
               "request": {
                 "method": "POST",
                 "header": [
@@ -9410,26 +9187,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 110 - Coordinator sees every submitted plan",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const body = pm.response.json();",
-                      "pm.test(\"Both plans are listed\", () => pm.expect(body.items.map((p) => p._id)).to.include.members([pm.collectionVariables.get(\"gradPlanAccept\"), pm.collectionVariables.get(\"gradPlanReject\")]));",
-                      "pm.test(\"No private drafts\", () => body.items.forEach((p) => pm.expect([\"Submitted\", \"Accepted\"]).to.include(p.status)));",
-                      "pm.test(\"Filter choices are returned\", () => pm.expect(body.filters.statuses).to.eql([\"Submitted\", \"Accepted\"]));",
-                      "pm.collectionVariables.set(\"gradHebaId\", body.filters.advisors.find((a) => a.email === pm.collectionVariables.get(\"gradAdvisorEmail\"))._id);"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 110 - Coordinator sees submitted and accepted plans",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9448,10 +9220,7 @@
                     "plans"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 111 - Filter by status",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9459,11 +9228,22 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Only submitted plans\", () => pm.response.json().items.forEach((p) => pm.expect(p.status).to.eql(\"Submitted\")));"
+                      "",
+                      "const body = pm.response.json();",
+                      "const hassan = body.items.find((p) => p.student.studentId === \"54-19033\");",
+                      "const ahmed = body.items.find((p) => p._id === pm.collectionVariables.get(\"gradPlanAhmed\"));",
+                      "pm.test(\"Ahmed's submitted plan and Hassan's accepted plan (from the seed) are listed\", () => { pm.expect(ahmed.status).to.eql(\"Submitted\"); pm.expect(hassan.status).to.eql(\"Accepted\"); });",
+                      "pm.test(\"No private drafts (Omar's draft from the seed is hidden)\", () => { body.items.forEach((p) => pm.expect([\"Submitted\", \"Accepted\"]).to.include(p.status)); pm.expect(body.items.some((p) => p.student.studentId === \"52-10234\")).to.be.false; });",
+                      "pm.test(\"Filter choices are returned\", () => pm.expect(body.filters.statuses).to.eql([\"Submitted\", \"Accepted\"]));",
+                      "pm.collectionVariables.set(\"gradPlanHassan\", hassan._id);",
+                      "pm.collectionVariables.set(\"gradHebaId\", body.filters.advisors.find((a) => a.email === pm.collectionVariables.get(\"gradAdvisorEmail\"))._id);"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 111 - Filter by status",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9473,7 +9253,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans?status=Submitted",
+                  "raw": "{{baseUrl}}/graduation/plans?status=Accepted",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -9484,14 +9264,11 @@
                   "query": [
                     {
                       "key": "status",
-                      "value": "Submitted"
+                      "value": "Accepted"
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 111 - Filter by Advisor",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9499,12 +9276,16 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
                       "const items = pm.response.json().items;",
-                      "pm.test(\"Only Heba Samy's plans\", () => { pm.expect(items.length).to.be.above(0); items.forEach((p) => pm.expect(p.advisor._id).to.eql(pm.collectionVariables.get(\"gradHebaId\"))); });"
+                      "pm.test(\"Only accepted plans\", () => { pm.expect(items.length).to.be.above(0); items.forEach((p) => pm.expect(p.status).to.eql(\"Accepted\")); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 111 - Filter by Advisor",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9529,31 +9310,24 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 111 - Filter by submission date (today)",
+              },
               "event": [
-                {
-                  "listen": "prerequest",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.collectionVariables.set(\"today\", new Date().toISOString().slice(0, 10));"
-                    ]
-                  }
-                },
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Today's submissions are listed\", () => pm.expect(pm.response.json().total).to.be.at.least(2));"
+                      "",
+                      "const items = pm.response.json().items;",
+                      "pm.test(\"Only Heba Samy's plans\", () => { pm.expect(items.length).to.be.above(0); items.forEach((p) => pm.expect(p.advisor._id).to.eql(pm.collectionVariables.get(\"gradHebaId\"))); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 111 - Filter by submission date (today)",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9582,22 +9356,37 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 111 - A date range in the past has no plans",
+              },
               "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const pad = (n) => String(n).padStart(2, \"0\");",
+                      "const day = (x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;",
+                      "const ago = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);",
+                      "pm.collectionVariables.set(\"today\", day(new Date()));"
+                    ]
+                  }
+                },
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Empty list\", () => pm.expect(pm.response.json().total).to.eql(0));"
+                      "",
+                      "const ids = pm.response.json().items.map((p) => p._id);",
+                      "pm.test(\"Ahmed's plan (submitted today) is listed\", () => pm.expect(ids).to.include(pm.collectionVariables.get(\"gradPlanAhmed\")));",
+                      "pm.test(\"Hassan's plan (submitted 12 days ago) is not\", () => pm.expect(ids).to.not.include(pm.collectionVariables.get(\"gradPlanHassan\")));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 111 - A date range in the past has no plans",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9622,21 +9411,22 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 111 - Private drafts cannot be filtered (Rejected)",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Empty list\", () => pm.expect(pm.response.json().total).to.eql(0));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 111 - Private drafts cannot be filtered (Rejected)",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9661,10 +9451,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 111 - An impossible date is refused",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9675,7 +9462,10 @@
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 111 - An impossible date is refused",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9700,23 +9490,21 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 112 - Search by student ID",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const items = pm.response.json().items;",
-                      "pm.test(\"Only Hassan's plan\", () => { pm.expect(items.length).to.eql(1); pm.expect(items[0].student.studentId).to.eql(\"54-19033\"); });"
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 112 - Search by student ID",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9726,7 +9514,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans?search=54-19",
+                  "raw": "{{baseUrl}}/graduation/plans?search=53-125",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -9737,14 +9525,11 @@
                   "query": [
                     {
                       "key": "search",
-                      "value": "54-19"
+                      "value": "53-125"
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 112 - Search by Advisor name",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9752,12 +9537,16 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
                       "const items = pm.response.json().items;",
-                      "pm.test(\"Only Mohamed Ezzat's plans\", () => { pm.expect(items.length).to.be.above(0); items.forEach((p) => pm.expect(p.advisor.fullName).to.include(\"Ezzat\")); });"
+                      "pm.test(\"Only Ahmed's plan\", () => { pm.expect(items.length).to.eql(1); pm.expect(items[0].student.studentId).to.eql(\"53-12560\"); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 112 - Search by Advisor name",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9782,10 +9571,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 112 - Search by Advisor GUC email",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9793,11 +9579,16 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Heba Samy's plan\", () => pm.expect(pm.response.json().items.map((p) => p._id)).to.include(pm.collectionVariables.get(\"gradPlanAccept\")));"
+                      "",
+                      "const items = pm.response.json().items;",
+                      "pm.test(\"Only Mohamed Ezzat's plans\", () => { pm.expect(items.length).to.be.above(0); items.forEach((p) => pm.expect(p.advisor.fullName).to.include(\"Ezzat\")); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 112 - Search by Advisor GUC email",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9822,10 +9613,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 112 - No match gives an empty list",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9833,11 +9621,14 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Empty list\", () => pm.expect(pm.response.json().total).to.eql(0));"
+                      "pm.test(\"Heba Samy's plan\", () => pm.expect(pm.response.json().items.map((p) => p._id)).to.include(pm.collectionVariables.get(\"gradPlanHassan\")));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 112 - No match gives an empty list",
               "request": {
                 "method": "GET",
                 "header": [
@@ -9862,52 +9653,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 114 - Log in as Hassan (advising student)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/auth/login",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{gradStudentEmail}}\",\n  \"password\": \"{{password}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Req 114 - The plan is hidden before acceptance",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -9915,119 +9661,14 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"No plan yet\", () => pm.expect(pm.response.json().plan).to.eql(null));"
+                      "pm.test(\"Empty list\", () => pm.expect(pm.response.json().total).to.eql(0));"
                     ]
                   }
                 }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/my-plan",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "my-plan"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Req 110 - A student cannot list plans",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Req 113 - Log in as coordinator",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/auth/login",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
+              ]
             },
             {
               "name": "Req 113 - A decision without a note is refused",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -10037,14 +9678,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/decision",
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/decision",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "graduation",
                     "plans",
-                    "{{gradPlanAccept}}",
+                    "{{gradPlanAhmed}}",
                     "decision"
                   ]
                 },
@@ -10057,111 +9698,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 113 - Accept Hassan's plan",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Plan is Accepted\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Accepted\"));"
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
                     ]
                   }
                 }
-              ],
-              "request": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/decision",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans",
-                    "{{gradPlanAccept}}",
-                    "decision"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"decision\": \"Accepted\",\n  \"note\": \"All remaining courses fit within one year.\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Req 113 - A decided plan cannot be decided again",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/decision",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "graduation",
-                    "plans",
-                    "{{gradPlanAccept}}",
-                    "decision"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"note\": \"Second try\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
+              ]
             },
             {
               "name": "Req 113 - Reject Ahmed's plan back to his advisor",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Plan is a private draft again\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Draft\"));"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -10171,14 +9722,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanReject}}/decision",
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/decision",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "graduation",
                     "plans",
-                    "{{gradPlanReject}}",
+                    "{{gradPlanAhmed}}",
                     "decision"
                   ]
                 },
@@ -10191,10 +9742,7 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 110 - The rejected plan is hidden from the coordinator",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -10202,11 +9750,14 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Not listed\", () => pm.expect(pm.response.json().items.map((p) => p._id)).to.not.include(pm.collectionVariables.get(\"gradPlanReject\")));"
+                      "pm.test(\"Plan is a private draft again\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Draft\"));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 110 - The rejected plan is hidden from the coordinator",
               "request": {
                 "method": "GET",
                 "header": [
@@ -10225,21 +9776,22 @@
                     "plans"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 113 - A private draft looks like it does not exist",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Not listed\", () => pm.expect(pm.response.json().items.map((p) => p._id)).to.not.include(pm.collectionVariables.get(\"gradPlanAhmed\")));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 113 - A private draft looks like it does not exist",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -10249,14 +9801,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanReject}}/decision",
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/decision",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "graduation",
                     "plans",
-                    "{{gradPlanReject}}",
+                    "{{gradPlanAhmed}}",
                     "decision"
                   ]
                 },
@@ -10269,21 +9821,65 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 110 - Log in as advisor Mohamed Ezzat",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 113 - Hassan's accepted plan cannot be decided again",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanHassan}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans",
+                    "{{gradPlanHassan}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"note\": \"Second try\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 110 - Log in as advisor Mohamed Ezzat",
               "request": {
                 "method": "POST",
                 "header": [
@@ -10311,23 +9907,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 110 - The advisor sees their rejected plan",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const p = pm.response.json().items.find((x) => x._id === pm.collectionVariables.get(\"gradPlanReject\"));",
-                      "pm.test(\"Listed as Rejected with the note\", () => { pm.expect(p.status).to.eql(\"Rejected\"); pm.expect(p.responseNote).to.include(\"resubmit\"); });"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 110 - The advisor sees their rejected plan",
               "request": {
                 "method": "GET",
                 "header": [
@@ -10352,21 +9946,24 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 113 - An advisor cannot decide plans",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const p = pm.response.json().items.find((x) => x._id === pm.collectionVariables.get(\"gradPlanAhmed\"));",
+                      "pm.test(\"Listed as Rejected with the note\", () => { pm.expect(p.status).to.eql(\"Rejected\"); pm.expect(p.responseNote).to.include(\"resubmit\"); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 113 - An advisor cannot decide plans",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -10376,14 +9973,14 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAccept}}/decision",
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/decision",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
                     "graduation",
                     "plans",
-                    "{{gradPlanAccept}}",
+                    "{{gradPlanAhmed}}",
                     "decision"
                   ]
                 },
@@ -10396,10 +9993,85 @@
                     }
                   }
                 }
-              }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
             },
             {
-              "name": "Req 114 - Log in as Hassan (advising student)",
+              "name": "Setup - Ezzat resubmits Ahmed's plan (Req 107)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/submit",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans",
+                    "{{gradPlanAhmed}}",
+                    "submit"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Submitted again\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Submitted\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 114 - Log in as Ahmed (advising student)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{gradStudent2Email}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
               "event": [
                 {
                   "listen": "test",
@@ -10410,7 +10082,324 @@
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 114 - The plan is hidden before acceptance",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/my-plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "my-plan"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"No plan yet\", () => pm.expect(pm.response.json().plan).to.eql(null));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 110 - A student cannot list plans",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 113 - Log in as coordinator again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 113 - Accept Ahmed's plan",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans",
+                    "{{gradPlanAhmed}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Accepted\",\n  \"note\": \"All remaining courses fit within one year.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Plan is Accepted\", () => pm.expect(pm.response.json().plan.status).to.eql(\"Accepted\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 113 - A decided plan cannot be decided again",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/plans/{{gradPlanAhmed}}/decision",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "plans",
+                    "{{gradPlanAhmed}}",
+                    "decision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"decision\": \"Rejected\",\n  \"note\": \"Second try\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 114 - Log in as Ahmed again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{gradStudent2Email}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 114 - Ahmed sees his accepted plan",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/graduation/my-plan",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "graduation",
+                    "my-plan"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const plan = pm.response.json().plan;",
+                      "pm.test(\"Plan with terms and courses\", () => { pm.expect(plan).to.be.ok; pm.expect(plan.terms.length).to.be.above(0); pm.expect(plan.terms[0].courses[0]).to.have.property(\"code\"); });",
+                      "pm.test(\"No internal decision history\", () => pm.expect(plan).to.not.have.property(\"decisionHistory\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 114 - Ahmed was notified",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "me"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const body = pm.response.json();",
+                      "const list = body.items || body.notifications || [];",
+                      "pm.test(\"Notification about the accepted plan\", () => pm.expect(list.some((n) => /graduation plan/i.test(n.title))).to.be.true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 114 - Log in as Hassan (advising student)",
               "request": {
                 "method": "POST",
                 "header": [
@@ -10438,24 +10427,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 114 - Hassan sees his accepted plan",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const plan = pm.response.json().plan;",
-                      "pm.test(\"Plan with terms and courses\", () => { pm.expect(plan).to.be.ok; pm.expect(plan.terms.length).to.be.above(0); pm.expect(plan.terms[0].courses[0]).to.have.property(\"code\"); });",
-                      "pm.test(\"No internal decision history\", () => pm.expect(plan).to.not.have.property(\"decisionHistory\"));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 114 - Hassan sees the accepted plan from the seed",
               "request": {
                 "method": "GET",
                 "header": [
@@ -10474,10 +10460,7 @@
                     "my-plan"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 114 - Hassan was notified",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -10485,46 +10468,16 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const body = pm.response.json();",
-                      "const list = body.items || body.notifications || [];",
-                      "pm.test(\"Notification about the accepted plan\", () => pm.expect(list.some((n) => /graduation plan/i.test(n.title))).to.be.true);"
+                      "",
+                      "const plan = pm.response.json().plan;",
+                      "pm.test(\"Plan with terms and the coordinator note\", () => { pm.expect(plan).to.be.ok; pm.expect(plan.terms.length).to.be.above(0); pm.expect(plan.responseNote).to.be.a(\"string\").and.not.empty; });"
                     ]
                   }
                 }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/notifications/me",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "notifications",
-                    "me"
-                  ]
-                }
-              }
+              ]
             },
             {
               "name": "Req 114 - Log in as a normal student",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -10552,21 +10505,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 114 - Normal students have no graduation plan",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 114 - Normal students have no graduation plan",
               "request": {
                 "method": "GET",
                 "header": [
@@ -10585,7 +10538,18 @@
                     "my-plan"
                   ]
                 }
-              }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -10593,18 +10557,7 @@
           "name": "Req 98-102, 127 - Financial records (run after npm run seed)",
           "item": [
             {
-              "name": "Setup - Log in as advisor Sherif Nagy",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
+              "name": "Setup - Log in as Hassan",
               "request": {
                 "method": "POST",
                 "header": [
@@ -10625,269 +10578,14 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{finAdvisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "raw": "{\n  \"email\": \"{{gradStudentEmail}}\",\n  \"password\": \"{{password}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Setup - Find Youssef Mansour (55-20417)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const s = pm.response.json().items.find((x) => x.studentId === \"55-20417\");",
-                      "pm.test(\"Student found\", () => pm.expect(s).to.be.ok);",
-                      "pm.collectionVariables.set(\"finYoussefId\", s._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/advising/students?search=55-20417",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "advising",
-                    "students"
-                  ],
-                  "query": [
-                    {
-                      "key": "search",
-                      "value": "55-20417"
-                    }
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - Find Nour Adel (55-21903)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const s = pm.response.json().items.find((x) => x.studentId === \"55-21903\");",
-                      "pm.test(\"Student found\", () => pm.expect(s).to.be.ok);",
-                      "pm.collectionVariables.set(\"finNourId\", s._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/advising/students?search=55-21903",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "advising",
-                    "students"
-                  ],
-                  "query": [
-                    {
-                      "key": "search",
-                      "value": "55-21903"
-                    }
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - A course Youssef can take as extra hours",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const o = pm.response.json();",
-                      "const c = o.courses[0];",
-                      "pm.test(\"Youssef can get extra hours\", () => { pm.expect(o.eligibility.canRequest).to.be.true; pm.expect(c).to.be.ok; });",
-                      "pm.collectionVariables.set(\"finCourse1\", c.courseId);",
-                      "pm.collectionVariables.set(\"finHours1\", Math.min(c.creditHours, o.eligibility.maxRequestable));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/students/{{finYoussefId}}/options",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "students",
-                    "{{finYoussefId}}",
-                    "options"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - Request extra hours for Youssef (Req 83)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set(\"finRequest1\", pm.response.json()._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/students/{{finYoussefId}}",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "students",
-                    "{{finYoussefId}}"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"courses\": [{ \"courseId\": \"{{finCourse1}}\", \"hours\": {{finHours1}} }]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - A course Nour can take as extra hours",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const o = pm.response.json();",
-                      "const c = o.courses[0];",
-                      "pm.test(\"Nour can get extra hours\", () => { pm.expect(o.eligibility.canRequest).to.be.true; pm.expect(c).to.be.ok; });",
-                      "pm.collectionVariables.set(\"finCourse2\", c.courseId);",
-                      "pm.collectionVariables.set(\"finHours2\", Math.min(c.creditHours, o.eligibility.maxRequestable));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "GET",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/students/{{finNourId}}/options",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "students",
-                    "{{finNourId}}",
-                    "options"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - Request extra hours for Nour (Req 83)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set(\"finRequest2\", pm.response.json()._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/students/{{finNourId}}",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "students",
-                    "{{finNourId}}"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"courses\": [{ \"courseId\": \"{{finCourse2}}\", \"hours\": {{finHours2}} }]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Log in as coordinator",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -10898,259 +10596,10 @@
                     ]
                   }
                 }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/auth/login",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
+              ]
             },
             {
-              "name": "Setup - Approve Youssef's request (Req 87)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/{{finRequest1}}/decision",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "{{finRequest1}}",
-                    "decision"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"decision\": \"Approved\",\n  \"note\": \"Approved for testing\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Approve Nour's request (Req 87)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/{{finRequest2}}/decision",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "{{finRequest2}}",
-                    "decision"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"decision\": \"Approved\",\n  \"note\": \"Approved for testing\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Log in as Youssef",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/auth/login",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{finYoussefEmail}}\",\n  \"password\": \"{{password}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Youssef starts a gateway payment (Req 91)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
-                      "pm.collectionVariables.set(\"finPayment1\", pm.response.json().payment._id);"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/me/{{finRequest1}}/gateway",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "me",
-                    "{{finRequest1}}",
-                    "gateway"
-                  ]
-                }
-              }
-            },
-            {
-              "name": "Setup - The sandbox gateway confirms it (Req 91)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/me/payments/{{finPayment1}}/result",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "me",
-                    "payments",
-                    "{{finPayment1}}",
-                    "result"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"outcome\": \"success\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Youssef's wallet before the refund",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.collectionVariables.set(\"finWalletBefore\", pm.response.json().balance);"
-                    ]
-                  }
-                }
-              ],
+              "name": "Setup - Hassan's wallet before the refund",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11170,98 +10619,22 @@
                     "me"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Setup - Log in as Nour",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set(\"finWalletBefore\", pm.response.json().balance);"
                     ]
                   }
                 }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/auth/login",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "auth",
-                    "login"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{finNourEmail}}\",\n  \"password\": \"{{password}}\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "name": "Setup - Nour defers to the next installment (Req 92)",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
-              "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/extra-hours/me/{{finRequest2}}/defer",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "extra-hours",
-                    "me",
-                    "{{finRequest2}}",
-                    "defer"
-                  ]
-                }
-              }
+              ]
             },
             {
               "name": "Req 98 - Log in as coordinator",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "POST",
                 "header": [
@@ -11289,35 +10662,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 98 - List every financial record",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const body = pm.response.json();",
-                      "const paid = body.items.find((r) => r.request && r.request._id === pm.collectionVariables.get(\"finRequest1\") && r.status === \"Paid\");",
-                      "const deferred = body.items.find((r) => r.request && r.request._id === pm.collectionVariables.get(\"finRequest2\"));",
-                      "pm.test(\"Youssef's payment and Nour's deferral are listed\", () => { pm.expect(paid).to.be.ok; pm.expect(deferred.status).to.eql(\"Outstanding\"); });",
-                      "pm.test(\"Each record has student, request, amount, option, reference, date and status\", () => {",
-                      "  [\"student\", \"request\", \"amount\", \"settlementOption\", \"transactionReference\", \"date\", \"status\"].forEach((k) => pm.expect(paid).to.have.property(k));",
-                      "  pm.expect(deferred.deferredChargeReference).to.be.a(\"string\");",
-                      "});",
-                      "pm.test(\"Total amount and filter choices are returned\", () => { pm.expect(body.totalAmount).to.be.above(0); pm.expect(body.filters.settlementOptions).to.eql([\"Pay now\", \"Next installment\"]); });",
-                      "pm.collectionVariables.set(\"finPaidId\", paid._id);",
-                      "pm.collectionVariables.set(\"finPaidRef\", paid.transactionReference);",
-                      "pm.collectionVariables.set(\"finDeferredId\", deferred._id);",
-                      "pm.collectionVariables.set(\"finDeferredRef\", deferred.deferredChargeReference);",
-                      "pm.collectionVariables.set(\"finRequestPart\", pm.collectionVariables.get(\"finRequest1\").slice(-6));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 98 - List every financial record",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11336,10 +10695,7 @@
                     "records"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 99 - Search by student ID",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11347,11 +10703,30 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Only Nour's records\", () => pm.response.json().items.forEach((r) => pm.expect(r.student.studentId).to.eql(\"55-21903\")));"
+                      "",
+                      "const body = pm.response.json();",
+                      "const paid = body.items.find((r) => r.student.studentId === \"54-19033\" && r.status === \"Paid\");",
+                      "const failed = body.items.find((r) => r.student.studentId === \"54-19033\" && r.status === \"Failed\");",
+                      "const deferred = body.items.find((r) => r.student.studentId === \"55-20417\" && r.status === \"Outstanding\");",
+                      "pm.test(\"The seeded records are listed: Hassan's paid and failed payments, Youssef's deferral\", () => { pm.expect(paid).to.be.ok; pm.expect(failed).to.be.ok; pm.expect(deferred).to.be.ok; });",
+                      "pm.test(\"Each record has student, request, amount, option, reference, date and status\", () => {",
+                      "  [\"student\", \"request\", \"amount\", \"settlementOption\", \"transactionReference\", \"date\", \"status\"].forEach((k) => pm.expect(paid).to.have.property(k));",
+                      "  pm.expect(deferred.deferredChargeReference).to.be.a(\"string\");",
+                      "});",
+                      "pm.test(\"Total amount and filter choices are returned\", () => { pm.expect(body.totalAmount).to.be.above(0); pm.expect(body.filters.settlementOptions).to.eql([\"Pay now\", \"Next installment\"]); });",
+                      "pm.collectionVariables.set(\"finPaidId\", paid._id);",
+                      "pm.collectionVariables.set(\"finPaidRef\", paid.transactionReference);",
+                      "pm.collectionVariables.set(\"finDeferredId\", deferred._id);",
+                      "pm.collectionVariables.set(\"finDeferredRef\", deferred.deferredChargeReference);",
+                      "pm.collectionVariables.set(\"finRequestPart\", paid.request._id.slice(-6));",
+                      "pm.collectionVariables.set(\"finPaidRequest\", paid.request._id);"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 99 - Search by student ID",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11361,7 +10736,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/payments/records?search=55-219",
+                  "raw": "{{baseUrl}}/payments/records?search=55-204",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -11372,14 +10747,11 @@
                   "query": [
                     {
                       "key": "search",
-                      "value": "55-219"
+                      "value": "55-204"
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 99 - Search by part of the request ID",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11387,11 +10759,16 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Youssef's request is found\", () => pm.response.json().items.forEach((r) => pm.expect(r.request._id).to.eql(pm.collectionVariables.get(\"finRequest1\"))));"
+                      "",
+                      "const items = pm.response.json().items;",
+                      "pm.test(\"Only Youssef's records\", () => { pm.expect(items.length).to.be.above(0); items.forEach((r) => pm.expect(r.student.studentId).to.eql(\"55-20417\")); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 99 - Search by part of the request ID",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11416,10 +10793,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 99 - Search by transaction reference",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11427,11 +10801,16 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Exactly the paid record\", () => { const items = pm.response.json().items; pm.expect(items.length).to.eql(1); pm.expect(items[0]._id).to.eql(pm.collectionVariables.get(\"finPaidId\")); });"
+                      "",
+                      "const items = pm.response.json().items;",
+                      "pm.test(\"Hassan's request: the failed and the paid attempt\", () => { pm.expect(items.length).to.eql(2); items.forEach((r) => pm.expect(r.request._id).to.eql(pm.collectionVariables.get(\"finPaidRequest\"))); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 99 - Search by transaction reference",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11456,10 +10835,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 99 - Search by deferred-charge reference",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11467,11 +10843,14 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Exactly the deferred record\", () => { const items = pm.response.json().items; pm.expect(items.length).to.eql(1); pm.expect(items[0]._id).to.eql(pm.collectionVariables.get(\"finDeferredId\")); });"
+                      "pm.test(\"Exactly the paid record\", () => { const items = pm.response.json().items; pm.expect(items.length).to.eql(1); pm.expect(items[0]._id).to.eql(pm.collectionVariables.get(\"finPaidId\")); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 99 - Search by deferred-charge reference",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11496,10 +10875,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 99 - No match gives an empty list",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11507,11 +10883,14 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Empty list\", () => pm.expect(pm.response.json().total).to.eql(0));"
+                      "pm.test(\"Exactly the deferred record\", () => { const items = pm.response.json().items; pm.expect(items.length).to.eql(1); pm.expect(items[0]._id).to.eql(pm.collectionVariables.get(\"finDeferredId\")); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 99 - No match gives an empty list",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11536,10 +10915,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 100 - Filter by status",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11547,11 +10923,14 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Only outstanding records\", () => { const items = pm.response.json().items; pm.expect(items.length).to.be.above(0); items.forEach((r) => pm.expect(r.status).to.eql(\"Outstanding\")); });"
+                      "pm.test(\"Empty list\", () => pm.expect(pm.response.json().total).to.eql(0));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 100 - Filter by status",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11561,7 +10940,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/payments/records?status=Outstanding",
+                  "raw": "{{baseUrl}}/payments/records?status=Failed",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -11572,14 +10951,11 @@
                   "query": [
                     {
                       "key": "status",
-                      "value": "Outstanding"
+                      "value": "Failed"
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 100 - Filter by settlement option",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11587,11 +10963,14 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Only pay-now records\", () => pm.response.json().items.forEach((r) => pm.expect(r.settlementOption).to.eql(\"Pay now\")));"
+                      "pm.test(\"Only failed records\", () => { const items = pm.response.json().items; pm.expect(items.length).to.be.above(0); items.forEach((r) => pm.expect(r.status).to.eql(\"Failed\")); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 100 - Filter by settlement option",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11601,7 +10980,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/payments/records?settlementOption=Pay%20now",
+                  "raw": "{{baseUrl}}/payments/records?settlementOption=Next%20installment",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -11612,35 +10991,26 @@
                   "query": [
                     {
                       "key": "settlementOption",
-                      "value": "Pay%20now"
+                      "value": "Next%20installment"
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 100 - Filter by date (today)",
+              },
               "event": [
-                {
-                  "listen": "prerequest",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.collectionVariables.set(\"today\", new Date().toISOString().slice(0, 10));"
-                    ]
-                  }
-                },
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Today's records are listed\", () => pm.expect(pm.response.json().items.map((r) => r._id)).to.include.members([pm.collectionVariables.get(\"finPaidId\"), pm.collectionVariables.get(\"finDeferredId\")]));"
+                      "pm.test(\"Only deferred records\", () => { const items = pm.response.json().items; pm.expect(items.length).to.be.above(0); items.forEach((r) => pm.expect(r.settlementOption).to.eql(\"Next installment\")); });"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 100 - Filter by date (last 6 days)",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11650,7 +11020,7 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{baseUrl}}/payments/records?from={{today}}&to={{today}}",
+                  "raw": "{{baseUrl}}/payments/records?from={{since6}}&to={{today}}",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -11661,7 +11031,7 @@
                   "query": [
                     {
                       "key": "from",
-                      "value": "{{today}}"
+                      "value": "{{since6}}"
                     },
                     {
                       "key": "to",
@@ -11669,22 +11039,38 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 100 - Filters combine",
+              },
               "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const pad = (n) => String(n).padStart(2, \"0\");",
+                      "const day = (x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;",
+                      "const ago = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);",
+                      "pm.collectionVariables.set(\"today\", day(new Date()));",
+                      "pm.collectionVariables.set(\"since6\", day(ago(6)));"
+                    ]
+                  }
+                },
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Nothing is both paid now and deferred\", () => pm.expect(pm.response.json().total).to.eql(0));"
+                      "",
+                      "const ids = pm.response.json().items.map((r) => r._id);",
+                      "pm.test(\"Youssef's deferral (5 days ago) is listed\", () => pm.expect(ids).to.include(pm.collectionVariables.get(\"finDeferredId\")));",
+                      "pm.test(\"Hassan's payment (8 days ago) is not\", () => pm.expect(ids).to.not.include(pm.collectionVariables.get(\"finPaidId\")));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 100 - Filters combine",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11713,21 +11099,22 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 100 - An unknown status is refused",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Nothing is both paid now and deferred\", () => pm.expect(pm.response.json().total).to.eql(0));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 100 - An unknown status is refused",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11752,10 +11139,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 100 - An impossible date is refused",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11766,7 +11150,10 @@
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 100 - An impossible date is refused",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11791,25 +11178,21 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 127 - Export the filtered records as CSV",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"It is a CSV file download\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\"); pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".csv\"); });",
-                      "const lines = pm.response.text().trim().split(\"\\r\\n\");",
-                      "pm.test(\"Header row plus only paid records\", () => { pm.expect(lines[0]).to.include(\"Transaction reference\"); lines.slice(1).forEach((l) => pm.expect(l).to.include('\"Paid\"')); });",
-                      "pm.test(\"Youssef's payment is in the file\", () => pm.expect(pm.response.text()).to.include(pm.collectionVariables.get(\"finPaidRef\")));"
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 127 - Export the filtered records as CSV",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11835,10 +11218,7 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 101 - Open the paid record",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11846,14 +11226,18 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const r = pm.response.json();",
-                      "pm.test(\"Details with the request, its courses and history\", () => { pm.expect(r.request.courses.length).to.be.above(0); pm.expect(r.request.history.length).to.be.above(0); pm.expect(r.attempts.length).to.be.above(0); });",
-                      "pm.test(\"It can be refunded\", () => pm.expect(r.reversal).to.eql({ allowed: true, kind: \"refund\", reason: null }));",
-                      "pm.collectionVariables.set(\"finAmount\", r.amount);"
+                      "",
+                      "pm.test(\"It is a CSV file download\", () => { pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/csv\"); pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\".csv\"); });",
+                      "const lines = pm.response.text().trim().split(\"\\r\\n\");",
+                      "pm.test(\"Header row plus only paid records\", () => { pm.expect(lines[0]).to.include(\"Transaction reference\"); lines.slice(1).forEach((l) => pm.expect(l).to.include('\"Paid\"')); });",
+                      "pm.test(\"Hassan's payment is in the file\", () => pm.expect(pm.response.text()).to.include(pm.collectionVariables.get(\"finPaidRef\")));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 101 - Open the paid record",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11873,21 +11257,27 @@
                     "{{finPaidId}}"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 101 - An unknown record is 404",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const r = pm.response.json();",
+                      "pm.test(\"Details with the request, its courses and history\", () => { pm.expect(r.request.courses.length).to.be.above(0); pm.expect(r.request.history.length).to.be.above(0); });",
+                      "pm.test(\"Both payment attempts of the request are shown\", () => pm.expect(r.attempts.length).to.eql(2));",
+                      "pm.test(\"It can be refunded\", () => pm.expect(r.reversal).to.eql({ allowed: true, kind: \"refund\", reason: null }));",
+                      "pm.collectionVariables.set(\"finAmount\", r.amount);"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 101 - An unknown record is 404",
               "request": {
                 "method": "GET",
                 "header": [
@@ -11907,21 +11297,21 @@
                     "000000000000000000000000"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 102 - A reversal without a reason is refused",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                      "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 102 - Refund Hassan's paid charge (no reason needed)",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -11951,10 +11341,7 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 102 - Refund Youssef's paid charge",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -11962,57 +11349,16 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
                       "const body = pm.response.json();",
-                      "pm.test(\"Record is Refunded\", () => pm.expect(body.record.status).to.eql(\"Refunded\"));",
-                      "pm.test(\"The extra course left the schedule\", () => pm.expect(body.removedCourses).to.eql(1));"
+                      "pm.test(\"Record is Refunded\", () => pm.expect(body.record.status).to.eql(\"Refunded\"));"
                     ]
                   }
                 }
-              ],
-              "request": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{baseUrl}}/payments/records/{{finPaidId}}/reversal",
-                  "host": [
-                    "{{baseUrl}}"
-                  ],
-                  "path": [
-                    "payments",
-                    "records",
-                    "{{finPaidId}}",
-                    "reversal"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"note\": \"Course dropped by the faculty\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              }
+              ]
             },
             {
               "name": "Req 102 - The same charge cannot be refunded twice",
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
-                    ]
-                  }
-                }
-              ],
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -12042,25 +11388,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 102 - The request keeps the reversal history",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const r = pm.response.json();",
-                      "pm.test(\"Hours revoked, history kept\", () => { pm.expect(r.request.hoursApplied).to.be.false; pm.expect(r.request.settlementStatus).to.eql(\"Refunded\"); pm.expect(r.request.history.at(-1).status).to.eql(\"Refunded\"); });",
-                      "pm.test(\"Who refunded it and why\", () => { pm.expect(r.reversedBy.fullName).to.be.a(\"string\"); pm.expect(r.reversalNote).to.include(\"dropped\"); });",
-                      "pm.test(\"Cannot be reversed again\", () => pm.expect(r.reversal.allowed).to.be.false);"
+                      "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 102 - The request keeps the reversal history",
               "request": {
                 "method": "GET",
                 "header": [
@@ -12080,21 +11422,79 @@
                     "{{finPaidId}}"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Req 102 - Log in as admin",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const r = pm.response.json();",
+                      "pm.test(\"Hours revoked, history kept\", () => { pm.expect(r.request.hoursApplied).to.be.false; pm.expect(r.request.settlementStatus).to.eql(\"Refunded\"); pm.expect(r.request.history.at(-1).status).to.eql(\"Refunded\"); });",
+                      "pm.test(\"Who refunded it\", () => pm.expect(r.reversedBy.fullName).to.be.a(\"string\"));",
+                      "pm.test(\"Cannot be reversed again\", () => pm.expect(r.reversal.allowed).to.be.false);"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 102 - A reason that is too long is refused",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/payments/records/{{finDeferredId}}/reversal",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "payments",
+                    "records",
+                    "{{finDeferredId}}",
+                    "reversal"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.request.body.raw = JSON.stringify({ note: \"x\".repeat(1001) });"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Req 102 - Log in as admin",
               "request": {
                 "method": "POST",
                 "header": [
@@ -12122,22 +11522,21 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 102 - Admin cancels Nour's deferred charge",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Record is Cancelled\", () => pm.expect(pm.response.json().record.status).to.eql(\"Cancelled\"));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 102 - Admin cancels Youssef's deferred charge",
               "request": {
                 "method": "PATCH",
                 "header": [
@@ -12167,21 +11566,25 @@
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 102 - Log in as Youssef",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const body = pm.response.json();",
+                      "pm.test(\"Record is Cancelled\", () => pm.expect(body.record.status).to.eql(\"Cancelled\"));",
+                      "pm.test(\"The extra course left Youssef's schedule\", () => pm.expect(body.removedCourses).to.eql(1));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 102 - Log in as Hassan",
               "request": {
                 "method": "POST",
                 "header": [
@@ -12202,32 +11605,28 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{finYoussefEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "raw": "{\n  \"email\": \"{{gradStudentEmail}}\",\n  \"password\": \"{{password}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Req 102 - The refund is back in Youssef's wallet",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                      "const w = pm.response.json();",
-                      "const expected = Number(pm.collectionVariables.get(\"finWalletBefore\")) + Number(pm.collectionVariables.get(\"finAmount\"));",
-                      "pm.test(\"Balance went up by the refunded amount\", () => pm.expect(w.balance).to.eql(expected));",
-                      "pm.test(\"A credit transaction was recorded\", () => pm.expect(w.items[0].type).to.eql(\"credit\"));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 102 - The refund is back in Hassan's wallet",
               "request": {
                 "method": "GET",
                 "header": [
@@ -12247,21 +11646,63 @@
                     "me"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Security - A student cannot see financial records",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const w = pm.response.json();",
+                      "const expected = Number(pm.collectionVariables.get(\"finWalletBefore\")) + Number(pm.collectionVariables.get(\"finAmount\"));",
+                      "pm.test(\"Balance went up by the refunded amount\", () => pm.expect(w.balance).to.eql(expected));",
+                      "pm.test(\"A credit transaction was recorded\", () => pm.expect(w.items[0].type).to.eql(\"credit\"));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Req 117 - Hassan was told about the refund",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/notifications/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "notifications",
+                    "me"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "const body = pm.response.json();",
+                      "const list = body.items || body.notifications || [];",
+                      "pm.test(\"Refund notification\", () => pm.expect(list.some((n) => /refunded/i.test(n.title))).to.be.true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Security - A student cannot see financial records",
               "request": {
                 "method": "GET",
                 "header": [
@@ -12280,21 +11721,21 @@
                     "records"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Security - Log in as advisor",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Security - Log in as advisor",
               "request": {
                 "method": "POST",
                 "header": [
@@ -12315,28 +11756,28 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "raw": "{\n  \"email\": \"{{finAdvisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
                     }
                   }
                 }
-              }
-            },
-            {
-              "name": "Security - An advisor cannot see financial records",
+              },
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Security - An advisor cannot see financial records",
               "request": {
                 "method": "GET",
                 "header": [
@@ -12355,10 +11796,7 @@
                     "records"
                   ]
                 }
-              }
-            },
-            {
-              "name": "Security - An advisor cannot export them",
+              },
               "event": [
                 {
                   "listen": "test",
@@ -12369,7 +11807,10 @@
                     ]
                   }
                 }
-              ],
+              ]
+            },
+            {
+              "name": "Security - An advisor cannot export them",
               "request": {
                 "method": "GET",
                 "header": [
@@ -12389,6 +11830,982 @@
                     "export"
                   ]
                 }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sprint 2 finish list - fixes (run after npm run seed)",
+      "description": "Checks for the finish-list fixes: blocking steps, remaining capacity, slot clashes, workflow and notifications after a deferral, processable seeded schedules and schedule versions. Run after the rest of the collection on a fresh seed.",
+      "item": [
+        {
+          "name": "Setup - Log in as coordinator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 7 (Req 6, 8, 122) - Every waiting status has a blocking step",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const waiting = [\"Not Assigned\", \"Not Started\", \"Draft\", \"Ready for Student Review\", \"Change Request Pending\", \"Pending Approval\", \"Awaiting Payment Choice\", \"Ready to Process\", \"Reopened\", \"Swap Request Open\"];",
+                  "const students = pm.response.json().items;",
+                  "const missing = students.filter((s) => waiting.includes(s.workflowStatus) && !s.blockingStep).map((s) => `${s.studentId} ${s.workflowStatus}`);",
+                  "pm.test(\"No waiting student without a blocking step\", () => pm.expect(missing).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - The current term",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/terms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "terms"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const term = pm.response.json().items.find((t) => t.isCurrent);",
+                  "pm.collectionVariables.set(\"fixTermId\", term._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 5 (Req 23, 25) - Every slot shows its remaining capacity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offerings?term={{fixTermId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offerings"
+              ],
+              "query": [
+                {
+                  "key": "term",
+                  "value": "{{fixTermId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const offerings = pm.response.json().items;",
+                  "const slots = offerings.flatMap((o) => o.slots);",
+                  "pm.test(\"remainingCapacity = capacity - assigned students\", () => { pm.expect(slots.length).to.be.above(0); slots.forEach((s) => pm.expect(s.remainingCapacity).to.eql(s.capacity - s.assignedCount)); });",
+                  "pm.collectionVariables.set(\"fixOfferings\", JSON.stringify(offerings.map((o) => ({ _id: o._id, slots: o.slots.map((s) => ({ _id: s._id, day: s.day, startTime: s.startTime, endTime: s.endTime, capacity: s.capacity })) }))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - A group schedule with two courses",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/schedules/templates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "schedules",
+                "templates"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const templates = pm.response.json().items;",
+                  "const offerings = JSON.parse(pm.collectionVariables.get(\"fixOfferings\"));",
+                  "const slotOf = (e) => offerings.find((o) => o._id === String(e.offering._id ?? e.offering))?.slots.find((s) => s._id === String(e.slotId));",
+                  "let pair = null;",
+                  "for (const t of templates) {",
+                  "  const entries = t.entries.filter((e) => slotOf(e));",
+                  "  for (const a of entries) for (const b of entries) {",
+                  "    if (!pair && String(a.offering._id ?? a.offering) !== String(b.offering._id ?? b.offering)) pair = { a, b };",
+                  "  }",
+                  "}",
+                  "pm.test(\"Found two slots of different courses in one group\", () => pm.expect(pair).to.be.ok);",
+                  "const target = slotOf(pair.b);",
+                  "pm.collectionVariables.set(\"fixOffA\", String(pair.a.offering._id ?? pair.a.offering));",
+                  "pm.collectionVariables.set(\"fixSlotA\", String(pair.a.slotId));",
+                  "pm.collectionVariables.set(\"fixSlotACapacity\", slotOf(pair.a).capacity);",
+                  "pm.collectionVariables.set(\"fixClash\", JSON.stringify({ day: target.day, startTime: target.startTime, endTime: target.endTime, room: \"TEST-ROOM-404\" }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Log in as admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 2 (Req 25) - Moving a used slot onto another course of the same group is refused",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offerings/{{fixOffA}}/slots/{{fixSlotA}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offerings",
+                "{{fixOffA}}",
+                "slots",
+                "{{fixSlotA}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{fixClash}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test(\"The message names the clash\", () => pm.expect(pm.response.json().message).to.match(/clashes with .* (timetable of|schedule)/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 2 (Req 25) - Changing only the capacity still works",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/offerings/{{fixOffA}}/slots/{{fixSlotA}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "offerings",
+                "{{fixOffA}}",
+                "slots",
+                "{{fixSlotA}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": {{fixSlotACapacity}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Log in as coordinator again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Nour's pending extra-hours request (from the seed)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/extra-hours?decision=Pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "extra-hours"
+              ],
+              "query": [
+                {
+                  "key": "decision",
+                  "value": "Pending"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const r = pm.response.json().items.find((x) => x.student.studentId === \"55-21903\");",
+                  "pm.test(\"Nour's request asks for 3 hours (item 19)\", () => pm.expect(r.requestedHours).to.eql(3));",
+                  "pm.collectionVariables.set(\"fixNourRequest\", r._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 1 (Req 87) - Rejecting Nour's request (no course of hers can be approved)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/extra-hours/{{fixNourRequest}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "extra-hours",
+                "{{fixNourRequest}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"Rejected\",\n  \"note\": \"DE 404 is already in your schedule as a mandatory course.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 1 - Nour's schedule status is back to where her schedule stands",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/students?search=55-21903",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "55-21903"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const s = pm.response.json().items.find((x) => x.studentId === \"55-21903\");",
+                  "pm.test(\"Change Request Pending (her slot change is still waiting), not Draft\", () => pm.expect(s.workflowStatus).to.eql(\"Change Request Pending\"));",
+                  "pm.test(\"With a blocking step\", () => pm.expect(s.blockingStep).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Log in as advisor Sherif Nagy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{finAdvisorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Youssef's pending slot-change request",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes?status=Pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "Pending"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const r = pm.response.json().items.find((x) => x.student.studentId === \"55-20417\");",
+                  "// an earlier folder may already have decided it: then go straight to processing",
+                  "if (r) { pm.collectionVariables.set(\"fixYoussefChange\", r._id); } else { postman.setNextRequest(\"Setup - Find Youssef\"); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Reject it (Req 46)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/requests/slot-changes/{{fixYoussefChange}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "requests",
+                "slot-changes",
+                "{{fixYoussefChange}}",
+                "decision"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"Rejected\",\n  \"responseNote\": \"Keep your current group.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Find Youssef",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/advising/students?search=55-20417",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "advising",
+                "students"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "55-20417"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const s = pm.response.json().items.find((x) => x.studentId === \"55-20417\");",
+                  "pm.test(\"Student found\", () => pm.expect(s).to.be.ok);",
+                  "pm.collectionVariables.set(\"fixYoussefId\", s._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 18 (Req 81) - Youssef's seeded schedule can be processed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/advising/students/{{fixYoussefId}}/draft/process",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "advising",
+                "students",
+                "{{fixYoussefId}}",
+                "draft",
+                "process"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Reopen it (Req 82)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/advising/students/{{fixYoussefId}}/draft/reopen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "advising",
+                "students",
+                "{{fixYoussefId}}",
+                "draft",
+                "reopen"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"A late grade change was recorded.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Ready for Student Review again (Req 80)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/advising/students/{{fixYoussefId}}/draft/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "advising",
+                "students",
+                "{{fixYoussefId}}",
+                "draft",
+                "ready"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Process it again (Req 81)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/advising/students/{{fixYoussefId}}/draft/process",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "advising",
+                "students",
+                "{{fixYoussefId}}",
+                "draft",
+                "process"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Setup - Log in as coordinator (activity)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{coordinatorEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 6 (Req 123) - Youssef's history shows the schedule version",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity?studentId=55-20417",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "studentId",
+                  "value": "55-20417"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const items = pm.response.json().items; // newest first",
+                  "pm.test(\"Processed v1, reopened v1, processed v2\", () => pm.expect(items.map((e) => `${e.action}:v${e.scheduleVersion}`)).to.eql([\"schedule.processed:v2\", \"schedule.reopened:v1\", \"schedule.processed:v1\"]));",
+                  "pm.test(\"Only Youssef's entries\", () => items.forEach((e) => pm.expect(e.studentCode).to.eql(\"55-20417\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Item 6 (Req 126) - The export has the schedule version",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/activity/export?search=55-20417",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "activity",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "55-20417"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const text = pm.response.text();",
+                  "pm.test(\"Version column\", () => { pm.expect(text).to.include(\"Schedule version\"); pm.expect(text).to.include('\"v2\"'); });"
+                ]
               }
             }
           ]
@@ -12539,6 +12956,74 @@
     },
     {
       "key": "today",
+      "value": ""
+    },
+    {
+      "key": "gradStudent2Email",
+      "value": "ahmed.samir@student.guc.edu.eg"
+    },
+    {
+      "key": "gradAhmedId",
+      "value": ""
+    },
+    {
+      "key": "gradAhmedTerms",
+      "value": ""
+    },
+    {
+      "key": "gradPlanAhmed",
+      "value": ""
+    },
+    {
+      "key": "gradPlanHassan",
+      "value": ""
+    },
+    {
+      "key": "gradHebaId",
+      "value": ""
+    },
+    {
+      "key": "since6",
+      "value": ""
+    },
+    {
+      "key": "finPaidRequest",
+      "value": ""
+    },
+    {
+      "key": "fixTermId",
+      "value": ""
+    },
+    {
+      "key": "fixOfferings",
+      "value": ""
+    },
+    {
+      "key": "fixOffA",
+      "value": ""
+    },
+    {
+      "key": "fixSlotA",
+      "value": ""
+    },
+    {
+      "key": "fixSlotACapacity",
+      "value": ""
+    },
+    {
+      "key": "fixClash",
+      "value": ""
+    },
+    {
+      "key": "fixNourRequest",
+      "value": ""
+    },
+    {
+      "key": "fixYoussefChange",
+      "value": ""
+    },
+    {
+      "key": "fixYoussefId",
       "value": ""
     }
   ]
