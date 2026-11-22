@@ -25,7 +25,7 @@ import User from '../models/User.js';
 import WalletTransaction from '../models/WalletTransaction.js';
 import { AppError } from '../middleware/errorHandler.js';
 import notify from '../utils/notify.js';
-import { setWorkflowStatus } from '../utils/workflow.js';
+import { setWorkflowStatus, scheduleWorkflowStatus } from '../utils/workflow.js';
 import { releaseEntrySeats } from '../utils/seats.js';
 import {
   ROLES,
@@ -278,22 +278,21 @@ export const getFinancialRecord = async (req, res) => {
 
 // After the reversal the student is no longer waiting on this deferral: their workflow
 // status follows their schedule again (Req 6: the status is only ever calculated).
-async function resyncWorkflow(student, schedule) {
+async function resyncWorkflow(student, request) {
   if (student.workflowStatus !== 'Deferred to Next Installment') return;
   const stillDeferred = await Payment.exists({ student: student._id, status: 'Outstanding' });
   if (stillDeferred) return;
-  const next = ['Ready for Student Review', 'Reopened'].includes(schedule?.status) ? schedule.status : 'Draft';
-  await setWorkflowStatus(student, next);
+  await setWorkflowStatus(student, await scheduleWorkflowStatus(student, request.term));
 }
 
-// PATCH /api/payments/records/:id/reversal   body { note }
+// PATCH /api/payments/records/:id/reversal   body { note }   (the note is optional)
 // Req 102: a paid charge is refunded to the wallet (never twice); an outstanding deferred
 // charge is cancelled from the next installment without any wallet credit. Both revoke the
 // extra hours and take the extra courses (and their seats) out of the unprocessed schedule.
 export const reverseFinancialRecord = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid record id', 400);
+  // Req 102 does not ask for a reason, so the note is optional; when given it is kept in the history
   const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
-  if (!note) throw new AppError('Write why the charge is being reversed. It is kept in the history.', 400);
   if (note.length > 1000) throw new AppError('The note is too long (maximum 1000 characters)', 400);
 
   const payment = await Payment.findById(req.params.id);
@@ -338,7 +337,7 @@ export const reverseFinancialRecord = async (req, res) => {
   request.settlementStatus = kind === 'refund' ? 'Refunded' : 'Cancelled';
   request.history.push({
     status: kind === 'refund' ? 'Refunded' : 'Cancelled',
-    note: `${kind === 'refund' ? 'Refunded to the wallet' : 'Deferred charge cancelled'}: ${note}`,
+    note: `${kind === 'refund' ? 'Refunded to the wallet' : 'Deferred charge cancelled'}${note ? `: ${note}` : ''}`,
     by: req.user._id,
   });
   await request.save();
@@ -359,7 +358,7 @@ export const reverseFinancialRecord = async (req, res) => {
       removedCourses = removed.size;
     }
   }
-  if (student) await resyncWorkflow(student, schedule);
+  if (student) await resyncWorkflow(student, request);
 
   // 5. Tell the student (Req 117: refunds and deferred charges) and the requesting Advisor
   const amount = `${payment.amount.toLocaleString()} EGP`;
@@ -367,8 +366,8 @@ export const reverseFinancialRecord = async (req, res) => {
     title: kind === 'refund' ? 'Extra-hours payment refunded' : 'Deferred extra-hours charge cancelled',
     message:
       kind === 'refund'
-        ? `${amount} was refunded to your wallet and the ${request.requestedHours} extra hours were removed. Note: ${note}`
-        : `The ${amount} charge was removed from your next installment and the ${request.requestedHours} extra hours were removed. Note: ${note}`,
+        ? `${amount} was refunded to your wallet and the ${request.requestedHours} extra hours were removed.${note ? ` Note: ${note}` : ''}`
+        : `The ${amount} charge was removed from your next installment and the ${request.requestedHours} extra hours were removed.${note ? ` Note: ${note}` : ''}`,
     type: NOTIFICATION_TYPES.PAYMENT,
     link: '/my-extra-hours',
   });
@@ -376,7 +375,7 @@ export const reverseFinancialRecord = async (req, res) => {
     title: kind === 'refund' ? 'Extra hours refunded' : 'Extra-hours deferral cancelled',
     message: `The ${request.requestedHours} extra hours of ${student?.fullName ?? 'a student'} were revoked${
       removedCourses ? ` and ${removedCourses} extra course${removedCourses === 1 ? '' : 's'} left the schedule` : ''
-    }. Note: ${note}`,
+    }.${note ? ` Note: ${note}` : ''}`,
     type: NOTIFICATION_TYPES.EXTRA_HOURS,
     link: student ? `/advising/students/${student._id}` : '/advising',
   });

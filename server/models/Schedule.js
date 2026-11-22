@@ -54,6 +54,7 @@ const scheduleSchema = new Schema(
     processedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null }, // Req 81
     reopenedAt: { type: Date, default: null }, // Req 82
     reopenReason: { type: String, default: '' }, // Req 82: required when reopening
+    version: { type: Number, default: 0 }, // Req 123: how many times it has been processed (v1, v2, ...)
   },
   { timestamps: true }
 );

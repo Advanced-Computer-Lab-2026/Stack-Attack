@@ -3,6 +3,7 @@ import Offering from '../models/Offering.js';
 import Course from '../models/Course.js';
 import Term from '../models/Term.js';
 import Schedule from '../models/Schedule.js';
+import ScheduleTemplate from '../models/ScheduleTemplate.js';
 import { slotsClash } from '../models/Slot.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { TERM_SEASONS } from '../utils/constants.js';
@@ -14,6 +15,52 @@ async function checkRoomClash(termId, slot, ignoreSlotId) {
       if (String(s._id) !== String(ignoreSlotId) && s.room === slot.room && slotsClash(s, slot)) {
         throw new AppError(`Room ${slot.room} is already used on ${s.day} ${s.startTime}-${s.endTime}`, 409);
       }
+    }
+  }
+}
+
+// Req 25: a slot that students (or a group schedule) already use may only move to a time
+// that does not clash with anything else in those timetables.
+async function checkTimetableClash(offering, slot) {
+  const has = { entries: { $elemMatch: { offering: offering._id, slotId: slot._id } } };
+  const [schedules, templates] = await Promise.all([
+    Schedule.find(has).select('student entries').populate('student', 'fullName studentId'),
+    ScheduleTemplate.find(has).select('major semester groupNumber entries'),
+  ]);
+  if (schedules.length === 0 && templates.length === 0) return;
+
+  // every other slot those timetables hold, looked up once
+  const otherIds = new Set();
+  for (const doc of [...schedules, ...templates]) doc.entries.forEach((e) => otherIds.add(String(e.offering)));
+  const offerings = await Offering.find({ _id: { $in: [...otherIds] } }).populate('course', 'code');
+  const slotOf = new Map();
+  for (const off of offerings) {
+    for (const s of off.slots) slotOf.set(`${off._id}:${s._id}`, { slot: s, code: off.course?.code ?? 'another course' });
+  }
+
+  const firstClash = (doc) => {
+    for (const e of doc.entries) {
+      if (String(e.offering) === String(offering._id) && String(e.slotId) === String(slot._id)) continue;
+      const other = slotOf.get(`${e.offering}:${e.slotId}`);
+      if (other && slotsClash(other.slot, slot)) return other;
+    }
+    return null;
+  };
+  const when = `${slot.day} ${slot.startTime}-${slot.endTime}`;
+  for (const schedule of schedules) {
+    const other = firstClash(schedule);
+    if (other) {
+      const who = schedule.student ? `${schedule.student.fullName} (${schedule.student.studentId})` : 'a student';
+      throw new AppError(`Moving this slot to ${when} clashes with ${other.code} ${other.slot.type} in the timetable of ${who}`, 409);
+    }
+  }
+  for (const template of templates) {
+    const other = firstClash(template);
+    if (other) {
+      throw new AppError(
+        `Moving this slot to ${when} clashes with ${other.code} ${other.slot.type} in the ${template.major} semester ${template.semester} group ${template.groupNumber} schedule`,
+        409
+      );
     }
   }
 }
@@ -260,6 +307,10 @@ export async function updateSlot(req, res) {
 
   slot.set(cleanSlot(req.body));
   await checkRoomClash(offering.term, slot, slot._id);
+  // only a new day or time can create a clash for the students already in this slot
+  if (slot.isModified('day') || slot.isModified('startTime') || slot.isModified('endTime')) {
+    await checkTimetableClash(offering, slot);
+  }
   await offering.save();
   res.json(offering);
 }

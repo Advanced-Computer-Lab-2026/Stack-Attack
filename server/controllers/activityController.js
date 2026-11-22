@@ -46,8 +46,12 @@ function buildFilter(query) {
   const from = queryText(query.from, 'from');
   const to = queryText(query.to, 'to');
   const search = queryText(query.search, 'search');
+  const studentId = queryText(query.studentId, 'studentId');
 
   const filter = {};
+
+  // Req 123: one student's history (from that student's details page)
+  if (studentId) filter.studentCode = studentId;
 
   // Req 124: action type
   if (action) {
@@ -87,7 +91,7 @@ export async function listActivityActions(req, res) {
   res.json({ items, total: items.length });
 }
 
-// GET /api/activity?action=&from=&to=&search=&page=1&limit=20
+// GET /api/activity?action=&from=&to=&search=&studentId=&page=1&limit=20
 // -> { items, total, page, limit }   newest first
 export async function listActivity(req, res) {
   const filter = buildFilter(req.query);
@@ -136,7 +140,7 @@ export async function exportActivity(req, res) {
   const filter = buildFilter(req.query);
   const entries = await ActivityLog.find(filter).sort({ createdAt: -1 }).populate('term', 'season academicYear').lean();
 
-  const header = ['Date', 'Action', 'Student ID', 'Student name', 'Term', 'Done by', 'Email', 'Role', 'Reason', 'Details'];
+  const header = ['Date', 'Action', 'Student ID', 'Student name', 'Term', 'Done by', 'Email', 'Role', 'Schedule version', 'Reason', 'Details'];
   const rows = entries.map((e) => [
     cairoTime(e.createdAt),
     ACTION_LABELS[e.action] || e.action,
@@ -146,6 +150,7 @@ export async function exportActivity(req, res) {
     e.actorName,
     e.actorEmail,
     e.actorRole,
+    e.scheduleVersion ? `v${e.scheduleVersion}` : '',
     e.reason,
     e.details,
   ]);

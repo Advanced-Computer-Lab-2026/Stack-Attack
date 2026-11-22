@@ -1037,12 +1037,14 @@ export const processSchedule = async (req, res) => {
   schedule.status = 'Processed';
   schedule.processedAt = new Date();
   schedule.processedBy = req.user._id;
+  schedule.version = (schedule.version ?? 0) + 1; // Req 123: v1 the first time, v2 after a reopen...
   await schedule.save();
 
   await setWorkflowStatus(student, 'Processed');
   await logActivity(req.user, ACTIVITY_ACTIONS.SCHEDULE_PROCESSED, {
     student,
     term: schedule.term,
+    scheduleVersion: schedule.version,
     details: `${termName(term)} schedule processed`,
   });
   await notify(student._id, {
@@ -1087,6 +1089,7 @@ export const reopenSchedule = async (req, res) => {
   await logActivity(req.user, ACTIVITY_ACTIONS.SCHEDULE_REOPENED, {
     student,
     term: reopened.term,
+    scheduleVersion: reopened.version || null, // the processed version that was reopened
     reason,
     details: `${termName(term)} schedule reopened`,
   });

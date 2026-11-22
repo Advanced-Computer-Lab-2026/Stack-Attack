@@ -24,6 +24,7 @@ const activityLogSchema = new Schema(
     studentName: { type: String, default: '' },
     term: { type: Schema.Types.ObjectId, ref: 'Term', default: null },
     reason: { type: String, default: '' }, // Req 82: why a schedule was reopened
+    scheduleVersion: { type: Number, default: null }, // Req 123: which processed version (1, 2, ...)
     details: { type: String, default: '' },
   },
   { timestamps: true }
