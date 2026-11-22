@@ -29,7 +29,7 @@ import { ACTIVITY_ACTIONS } from './constants.js';
 
 const VALID_ACTIONS = Object.values(ACTIVITY_ACTIONS);
 
-export default async function logActivity(actor, action, { student = null, term = null, reason = '', details = '' } = {}) {
+export default async function logActivity(actor, action, { student = null, term = null, reason = '', details = '', scheduleVersion = null } = {}) {
   if (!VALID_ACTIONS.includes(action)) {
     throw new Error(`"${action}" is not in ACTIVITY_ACTIONS (utils/constants.js)`);
   }
@@ -46,6 +46,7 @@ export default async function logActivity(actor, action, { student = null, term 
       term,
       reason,
       details,
+      scheduleVersion,
     });
   } catch (err) {
     console.error('logActivity failed:', err.message);

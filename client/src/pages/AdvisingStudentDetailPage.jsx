@@ -161,8 +161,8 @@ export default function AdvisingStudentDetailPage() {
         </div>
       </div>
 
-      {/* Req 59: credit-hour allowance and bachelor-project eligibility */}
-      <AdvisingOverviewCard studentId={student._id} />
+      {/* Req 59: credit-hour allowance (bachelor-project eligibility is in the Bachelor project card below) */}
+      <AdvisingOverviewCard studentId={student._id} showBachelor={false} />
 
       {/* Req 62: the advising draft, with the student's preferences right below it */}
       <AdvisingDraftCard
@@ -179,7 +179,7 @@ export default function AdvisingStudentDetailPage() {
       <BachelorProjectCard key={`bachelor-${draftKey}-${coursesKey}`} studentId={student._id} />
 
       {/* Req 83, 96: extra credit hours for this student */}
-      <ExtraHoursRequestCard studentId={student._id} />
+      <ExtraHoursRequestCard key={`extra-${draftKey}-${coursesKey}`} studentId={student._id} />
 
       {/* Req 31: advisors and coordinators see the student's schedule */}
       <StudentScheduleCard studentId={student._id} />

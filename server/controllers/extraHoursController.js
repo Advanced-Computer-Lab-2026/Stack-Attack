@@ -40,7 +40,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import notify, { notifyMany } from '../utils/notify.js';
-import { setWorkflowStatus } from '../utils/workflow.js';
+import { setWorkflowStatus, scheduleWorkflowStatus } from '../utils/workflow.js';
 import { allowedHours, bachelorEligibility, graduatingWithinYear } from '../utils/creditHours.js';
 import {
   ROLES,
@@ -101,8 +101,9 @@ async function reservedExtraHours(student, term) {
 // term (never from one request alone), so one request cannot hide another:
 //   any request waiting for the Coordinator          -> 'Pending Approval'
 //   else any approved request waiting to be settled  -> 'Awaiting Payment Choice'
-//   else `settledAs` after a payment ('Draft') or a deferral ('Deferred to Next Installment'),
-//   or 'Draft' when the last open request was withdrawn or rejected.
+//   else where the schedule itself stands (utils/workflow.js scheduleWorkflowStatus): 'Draft',
+//   'Ready for Student Review', 'Change Request Pending', 'Reopened'... A deferral shows as
+//   'Deferred to Next Installment' while the schedule is still a Draft.
 // Only the extra-hours statuses are replaced; a status another feature set is left alone.
 const EXTRA_HOURS_WORKFLOW = ['Pending Approval', 'Awaiting Payment Choice'];
 async function syncWorkflow(student, settledAs = null) {
@@ -122,12 +123,13 @@ async function syncWorkflow(student, settledAs = null) {
       return setWorkflowStatus(student, 'Awaiting Payment Choice', 'Student must pay or defer the extra hours');
     }
   }
-  // Req 82: while a processed schedule is reopened, "back to editing" means 'Reopened', not 'Draft'
-  const editing = (await Schedule.exists({ student: student._id, term: term._id, kind: 'advising', status: 'Reopened' }))
-    ? 'Reopened'
-    : 'Draft';
-  if (settledAs) return setWorkflowStatus(student, settledAs === 'Draft' ? editing : settledAs);
-  if (EXTRA_HOURS_WORKFLOW.includes(student.workflowStatus)) return setWorkflowStatus(student, editing);
+  // Back to where the schedule itself stands: settling the money never pulls a schedule that is
+  // Ready for Student Review, has a pending slot change, or was reopened (Req 82) back to 'Draft'.
+  const current = await scheduleWorkflowStatus(student, term);
+  // 'Deferred to Next Installment' only shows while the schedule is still being built
+  if (settledAs === 'Deferred to Next Installment' && current === 'Draft') return setWorkflowStatus(student, settledAs);
+  if (settledAs) return setWorkflowStatus(student, current);
+  if (EXTRA_HOURS_WORKFLOW.includes(student.workflowStatus)) return setWorkflowStatus(student, current);
 }
 
 // ---------- Req 59: advising overview ----------
@@ -1079,6 +1081,20 @@ async function releaseClaim(request, kind) {
   );
 }
 
+// Req 117: the student is told about every settlement of their extra hours, not only the advisor
+async function notifyStudentSettlement(studentId, request, payment) {
+  const amount = `${payment.amount.toLocaleString()} EGP`;
+  const hours = `${request.requestedHours} extra hour${request.requestedHours === 1 ? '' : 's'}`;
+  const text = {
+    Paid: ['Extra hours paid', `Your payment of ${amount} (${payment.transactionReference}) went through. The ${hours} are now in your schedule.`],
+    Failed: ['Extra-hours payment failed', `Your payment of ${amount} did not go through. You can try again or add it to your next installment.`],
+    Cancelled: ['Extra-hours payment cancelled', `The checkout for ${amount} was cancelled. You can try again or add it to your next installment.`],
+    Outstanding: ['Extra hours added to your next installment', `${amount} will be charged with ${payment.installment} (${payment.deferredChargeReference}). The ${hours} are now in your schedule.`],
+  }[payment.status];
+  if (!text) return;
+  await notify(studentId, { title: text[0], message: text[1], type: NOTIFICATION_TYPES.PAYMENT, link: '/my-extra-hours' });
+}
+
 // After payment or deferral: the hours count (Req 73 reads hoursApplied) and the courses
 // go into the student's advising schedule as extra courses.
 async function applyHours(request, student) {
@@ -1211,6 +1227,7 @@ export const payWithWallet = async (req, res) => {
   await applyHours(request, student);
   await request.save();
   await syncWorkflow(student, 'Draft');
+  await notifyStudentSettlement(student._id, request, payment);
 
   res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
 };
@@ -1359,6 +1376,7 @@ export const finishGatewayPayment = async (req, res) => {
   if (status === 'Paid') await applyHours(request, req.user);
   await request.save();
   if (status === 'Paid') await syncWorkflow(req.user, 'Draft');
+  await notifyStudentSettlement(req.user._id, request, payment);
 
   res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
 };
@@ -1400,6 +1418,7 @@ export const deferToInstallment = async (req, res) => {
   await applyHours(request, req.user);
   await request.save();
   await syncWorkflow(req.user, 'Deferred to Next Installment');
+  await notifyStudentSettlement(req.user._id, request, payment);
 
   res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
 };

@@ -46,6 +46,7 @@ export const appRoutes = [
 
   // ----- students -----
   { path: '/my-schedule', element: <MySchedulePage />, roles: ['student'], nav: 'My schedule', group: 'My studies' },
+  { path: '/my-slot-changes', element: <MySlotChangesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'My slot changes', group: 'My studies' }, // Req 40-42
   { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps', group: 'My studies' },
   { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences', group: 'My studies' },
   { path: '/academic-history', element: <AcademicHistoryPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Academic history', group: 'My studies' },
@@ -53,8 +54,7 @@ export const appRoutes = [
   { path: '/my-extra-hours', element: <MyExtraHoursPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Extra hours', group: 'Payments' }, // Req 88-93
   { path: '/my-extra-hours/checkout/:paymentId', element: <SandboxCheckoutPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 91, 93
   { path: '/exit-exams', element: <MyExitExamsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Exit exam', group: 'My studies' }, // Req 115
-  { path: '/my-graduation-plan', element: <MyGraduationPlanPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 114 (button on Exit exam; the navbar is full)
-  { path: '/my-slot-changes', element: <MySlotChangesPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 40-42 (button on My schedule; the navbar is full)
+  { path: '/my-graduation-plan', element: <MyGraduationPlanPage />, roles: ['student'], studentTypes: ['advising'], nav: 'My graduation plan', group: 'My studies' }, // Req 114
 
   // ----- advisors & coordinators -----
   { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students', group: 'Students' },

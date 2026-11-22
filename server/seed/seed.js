@@ -35,9 +35,11 @@ import ExitExamRequest from '../models/ExitExamRequest.js';
 import CalendarConnection from '../models/CalendarConnection.js';
 import { slotsClash } from '../models/Slot.js';
 import { DAYS, SLOT_TIMES } from '../utils/constants.js';
-import { initialWorkflowStatus, setWorkflowStatus } from '../utils/workflow.js';
+import { initialWorkflowStatus, setWorkflowStatus, defaultBlockingStep } from '../utils/workflow.js';
 import { staff, advisingStudents, normalStudents, electives, humaSemesters } from './data/people.js';
 import seedSprint2Records from './sprint2Records.js';
+import { pickSlots } from './placeSlots.js';
+import { allowedHours } from '../utils/creditHours.js';
 
 export const SEED_PASSWORD = 'Password123!';
 
@@ -560,30 +562,48 @@ async function seedSlotChangeRequests(term, offerings, advisingDocs) {
     const student = advisingDocs.find((s) => s.studentId === plan.studentId);
     if (!student?.advisor) continue;
 
-    // Courses offered to this student's major + semester, one group of each slot type, no clashes
-    const theirs = offerings
-      .filter((o) => o.isPublished && o.eligibleGroups.some((g) => g.major === student.major && g.semester === student.currentSemester))
-      .slice(0, 3);
-    const chosen = []; // slots in the schedule
+    // A schedule that passes the app's own checks (Req 79), so it can be processed (Req 81)
+    // once its pending slot-change request is decided:
+    //  1. every failed course with a published offering this term, saved as mandatory (Req 61-63)
+    //  2. then courses of the student's major + semester whose prerequisites are passed,
+    //     while the total stays within the allowed credit hours (Req 59, 73)
+    //  3. all lecture / tutorial / lab sessions of each course, with no clashes (Req 76, 79)
+    const records = await AcademicRecord.find({ student: student._id }).populate('course', 'code');
+    const passed = new Set(records.filter((r) => r.status === 'passed').map((r) => r.course.code));
+    const failedIds = new Set(records
+      .filter((r) => ['failed', 'unattended'].includes(r.status) && !passed.has(r.course.code))
+      .map((r) => String(r.course._id)));
+    const courseOf = new Map((await Course.find({ _id: { $in: offerings.map((o) => o.course) } })).map((c) => [String(c._id), c]));
+    const published = offerings.filter((o) => o.isPublished);
+    const mandatory = published.filter((o) => failedIds.has(String(o.course)));
+    const semester = published.filter((o) => {
+      const course = courseOf.get(String(o.course));
+      return !failedIds.has(String(o.course)) && !passed.has(course.code)
+        && o.eligibleGroups.some((g) => g.major === student.major && g.semester === student.currentSemester)
+        && course.prerequisites.every((p) => passed.has(p));
+    });
+
+    const limit = allowedHours(student).allowed;
+    let hours = 0;
+    const chosen = []; // { offering, slot } in the schedule
     const courses = [];
-    for (const off of theirs) {
-      for (const type of ['lecture', 'tutorial', 'lab']) {
-        const groups = [...new Set(off.slots.filter((s) => s.type === type).map((s) => s.groupNumber))];
-        for (const g of groups) {
-          const slots = off.slots.filter((s) => s.type === type && s.groupNumber === g);
-          if (slots.every((s) => chosen.every((c) => !slotsClash(s, c.slot)))) {
-            slots.forEach((slot) => chosen.push({ offering: off, slot }));
-            break;
-          }
-        }
-      }
-      courses.push({ course: off.course, offering: off._id });
+    const theirs = []; // non-mandatory offerings, for the slot-change requests below
+    for (const off of [...mandatory, ...semester]) {
+      const course = courseOf.get(String(off.course));
+      const isMandatory = failedIds.has(String(off.course));
+      if (!isMandatory && (hours + course.creditHours > limit || theirs.length >= 3)) continue;
+      const slots = pickSlots(off, course, chosen.map((c) => c.slot));
+      if (!slots) continue;
+      slots.forEach((slot) => chosen.push({ offering: off, slot }));
+      courses.push({ course: off.course, offering: off._id, isMandatory });
+      hours += course.creditHours;
+      if (!isMandatory) theirs.push(off);
     }
-    if (!chosen.length) continue;
+    if (!theirs.length) continue;
 
     const schedule = await Schedule.create({
       student: student._id, term: term._id, kind: 'advising', status: 'Ready for Student Review',
-      advisor: student.advisor, courses, readyForReviewAt: daysAgo(10),
+      advisor: student.advisor, courses, mandatoryReviewedAt: daysAgo(12), readyForReviewAt: daysAgo(10),
       entries: chosen.map((c) => ({ offering: c.offering._id, course: c.offering.course, slotId: c.slot._id })),
     });
 
@@ -592,7 +612,9 @@ async function seedSlotChangeRequests(term, offerings, advisingDocs) {
       const off = theirs[r.course] || theirs[0];
       const current = chosen.find((c) => c.offering === off && c.slot.type === r.type)
         || chosen.find((c) => c.offering === off) || chosen[0];
-      const other = current.offering.slots.find((s) => s.type === current.slot.type && s.groupNumber !== current.slot.groupNumber);
+      const otherTaken = chosen.filter((c) => c !== current).map((c) => c.slot);
+      const other = current.offering.slots.find((s) => s.type === current.slot.type && s.groupNumber !== current.slot.groupNumber
+        && otherTaken.every((t) => !slotsClash(s, t)));
       const doc = {
         student: student._id, advisor: student.advisor, schedule: schedule._id, term: term._id,
         course: current.offering.course, offering: current.offering._id,
@@ -656,6 +678,12 @@ async function main() {
   const slotChangeCount = await seedSlotChangeRequests(terms.current, offerings, advisingDocs);
   const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
   const sprint2 = await seedSprint2Records({ terms, advisingDocs, staffDocs, coursesByCode });
+
+  // Req 6, 8, 122: every waiting status names who the student is waiting for
+  const students = await User.find({ role: 'student' }).select('workflowStatus blockingStep');
+  await User.bulkWrite(students
+    .filter((u) => !u.blockingStep && defaultBlockingStep(u.workflowStatus))
+    .map((u) => ({ updateOne: { filter: { _id: u._id }, update: { blockingStep: defaultBlockingStep(u.workflowStatus) } } })));
 
   console.log(`
 Done.

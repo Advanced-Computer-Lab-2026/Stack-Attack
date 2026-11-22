@@ -137,6 +137,7 @@ export default function ActivityHistoryPage() {
                 ),
             },
             { key: 'term', header: 'Term', render: (r) => termName(r.term) },
+            { key: 'scheduleVersion', header: 'Version', render: (r) => (r.scheduleVersion ? `v${r.scheduleVersion}` : '—') },
             {
               key: 'actor',
               header: 'Done by',

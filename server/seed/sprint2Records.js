@@ -26,6 +26,9 @@ import Payment from '../models/Payment.js';
 import GraduationPlan from '../models/GraduationPlan.js';
 import ExitExamRequest from '../models/ExitExamRequest.js';
 import ActivityLog from '../models/ActivityLog.js';
+import Schedule from '../models/Schedule.js';
+import Offering from '../models/Offering.js';
+import { pickSlots } from './placeSlots.js';
 import { buildPlan } from '../controllers/graduationController.js';
 import {
   ACTIVITY_ACTIONS,
@@ -53,6 +56,35 @@ function priced(course, isRepeat = false) {
 }
 
 // ---------- extra-hours requests and their financial records ----------
+
+// Req 92: a deferral activates the approved courses at once, so the course goes into the
+// student's advising schedule as an extra course, with its sessions (no clashes, seats taken).
+async function addExtraCourseToSchedule(student, request, term) {
+  const schedule = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' });
+  if (!schedule) return;
+  const taken = [];
+  for (const e of schedule.entries) {
+    const off = await Offering.findById(e.offering);
+    const slot = off?.slots.id(e.slotId);
+    if (slot) taken.push(slot);
+  }
+  for (const item of request.courses) {
+    const offering = await Offering.findOne({ term: term._id, course: item.course, isPublished: true });
+    const course = await Course.findById(item.course);
+    const slots = offering && pickSlots(offering, course, taken);
+    if (!slots) {
+      console.warn(`  (${course?.code ?? 'an extra course'} could not be placed in ${student.fullName}'s schedule)`);
+      continue;
+    }
+    schedule.courses.push({ course: course._id, offering: offering._id, isMandatory: false, isExtra: true });
+    for (const slot of slots) {
+      schedule.entries.push({ offering: offering._id, course: course._id, slotId: slot._id });
+      taken.push(slot);
+      await Offering.updateOne({ _id: offering._id, 'slots._id': slot._id }, { $inc: { 'slots.$.assignedCount': 1 } });
+    }
+  }
+  await schedule.save();
+}
 
 async function seedExtraHours({ term, advisingDocs, staffDocs, coursesByCode }) {
   const coordinator = staffDocs.find((u) => u.role === 'coordinator');
@@ -132,8 +164,11 @@ async function seedExtraHours({ term, advisingDocs, staffDocs, coursesByCode }) 
     { status: 'Deferred to Next Installment', note: `${installment} (${deferredRef})`, by: youssef._id, at: daysAgo(5) },
   ];
 
-  // 3. Nour: waiting for the Coordinator (Req 87)
-  const nourReq = request(nour, sherif, [priced(elective1)], { history: [requested(sherif, daysAgo(2))] });
+  // 3. Nour: waiting for the Coordinator (Req 87). She is not graduating within a year, so she
+  //    may get at most 3 hours above her standard allowance (Req 83): 3 of the course's hours.
+  const nourCourse = { ...priced(elective1), creditHours: 3 };
+  nourCourse.subtotal = nourCourse.creditHours * nourCourse.pricePerHour;
+  const nourReq = request(nour, sherif, [nourCourse], { history: [requested(sherif, daysAgo(2))] });
 
   // 4. Omar: rejected, on probation (Req 86 filter by decision)
   const omarReq = request(omar, dina, [priced(elective2, true)], {
@@ -148,6 +183,7 @@ async function seedExtraHours({ term, advisingDocs, staffDocs, coursesByCode }) 
   });
 
   const [hassanDoc, youssefDoc] = await ExtraHoursRequest.insertMany([hassanReq, youssefReq, nourReq, omarReq]);
+  await addExtraCourseToSchedule(youssef, youssefDoc, term);
   // createdAt = submission date (Req 84): set it to when the Advisor asked
   await Promise.all([
     [hassanDoc, 11], [youssefDoc, 7],
@@ -291,13 +327,13 @@ async function seedExitExam({ advisingDocs, staffDocs, coursesByCode }) {
 async function seedActivity({ terms, advisingDocs, staffDocs }) {
   const spring = terms.previousSpring;
   const springName = `${spring.season} ${spring.academicYear}`;
-  const entry = (actorEmail, action, studentId, at, reason = '') => {
+  const entry = (actorEmail, action, studentId, at, reason = '', scheduleVersion = 1) => {
     const actor = byEmail(staffDocs, actorEmail);
     const student = byStudentId(advisingDocs, studentId);
     return {
       actor: actor._id, actorName: actor.fullName, actorEmail: actor.email, actorRole: actor.role,
       action, student: student._id, studentCode: student.studentId, studentName: student.fullName,
-      term: spring._id, reason,
+      term: spring._id, reason, scheduleVersion,
       details: `${springName} schedule ${action === ACTIVITY_ACTIONS.SCHEDULE_REOPENED ? 'reopened' : 'processed'}`,
       createdAt: at, updatedAt: at,
     };
@@ -309,7 +345,7 @@ async function seedActivity({ terms, advisingDocs, staffDocs }) {
     entry('heba.samy@guc.edu.eg', P, '54-19033', new Date('2026-02-25T11:40:00')),
     entry('mohamed.ezzat@guc.edu.eg', P, '53-12560', new Date('2026-02-26T09:05:00')),
     entry('rania.mahmoud@guc.edu.eg', R, '53-12560', new Date('2026-03-02T13:20:00'), 'A late grade change was recorded after processing, so the schedule had to be updated.'),
-    entry('mohamed.ezzat@guc.edu.eg', P, '53-12560', new Date('2026-03-03T10:00:00')),
+    entry('mohamed.ezzat@guc.edu.eg', P, '53-12560', new Date('2026-03-03T10:00:00'), '', 2), // processed again: v2
     entry('yasmine.adel@guc.edu.eg', P, '54-18652', new Date('2026-03-04T12:30:00')),
   ];
   await ActivityLog.collection.insertMany(docs); // keep the dates above (create() would set them to now)

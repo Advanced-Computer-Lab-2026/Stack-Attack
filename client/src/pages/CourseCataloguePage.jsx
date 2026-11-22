@@ -303,6 +303,7 @@ export default function CourseCataloguePage() {
                   { key: 'courseType', header: 'Type', render: (c) => <span className={`badge ${c.courseType === 'core' ? 'badge-primary' : c.courseType === 'elective' ? 'badge-accent' : ''}`}>{c.courseType}</span> },
                   { key: 'majors', header: 'Majors', render: (c) => c.majors.join(', ') },
                   { key: 'recommendedSemester', header: 'Semester' },
+                  { key: 'offeringSeason', header: 'Offered in', render: (c) => (c.offeringSeason === 'Any' || !c.offeringSeason ? 'Any term' : c.offeringSeason) },
                   { key: 'prerequisites', header: 'Prerequisites', render: (c) => c.prerequisites.join(', ') || '—' },
                   {
                     key: 'actions',

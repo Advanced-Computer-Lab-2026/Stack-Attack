@@ -14,7 +14,7 @@ import SwapRequest from '../models/SwapRequest.js';
 import Course from '../models/Course.js';
 import Term from '../models/Term.js';
 import User from '../models/User.js';
-import notify from '../utils/notify.js';
+import notify, { notifyMany } from '../utils/notify.js';
 import { setWorkflowStatus } from '../utils/workflow.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { STUDENT_TYPES, NOTIFICATION_TYPES } from '../utils/constants.js';
@@ -175,6 +175,15 @@ export const createSwapRequest = async (req, res) => {
   await notify(req.user._id, {
     title: 'Swap request opened',
     message: `Your swap request from group ${myTemplate.groupNumber} is open. You will be notified when it is completed.`,
+    type: NOTIFICATION_TYPES.SWAP,
+    link: '/swaps',
+  });
+  // Req 117: the students in the requested groups can complete it, so they are told too
+  // (the requester stays anonymous, as on the open-requests list, Req 36)
+  const others = await Schedule.find({ term: term._id, status: 'Processed', template: { $in: desiredTemplates.map((t) => t._id) } }).select('student');
+  await notifyMany(others.map((sc) => sc.student), {
+    title: 'A swap request for your group is open',
+    message: `A student in group ${myTemplate.groupNumber} wants to swap into your group. You can accept it on Group swaps.`,
     type: NOTIFICATION_TYPES.SWAP,
     link: '/swaps',
   });
