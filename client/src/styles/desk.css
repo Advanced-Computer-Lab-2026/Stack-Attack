@@ -113,6 +113,26 @@
   box-shadow: inset 3px 0 0 var(--guc-gold);
 }
 :root[data-look='desk'] .nav-group { color: var(--desk-side-muted); font-size: 12px; font-weight: 600; }
+:root[data-look='desk'] .nav-group-links { display: contents; }
+/* coordinator: headings that open and close their links */
+:root[data-look='desk'] .nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--desk-side-muted);
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+:root[data-look='desk'] .nav-group-toggle:hover { color: #fff; }
+:root[data-look='desk'] .nav-group-toggle svg { width: 14px; height: 14px; transition: transform 0.2s ease; }
+:root[data-look='desk'] .nav-group-toggle[aria-expanded='false'] svg { transform: rotate(-90deg); }
 :root[data-look='desk'] .navbar-user .user-name { color: #fff; }
 :root[data-look='desk'] .navbar-user .role { color: #a99f93; }
 :root[data-look='desk'] .navbar-user .icon-btn,
@@ -161,6 +181,7 @@
   :root[data-look='desk'] .navbar-links a { padding: 8px 12px; }
   :root[data-look='desk'] .nav-group { padding: 16px 12px 6px; }
   :root[data-look='desk'] .nav-group:first-child { padding-top: 0; }
+  :root[data-look='desk'] .navbar-links a.nav-collapsed { display: none; }
   :root[data-look='desk'] .navbar-user {
     justify-self: stretch;
     flex-wrap: wrap;
@@ -176,6 +197,10 @@
     max-width: min(1200px, calc(100% - var(--sidebar-width)));
     padding: 40px var(--space-7) var(--space-8);
   }
+}
+/* mid-size screens: narrower page margins, so wide tables still fit */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  :root[data-look='desk'] .app-main { padding-left: var(--space-5); padding-right: var(--space-5); }
 }
 
 /* ---------- narrow screens: a dark top bar, links scroll sideways ---------- */

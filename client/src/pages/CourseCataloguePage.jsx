@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Button from '../components/Button';
+import IconButton from '../components/IconButton';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
@@ -236,7 +237,7 @@ export default function CourseCataloguePage() {
                     render: (t) =>
                       t.isCurrent ? <span className="badge badge-success">Current</span> : <Button variant="ghost" size="sm" onClick={() => makeCurrent(t)}>Make current</Button>,
                   },
-                  { key: 'edit', header: '', render: (t) => <Button variant="ghost" size="sm" onClick={() => editTerm(t)}>Edit</Button> },
+                  { key: 'edit', header: '', className: 'actions-cell', render: (t) => <IconButton icon="edit" label={`Edit ${t.season} ${t.academicYear}`} onClick={() => editTerm(t)} /> },
                 ]}
                 rows={terms}
                 emptyMessage="No terms yet"
@@ -294,31 +295,44 @@ export default function CourseCataloguePage() {
                   </div>
                 </div>
               )}
-              <Table
-                loading={loading}
-                columns={[
-                  { key: 'code', header: 'Code' },
-                  { key: 'name', header: 'Name' },
-                  { key: 'creditHours', header: 'Credit hours' },
-                  { key: 'courseType', header: 'Type', render: (c) => <span className={`badge ${c.courseType === 'core' ? 'badge-primary' : c.courseType === 'elective' ? 'badge-accent' : ''}`}>{c.courseType}</span> },
-                  { key: 'majors', header: 'Majors', render: (c) => c.majors.join(', ') },
-                  { key: 'recommendedSemester', header: 'Semester' },
-                  { key: 'offeringSeason', header: 'Offered in', render: (c) => (c.offeringSeason === 'Any' || !c.offeringSeason ? 'Any term' : c.offeringSeason) },
-                  { key: 'prerequisites', header: 'Prerequisites', render: (c) => c.prerequisites.join(', ') || '—' },
-                  {
-                    key: 'actions',
-                    header: '',
-                    render: (c) => (
-                      <span className="row">
-                        <Button variant="ghost" size="sm" onClick={() => editCourse(c)}>Edit</Button>
-                        <Button variant="ghost" size="sm" onClick={() => setDeleting(c)}>Delete</Button>
-                      </span>
-                    ),
-                  },
-                ]}
-                rows={filtered}
-                emptyMessage="No courses match"
-              />
+              <div className="compact-table">
+                <Table
+                  loading={loading}
+                  columns={[
+                    // Code and name share one column, so the table fits without scrolling sideways
+                    {
+                      key: 'code',
+                      header: 'Course',
+                      className: 'course-cell',
+                      render: (c) => (
+                        <>
+                          <span className="course-code">{c.code}</span>
+                          <span className="course-name">{c.name}</span>
+                        </>
+                      ),
+                    },
+                    { key: 'creditHours', header: 'Hours' },
+                    { key: 'courseType', header: 'Type', render: (c) => <span className={`badge ${c.courseType === 'core' ? 'badge-primary' : c.courseType === 'elective' ? 'badge-accent' : ''}`}>{c.courseType}</span> },
+                    { key: 'majors', header: 'Majors', render: (c) => c.majors.join(', ') },
+                    { key: 'recommendedSemester', header: 'Sem.' },
+                    { key: 'offeringSeason', header: 'Season', render: (c) => (c.offeringSeason === 'Any' || !c.offeringSeason ? 'Any term' : c.offeringSeason) },
+                    { key: 'prerequisites', header: 'Prerequisites', render: (c) => c.prerequisites.join(', ') || '—' },
+                    {
+                      key: 'actions',
+                      header: '',
+                      className: 'actions-cell',
+                      render: (c) => (
+                        <span className="icon-actions">
+                          <IconButton icon="edit" label={`Edit ${c.code}`} onClick={() => editCourse(c)} />
+                          <IconButton icon="trash" label={`Delete ${c.code}`} tone="danger" onClick={() => setDeleting(c)} />
+                        </span>
+                      ),
+                    },
+                  ]}
+                  rows={filtered}
+                  emptyMessage="No courses match"
+                />
+              </div>
             </div>
           )}
         </>

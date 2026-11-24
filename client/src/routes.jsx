@@ -50,11 +50,12 @@ export const appRoutes = [
   { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps', group: 'My studies' },
   { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences', group: 'My studies' },
   { path: '/academic-history', element: <AcademicHistoryPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Academic history', group: 'My studies' },
-  { path: '/wallet', element: <PaymentsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Wallet', group: 'Payments' },
-  { path: '/my-extra-hours', element: <MyExtraHoursPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Extra hours', group: 'Payments' }, // Req 88-93
-  { path: '/my-extra-hours/checkout/:paymentId', element: <SandboxCheckoutPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 91, 93
+  // Req 89: not in the sidebar; reached from the student's Home page (See transactions)
+  { path: '/wallet', element: <PaymentsPage />, roles: ['student'], studentTypes: ['advising'] },
   { path: '/exit-exams', element: <MyExitExamsPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Exit exam', group: 'My studies' }, // Req 115
   { path: '/my-graduation-plan', element: <MyGraduationPlanPage />, roles: ['student'], studentTypes: ['advising'], nav: 'My graduation plan', group: 'My studies' }, // Req 114
+  { path: '/my-extra-hours', element: <MyExtraHoursPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Extra hours', group: 'My studies' }, // Req 88-93
+  { path: '/my-extra-hours/checkout/:paymentId', element: <SandboxCheckoutPage />, roles: ['student'], studentTypes: ['advising'] }, // Req 91, 93
 
   // ----- advisors & coordinators -----
   { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students', group: 'Students' },

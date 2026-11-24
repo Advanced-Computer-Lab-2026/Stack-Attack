@@ -44,7 +44,7 @@ function numericColumns(columns, rows) {
 export default function Table({ columns, rows = [], loading = false, emptyMessage = 'Nothing to show yet', onRowClick, rowKey = '_id' }) {
   const numeric = numericColumns(columns, rows);
   // nowrap: true on a column keeps short values (dates, amounts, IDs) on one line
-  const cellClass = (c) => [numeric.has(c.key) && 'num', c.nowrap && 'nowrap'].filter(Boolean).join(' ') || undefined;
+  const cellClass = (c) => [numeric.has(c.key) && 'num', c.nowrap && 'nowrap', c.className].filter(Boolean).join(' ') || undefined;
 
   return (
     <div className="table-wrap">

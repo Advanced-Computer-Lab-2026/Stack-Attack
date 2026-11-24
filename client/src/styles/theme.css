@@ -590,7 +590,7 @@ textarea.input { min-height: 96px; padding: var(--space-2) var(--space-3); resiz
 /* tabs / segmented control */
 .tabs {
   display: inline-flex;
-  gap: 2px;
+  gap: var(--space-2);
   padding: 4px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
@@ -606,7 +606,7 @@ textarea.input { min-height: 96px; padding: var(--space-2) var(--space-3); resiz
   font: inherit;
   font-weight: 700;
   font-size: 14px;
-  padding: 7px 15px;
+  padding: 8px 18px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   white-space: nowrap;
@@ -1833,3 +1833,112 @@ html { scroll-behavior: smooth; }
 .section-title { margin: var(--space-5) 0 var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--color-border); font-size: 15px; font-weight: 700; }
 /* a smaller heading inside a section (e.g. "Lecture groups") */
 .subsection-title { margin: var(--space-4) 0 var(--space-2); font-size: 14px; font-weight: 700; }
+
+/* ---------- icon-only row actions (IconButton) ---------- */
+.icon-actions { display: inline-flex; gap: 4px; }
+.icon-action {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.icon-action:hover { background: var(--color-surface-muted); color: var(--color-text); }
+.icon-action.danger:hover { background: rgba(196, 22, 28, 0.08); color: var(--guc-red); }
+.icon-action:focus-visible { outline: 2px solid var(--guc-red); outline-offset: 1px; }
+.table td.actions-cell { width: 1%; white-space: nowrap; text-align: right; }
+
+/* ---------- tables that must fit their card without sideways scrolling ---------- */
+.compact-table .table th,
+.compact-table .table td { padding: 12px 8px; }
+.compact-table .table th:first-child,
+.compact-table .table td:first-child { padding-left: var(--space-4); }
+.compact-table .table th { white-space: normal; }
+.table td.course-cell { white-space: normal; min-width: 130px; }
+.course-cell .course-code { display: block; font-weight: 700; white-space: nowrap; }
+.course-cell .course-name { display: block; color: var(--color-text-muted); font-size: 14px; }
+
+/* ---------- profile: photo card and quick access side by side, extra cards below ---------- */
+.profile-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--space-5); align-items: stretch; }
+.profile-top > .card { margin-bottom: 0; }
+.profile-top + * { margin-top: var(--space-5); }
+.profile-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-5); align-items: center; }
+.avatar-xl {
+  width: 112px;
+  height: 112px;
+  font-size: 38px;
+  font-family: var(--font-display);
+  box-shadow: 0 0 0 5px var(--color-surface), 0 0 0 7px var(--guc-gold);
+}
+.profile-info { min-width: 0; }
+.profile-info h1,
+:root[data-look] .profile-info h1 { margin: 0 0 var(--space-3); font-size: 26px; line-height: 1.2; }
+/* the shortcut tiles fill their card, so it never has an empty bottom */
+.profile-top > .card:has(.shortcuts) { display: flex; flex-direction: column; }
+.profile-top .shortcuts { flex: 1; grid-auto-rows: 1fr; }
+.profile-top .shortcut { padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); gap: var(--space-2); font-size: 14px; }
+.profile-email { margin: var(--space-3) 0 0; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.profile-top .shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile-top .card h2 { margin-bottom: var(--space-3); }
+.profile-more { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.profile-more > .card { margin-bottom: 0; }
+@media (max-width: 1100px) {
+  .profile-top, .profile-more { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .profile-card { grid-template-columns: 1fr; justify-items: start; gap: var(--space-4); }
+  .avatar-xl { width: 100px; height: 100px; font-size: 34px; }
+}
+
+/* ---------- text tabs that jump to the parts of a long page (AdvisingStudentDetailPage) ---------- */
+.section-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: flex;
+  gap: var(--space-5);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) 0 0;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.section-tabs::-webkit-scrollbar { display: none; }
+.section-tabs button {
+  flex: none;
+  padding: 0 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.section-tabs button:hover { color: var(--color-text); }
+.section-tabs button.active { color: var(--color-text); border-bottom-color: var(--guc-red); }
+.section-tabs button:focus-visible { outline: 2px solid var(--guc-gold); outline-offset: 2px; }
+.page-section { scroll-margin-top: 72px; }
+.page-section.grid-2 { align-items: stretch; margin-bottom: var(--space-4); } /* both cards as tall as the taller one */
+.page-section.grid-2 > .card { margin-bottom: 0; }
+/* the Student card sits in half the page, so its details go three per row (two, then one, as it narrows),
+   which keeps it about as tall as the Advising overview beside it */
+.student-card .details { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.student-card .details > .wide { grid-column: 1 / -1; }
+.student-card .card-section { margin-top: var(--space-4); padding-top: var(--space-4); }
+.student-card .card-section > h2 { margin: 0 0 var(--space-4); } /* 'Advising' looks like the card's 'Student' title */
+@container (max-width: 300px) { .student-card .details { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 220px) { .student-card .details { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 999px) {
+  .section-tabs { position: static; }
+  .page-section { scroll-margin-top: 90px; }
+}

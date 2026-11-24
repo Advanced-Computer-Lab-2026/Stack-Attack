@@ -5,6 +5,7 @@
 //
 // Req 31: Advisors, Coordinators and Administrators can view a student's schedule
 // (read-only). Uses GET /api/schedules/student/:studentId and the shared Timetable.
+// With no schedule this term, the card shows an empty week grid marked "Not assigned yet".
 
 import { useEffect, useState } from 'react';
 import Timetable, { TimetableLegend } from './Timetable';
@@ -41,11 +42,12 @@ export default function StudentScheduleCard({ studentId }) {
       <div className="card-header">
         <h2>Current schedule</h2>
         {schedule && <TimetableLegend />}
+        {none && <span className="badge">Not assigned yet</span>}
       </div>
 
       {loading && <span className="spinner" aria-label="Loading" />}
       {!loading && error && <div className="alert alert-error">{error}</div>}
-      {!loading && none && <p className="muted">No schedule has been assigned to this student for the current term yet.</p>}
+      {!loading && none && <Timetable calendar={{}} highlightToday={false} />}
 
       {!loading && schedule && (
         <>

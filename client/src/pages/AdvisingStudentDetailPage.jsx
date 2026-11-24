@@ -9,8 +9,12 @@
 // Req 60: add the bachelor project and its courses (BachelorProjectCard)
 // Academic history, transcript and mandatory courses (Req 54-56, 61) are Member 1's
 // pages; the "Academic history" button opens them.
+//
+// Layout: the advising overview and one Student card (student + advising details) side by
+// side, the current schedule under them, then the advising cards. The text tabs at the top
+// (SECTIONS) scroll to each part, and the one being read is underlined.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
 import AdvisingDraftCard from '../components/AdvisingDraftCard';
@@ -27,6 +31,62 @@ import BackLink from '../components/BackLink';
 
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+
+// The parts of the page the tabs jump to, in page order
+const SECTIONS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'schedule', label: 'Schedule' },
+  { id: 'draft', label: 'Advising draft' },
+  { id: 'preferences', label: 'Preferences' },
+  { id: 'removals', label: 'Course removals' },
+  { id: 'bachelor', label: 'Bachelor project' },
+  { id: 'extra-hours', label: 'Extra hours' },
+];
+
+// Text tabs: clicking one scrolls to its part; the part being read is underlined
+function SectionTabs() {
+  const [active, setActive] = useState(SECTIONS[0].id);
+  const clicked = useRef(0); // while a click's smooth scroll runs, keep its tab underlined
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (Date.now() - clicked.current < 800) return;
+      // the last part whose top has passed the tabs (or the last one at the very bottom)
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      let current = SECTIONS[0].id;
+      for (const { id } of SECTIONS) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= 140) current = id;
+      }
+      setActive(atBottom ? SECTIONS[SECTIONS.length - 1].id : current);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const go = (id) => {
+    clicked.current = Date.now();
+    setActive(id);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  return (
+    <nav className="section-tabs" aria-label="Parts of this page">
+      {SECTIONS.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          className={active === s.id ? 'active' : undefined}
+          aria-current={active === s.id ? 'true' : undefined}
+          onClick={() => go(s.id)}
+        >
+          {s.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 // One label/value pair in the shared grid (styles: .details in theme.css)
 function Detail({ label, children, wide = false }) {
@@ -113,76 +173,86 @@ export default function AdvisingStudentDetailPage() {
         </div>
       </div>
 
-      <div className="grid-2">
-        <div className="card">
-          <h2>Student</h2>
-          <dl className="details">
-          <Detail label="Faculty">{student.faculty}</Detail>
-          <Detail label="Major">{student.major}</Detail>
-          <Detail label="Current semester">{student.currentSemester}</Detail>
-          <Detail label="GPA">{student.gpa}</Detail>
-          <Detail label="Completed hours">{student.completedHours}</Detail>
-          <Detail label="Academic standing">
-            <span className={`badge ${statusBadgeClass(student.academicStanding)}`}>{student.academicStanding}</span>
-          </Detail>
-          <Detail label="Account">
+      <SectionTabs />
+
+      <section id="overview" className="page-section grid-2">
+        {/* Req 59: credit-hour allowance (bachelor-project eligibility is in the Bachelor project card below) */}
+        <AdvisingOverviewCard studentId={student._id} showBachelor={false} />
+
+        <div className="card student-card">
+          <div className="card-header">
+            <h2>Student</h2>
             <span className={`badge ${student.isActive ? 'badge-success' : 'badge-danger'}`}>
-              {student.isActive ? 'Active' : 'Inactive'}
+              {student.isActive ? 'Active account' : 'Inactive account'}
             </span>
-          </Detail>
-          </dl>
-        </div>
-
-        <div className="card">
-          <h2>Advising</h2>
+          </div>
           <dl className="details">
-          <Detail label="Advisor">{student.advisor?.fullName ?? 'Not assigned'}</Detail>
-          <Detail label="Advising reason" wide>{student.advisingReason}</Detail>
-          <Detail label="Schedule status">
-            <span className={`badge ${statusBadgeClass(student.workflowStatus)}`}>{student.workflowStatus}</span>
-          </Detail>
-          <Detail label="Blocking step">{student.blockingStep}</Detail>
-          <Detail label="Last update">{formatDateTime(student.workflowUpdatedAt)}</Detail>
+            <Detail label="Faculty">{student.faculty}</Detail>
+            <Detail label="Major">{student.major}</Detail>
+            <Detail label="Semester">{student.currentSemester}</Detail>
+            <Detail label="GPA">{student.gpa}</Detail>
+            <Detail label="Completed hours">{student.completedHours}</Detail>
+            <Detail label="Standing">
+              <span className={`badge ${statusBadgeClass(student.academicStanding)}`}>{student.academicStanding}</span>
+            </Detail>
           </dl>
 
-          {student.advisorHistory.length > 0 && (
-            <div className="card-section">
-              <h3>Advisor history</h3>
-              <ul className="plain-list">
-                {student.advisorHistory.map((h, i) => (
-                  <li key={`${i}-${h.assignedAt}`}>
-                    {h.advisor?.fullName ?? 'Unknown advisor'}: {formatDate(h.assignedAt)} to{' '}
-                    {h.unassignedAt ? formatDate(h.unassignedAt) : 'now'}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <div className="card-section">
+            <h2>Advising</h2>
+            <dl className="details">
+              <Detail label="Advisor">{student.advisor?.fullName ?? 'Not assigned'}</Detail>
+              <Detail label="Reason">{student.advisingReason}</Detail>
+              <Detail label="Last update">{formatDateTime(student.workflowUpdatedAt)}</Detail>
+              <Detail label="Schedule status" wide>
+                <span className={`badge ${statusBadgeClass(student.workflowStatus)}`}>{student.workflowStatus}</span>
+                {student.blockingStep && <span className="muted">{student.blockingStep}</span>}
+              </Detail>
+              {student.advisorHistory.length > 0 && (
+                <Detail label="Advisor history" wide>
+                  {student.advisorHistory.map((h, i) => (
+                    <span key={`${i}-${h.assignedAt}`} className="muted">
+                      {h.advisor?.fullName ?? 'Unknown advisor'}: {formatDate(h.assignedAt)} to{' '}
+                      {h.unassignedAt ? formatDate(h.unassignedAt) : 'now'}
+                    </span>
+                  ))}
+                </Detail>
+              )}
+            </dl>
+          </div>
         </div>
-      </div>
-
-      {/* Req 59: credit-hour allowance (bachelor-project eligibility is in the Bachelor project card below) */}
-      <AdvisingOverviewCard studentId={student._id} showBachelor={false} />
-
-      {/* Req 62: the advising draft, with the student's preferences right below it */}
-      <AdvisingDraftCard
-        studentId={student._id}
-        onCreated={handleDraftCreated}
-        onCoursesChanged={() => setCoursesKey((k) => k + 1)}
-      />
-      <StudentPreferencesCard studentId={student._id} />
-
-      {/* Req 64: remove a mandatory course (the Coordinator decides) */}
-      <RemovalRequestsCard key={`removal-${draftKey}-${coursesKey}`} studentId={student._id} />
-
-      {/* Req 60: the bachelor project */}
-      <BachelorProjectCard key={`bachelor-${draftKey}-${coursesKey}`} studentId={student._id} />
-
-      {/* Req 83, 96: extra credit hours for this student */}
-      <ExtraHoursRequestCard key={`extra-${draftKey}-${coursesKey}`} studentId={student._id} />
+      </section>
 
       {/* Req 31: advisors and coordinators see the student's schedule */}
-      <StudentScheduleCard studentId={student._id} />
+      <section id="schedule" className="page-section">
+        <StudentScheduleCard studentId={student._id} />
+      </section>
+
+      {/* Req 62: the advising draft, with the student's preferences right below it */}
+      <section id="draft" className="page-section">
+        <AdvisingDraftCard
+          studentId={student._id}
+          onCreated={handleDraftCreated}
+          onCoursesChanged={() => setCoursesKey((k) => k + 1)}
+        />
+      </section>
+      <section id="preferences" className="page-section">
+        <StudentPreferencesCard studentId={student._id} />
+      </section>
+
+      {/* Req 64: remove a mandatory course (the Coordinator decides) */}
+      <section id="removals" className="page-section">
+        <RemovalRequestsCard key={`removal-${draftKey}-${coursesKey}`} studentId={student._id} />
+      </section>
+
+      {/* Req 60: the bachelor project */}
+      <section id="bachelor" className="page-section">
+        <BachelorProjectCard key={`bachelor-${draftKey}-${coursesKey}`} studentId={student._id} />
+      </section>
+
+      {/* Req 83, 96: extra credit hours for this student */}
+      <section id="extra-hours" className="page-section">
+        <ExtraHoursRequestCard key={`extra-${draftKey}-${coursesKey}`} studentId={student._id} />
+      </section>
     </>
   );
 }

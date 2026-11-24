@@ -8,9 +8,11 @@
 // A red pill slides under the active link. On smaller screens the links move
 // to a second row (still centred) that scrolls sideways on phones.
 // Look 'desk' (config/look.js): the same bar becomes a dark sidebar on the left, with the
-// links listed under their group headings (the `group` of each route in routes.jsx).
+// links listed under their group headings (the `group` of each route in routes.jsx). Students get no headings.
+// The coordinator, who has the most links, gets headings that open and close (one open at a time),
+// so the sidebar never needs scrolling; the group of the open page starts open.
 
-import { Fragment, useLayoutEffect, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { navLinksFor } from '../routes';
@@ -20,13 +22,16 @@ import BrandLogo from './BrandLogo';
 import { LOOK } from '../config/look';
 
 const GROUP_ORDER = ['Overview', 'My studies', 'Payments', 'Students', 'Requests', 'Records', 'Setup'];
+// A heading shown under another name for one role (the admin's only "Students" link sits under "Directory")
+const GROUP_LABELS = { admin: { Students: 'Directory' } };
 
-// [[group, links], ...] in sidebar order; the other looks keep one plain list
-function groupLinks(links) {
-  if (LOOK !== 'desk') return [['', links]];
+// [[group, links], ...] in sidebar order. Students and the other looks get one plain
+// list with no headings (a student's sidebar is short enough without them).
+function groupLinks(links, role) {
+  if (LOOK !== 'desk' || role === 'student') return [['', links]];
   const rank = (g) => (GROUP_ORDER.includes(g) ? GROUP_ORDER.indexOf(g) : GROUP_ORDER.length);
   const groups = [...new Set(links.map((l) => l.group ?? 'More'))].sort((a, b) => rank(a) - rank(b));
-  return groups.map((g) => [g, links.filter((l) => (l.group ?? 'More') === g)]);
+  return groups.map((g) => [GROUP_LABELS[role]?.[g] ?? g, links.filter((l) => (l.group ?? 'More') === g)]);
 }
 
 const initials = (name = '') =>
@@ -44,6 +49,15 @@ export default function Navbar({ progressRef, scrolled = false }) {
   const linksRef = useRef(null);
   const indicatorRef = useRef(null);
   const links = navLinksFor(user);
+  const groups = groupLinks(links, user?.role);
+
+  // Coordinator: each heading opens and closes its links (one group open at a time)
+  const collapsible = LOOK === 'desk' && user?.role === 'coordinator';
+  const activeGroup = groups.find(([, items]) => items.some((l) => pathname === l.path || pathname.startsWith(`${l.path}/`)))?.[0];
+  const [openGroup, setOpenGroup] = useState(activeGroup ?? groups[0]?.[0]);
+  useEffect(() => {
+    if (activeGroup) setOpenGroup(activeGroup); // moving to another page opens its group
+  }, [activeGroup]);
 
   const handleLogout = async () => {
     await logout();
@@ -91,16 +105,36 @@ export default function Navbar({ progressRef, scrolled = false }) {
 
         <nav className="navbar-links" aria-label="Main" ref={linksRef}>
           {LOOK !== 'desk' && <span ref={indicatorRef} className="nav-indicator" aria-hidden="true" />}
-          {groupLinks(links).map(([group, items]) => (
-            <Fragment key={group || 'all'}>
-              {group && <span className="nav-group">{group}</span>}
-              {items.map((link) => (
-                <NavLink key={link.path} to={link.path}>
-                  {link.nav}
-                </NavLink>
-              ))}
-            </Fragment>
-          ))}
+          {groups.map(([group, items]) => {
+            const open = !collapsible || openGroup === group;
+            const listId = `nav-group-${(group || 'all').toLowerCase().replace(/\W+/g, '-')}`;
+            return (
+              <Fragment key={group || 'all'}>
+                {group &&
+                  (collapsible ? (
+                    <button
+                      type="button"
+                      className="nav-group nav-group-toggle"
+                      aria-expanded={open}
+                      aria-controls={listId}
+                      onClick={() => setOpenGroup(open ? null : group)}
+                    >
+                      {group}
+                      <Icon name="chevron" />
+                    </button>
+                  ) : (
+                    <span className="nav-group">{group}</span>
+                  ))}
+                <span id={listId} className="nav-group-links">
+                  {items.map((link) => (
+                    <NavLink key={link.path} to={link.path} className={open ? undefined : 'nav-collapsed'}>
+                      {link.nav}
+                    </NavLink>
+                  ))}
+                </span>
+              </Fragment>
+            );
+          })}
         </nav>
 
         <div className="navbar-user">
