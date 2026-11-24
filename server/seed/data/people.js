@@ -2,6 +2,7 @@
 //
 // Matches the "Evaluation DB" sheet: 10 advising students, 5 advisors,
 // 1 coordinator, 1 administrator. Extra accounts that make demos easier:
+//  - a second coordinator (Tarek Fawzy)
 //  - 1 advisor who is NOT yet in the advising system (to demo Req 11 "add advisor")
 //  - 8 normal students (to demo standard schedules and swaps)
 // Every account uses the same password: see SEED_PASSWORD in seed.js.
@@ -9,6 +10,8 @@
 export const staff = [
   { fullName: 'Hany Saleh', email: 'hany.saleh@guc.edu.eg', role: 'admin' },
   { fullName: 'Rania Mahmoud', email: 'rania.mahmoud@guc.edu.eg', role: 'coordinator' },
+  // a second coordinator, so two people can act as coordinators in tests and demos
+  { fullName: 'Tarek Fawzy', email: 'tarek.fawzy@guc.edu.eg', role: 'coordinator' },
 
   // key is only used inside the seed to link students to advisors
   { key: 'A1', fullName: 'Dina Fathy', email: 'dina.fathy@guc.edu.eg', role: 'advisor', inAdvisingSystem: true },
