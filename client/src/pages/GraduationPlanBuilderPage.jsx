@@ -180,6 +180,7 @@ export default function GraduationPlanBuilderPage() {
                   header: 'Term',
                   render: (c) => (
                     <FormInput as="select" aria-label={`Term for ${c.code}`} disabled={!editable}
+                      style={{ minWidth: '11rem' }}
                       value={placement[String(c.courseId)] || ''} placeholder="Not placed"
                       onChange={(e) => setPlacement((p) => ({ ...p, [String(c.courseId)]: e.target.value }))}
                       options={perTerm.map((t) => ({ value: t.key, label: t.key }))} />
