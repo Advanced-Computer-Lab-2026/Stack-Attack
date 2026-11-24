@@ -62,6 +62,7 @@ export async function runProbationWarnings(req, res) {
 // instead of waiting for the daily job (which only sends in the last days).
 // -> { items: [{ user, role, openSchedules }], total }
 export async function runAdvisingReminders(req, res) {
-  const items = await sendAdvisingReminders({ force: true });
+  // the Coordinator clicked the button, so only the Advisors need reminding
+  const items = await sendAdvisingReminders({ force: true, advisorsOnly: true });
   res.json({ items, total: items.length });
 }

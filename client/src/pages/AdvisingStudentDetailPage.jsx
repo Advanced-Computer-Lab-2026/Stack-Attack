@@ -7,6 +7,7 @@
 // Req 62: create the student's advising draft (AdvisingDraftCard), with the preferences shown below it
 // Req 64: ask the Coordinator to remove a mandatory course (RemovalRequestsCard)
 // Req 60: add the bachelor project and its courses (BachelorProjectCard)
+// Req 123: the student's schedule processing / reopening history (Coordinators only)
 // Academic history, transcript and mandatory courses (Req 54-56, 61) are Member 1's
 // pages; the "Academic history" button opens them.
 //
@@ -24,6 +25,8 @@ import RemovalRequestsCard from '../components/RemovalRequestsCard';
 import ExtraHoursRequestCard from '../components/ExtraHoursRequestCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import StudentScheduleCard from '../components/StudentScheduleCard';
+import ScheduleHistoryCard from '../components/ScheduleHistoryCard';
+import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingStudent } from '../services/advisingApi';
 import { statusBadgeClass } from '../constants';
@@ -32,10 +35,11 @@ import BackLink from '../components/BackLink';
 const formatDateTime = (value) => (value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
-// The parts of the page the tabs jump to, in page order
+// The parts of the page the tabs jump to, in page order ('history' is for Coordinators only)
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'schedule', label: 'Schedule' },
+  { id: 'history', label: 'Schedule history', coordinatorOnly: true },
   { id: 'draft', label: 'Advising draft' },
   { id: 'preferences', label: 'Preferences' },
   { id: 'removals', label: 'Course removals' },
@@ -44,8 +48,8 @@ const SECTIONS = [
 ];
 
 // Text tabs: clicking one scrolls to its part; the part being read is underlined
-function SectionTabs() {
-  const [active, setActive] = useState(SECTIONS[0].id);
+function SectionTabs({ sections }) {
+  const [active, setActive] = useState(sections[0].id);
   const clicked = useRef(0); // while a click's smooth scroll runs, keep its tab underlined
 
   useEffect(() => {
@@ -53,16 +57,16 @@ function SectionTabs() {
       if (Date.now() - clicked.current < 800) return;
       // the last part whose top has passed the tabs (or the last one at the very bottom)
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      let current = SECTIONS[0].id;
-      for (const { id } of SECTIONS) {
+      let current = sections[0].id;
+      for (const { id } of sections) {
         const el = document.getElementById(id);
         if (el && el.getBoundingClientRect().top <= 140) current = id;
       }
-      setActive(atBottom ? SECTIONS[SECTIONS.length - 1].id : current);
+      setActive(atBottom ? sections[sections.length - 1].id : current);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [sections]);
 
   const go = (id) => {
     clicked.current = Date.now();
@@ -73,7 +77,7 @@ function SectionTabs() {
 
   return (
     <nav className="section-tabs" aria-label="Parts of this page">
-      {SECTIONS.map((s) => (
+      {sections.map((s) => (
         <button
           key={s.id}
           type="button"
@@ -101,6 +105,9 @@ function Detail({ label, children, wide = false }) {
 export default function AdvisingStudentDetailPage() {
   const { studentId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isCoordinator = user?.role === 'coordinator';
+  const sections = SECTIONS.filter((s) => isCoordinator || !s.coordinatorOnly);
 
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -173,7 +180,7 @@ export default function AdvisingStudentDetailPage() {
         </div>
       </div>
 
-      <SectionTabs />
+      <SectionTabs sections={sections} />
 
       <section id="overview" className="page-section grid-2">
         {/* Req 59: credit-hour allowance (bachelor-project eligibility is in the Bachelor project card below) */}
@@ -226,6 +233,13 @@ export default function AdvisingStudentDetailPage() {
       <section id="schedule" className="page-section">
         <StudentScheduleCard studentId={student._id} />
       </section>
+
+      {/* Req 123: this student's schedule history (the activity API is Coordinator/Admin only) */}
+      {isCoordinator && (
+        <section id="history" className="page-section">
+          <ScheduleHistoryCard studentCode={student.studentId} />
+        </section>
+      )}
 
       {/* Req 62: the advising draft, with the student's preferences right below it */}
       <section id="draft" className="page-section">
