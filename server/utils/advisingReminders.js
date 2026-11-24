@@ -11,6 +11,8 @@
 // REMINDER_WINDOW_DAYS before term.advisingDeadline, at most once a day per person.
 // On demand: a Coordinator can send reminders now with
 //   POST /api/notifications/advising-reminders  (any time before the deadline)
+//   The button only reminds Advisors: the Coordinator who clicks it already
+//   knows, so coordinators are reminded by the automatic job only.
 
 import User from '../models/User.js';
 import Term from '../models/Term.js';
@@ -43,8 +45,9 @@ async function remindedToday(userId) {
 }
 
 // options.force: send now even outside the reminder window (Coordinator button).
+// options.advisorsOnly: skip the coordinators (used by the Coordinator button).
 // Returns [{ user, role, openSchedules }] for everyone who was reminded.
-export async function sendAdvisingReminders({ force = false } = {}) {
+export async function sendAdvisingReminders({ force = false, advisorsOnly = false } = {}) {
   const term = await Term.findOne({ isCurrent: true });
   if (!term?.advisingDeadline) return [];
 
@@ -93,7 +96,8 @@ export async function sendAdvisingReminders({ force = false } = {}) {
     sent.push({ user: advisor._id, role: ROLES.ADVISOR, openSchedules: mine.length });
   }
 
-  // Coordinators: every open advising schedule
+  // Coordinators: every open advising schedule (automatic job only)
+  if (advisorsOnly) return sent;
   const coordinators = await User.find({ role: ROLES.COORDINATOR, isActive: { $ne: false } }).select('_id');
   for (const coordinator of coordinators) {
     if (!force && (await remindedToday(coordinator._id))) continue;

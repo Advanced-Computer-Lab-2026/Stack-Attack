@@ -5,8 +5,9 @@
 // action, grouped by student type, request type and Advisor. Clicking a group
 // filters the student table below; clicking a student opens their details.
 // Everything is calculated by the server; nothing here can be edited.
-// Req 121: "Send deadline reminders" notifies advisors and coordinators about
-// advising schedules that are still open (they also go out daily near the deadline).
+// Req 121: "Send deadline reminders" notifies advisors about their advising
+// schedules that are still open. The automatic daily job near the deadline
+// reminds advisors and coordinators.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -83,9 +84,9 @@ export default function CoordinatorDashboardPage() {
     setNotice('');
     try {
       const result = await sendAdvisingReminders();
-      const advisors = result.items.filter((i) => i.role === 'advisor').length;
+      // the button only reminds Advisors (see server/utils/advisingReminders.js)
       setNotice(result.total
-        ? `Reminders sent to ${advisors} advisor${advisors === 1 ? '' : 's'} and ${result.total - advisors} coordinator${result.total - advisors === 1 ? '' : 's'}.`
+        ? `Reminders sent to ${result.total} advisor${result.total === 1 ? '' : 's'}.`
         : 'No reminders sent: every advising schedule is processed, or the advising deadline has passed.');
       setError('');
     } catch (err) {
