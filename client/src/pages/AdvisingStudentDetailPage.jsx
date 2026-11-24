@@ -7,6 +7,7 @@
 // Req 62: create the student's advising draft (AdvisingDraftCard), with the preferences shown below it
 // Req 64: ask the Coordinator to remove a mandatory course (RemovalRequestsCard)
 // Req 60: add the bachelor project and its courses (BachelorProjectCard)
+// Req 123: the student's schedule processing / reopening history (Coordinators only)
 // Academic history, transcript and mandatory courses (Req 54-56, 61) are Member 1's
 // pages; the "Academic history" button opens them.
 
@@ -20,6 +21,8 @@ import RemovalRequestsCard from '../components/RemovalRequestsCard';
 import ExtraHoursRequestCard from '../components/ExtraHoursRequestCard';
 import StudentPreferencesCard from '../components/StudentPreferencesCard';
 import StudentScheduleCard from '../components/StudentScheduleCard';
+import ScheduleHistoryCard from '../components/ScheduleHistoryCard';
+import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import { getAdvisingStudent } from '../services/advisingApi';
 import { statusBadgeClass } from '../constants';
@@ -41,6 +44,7 @@ function Detail({ label, children, wide = false }) {
 export default function AdvisingStudentDetailPage() {
   const { studentId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -183,6 +187,9 @@ export default function AdvisingStudentDetailPage() {
 
       {/* Req 31: advisors and coordinators see the student's schedule */}
       <StudentScheduleCard studentId={student._id} />
+
+      {/* Req 123: this student's schedule history (the activity API is Coordinator/Admin only) */}
+      {user?.role === 'coordinator' && <ScheduleHistoryCard studentCode={student.studentId} />}
     </>
   );
 }
