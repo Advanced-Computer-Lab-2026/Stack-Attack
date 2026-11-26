@@ -96,9 +96,13 @@ export default function SwapMarketPage() {
       {loading ? (
         <div className="loading-block"><span className="spinner" aria-label="Loading" /></div>
       ) : !mine ? (
-        <div className="card empty">
-          <h3>No processed schedule yet</h3>
-          <p>Once the coordinator assigns you to a group, you can request or complete swaps here.</p>
+        // no group yet: the empty week, not a sentence
+        <div className="card">
+          <div className="card-header">
+            <h2>Your current group</h2>
+            <span className="badge">Not assigned yet</span>
+          </div>
+          <Timetable calendar={{}} highlightToday={false} />
         </div>
       ) : (
         <>

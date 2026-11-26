@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import ExtraHoursHistory from '../components/ExtraHoursHistory';
+import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import {
   getMyExtraHours,
@@ -277,50 +278,41 @@ function PaymentDocument({ data, onClose }) {
 function PaymentHistory({ payments, onOpen, openingId }) {
   return (
     <div className="card">
-      <h2>Payment and deferred-charge history</h2>
-      {payments.length === 0 ? (
-        <p className="muted">No payments yet.</p>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Courses</th>
-                <th>Amount</th>
-                <th>Settlement option</th>
-                <th>Method</th>
-                <th>Status</th>
-                <th>Reference</th>
-                <th aria-label="Document" />
-              </tr>
-            </thead>
-            <tbody>
-              {payments.map((p) => (
-                <tr key={p._id}>
-                  <td>{formatDate(p.createdAt)}</td>
-                  <td>{p.request?.courses.join(', ') ?? '—'}</td>
-                  <td>{egp(p.amount)}</td>
-                  <td>{p.settlementOption}</td>
-                  <td>{p.method ? METHOD_LABEL[p.method] : '—'}</td>
-                  <td>
-                    <span className={`badge ${statusBadgeClass(p.status)}`}>{p.status}</span>
-                    {p.installment && <div className="muted">{p.installment}</div>}
-                  </td>
-                  <td>{p.transactionReference ?? p.deferredChargeReference ?? '—'}</td>
-                  <td>
-                    {p.document && (
-                      <Button size="sm" variant="secondary" loading={openingId === p._id} onClick={() => onOpen(p._id)}>
-                        {p.document === 'receipt' ? 'Receipt' : 'Confirmation'}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="card-header">
+        <h2>Payment and deferred-charge history</h2>
+      </div>
+      <Table
+        columns={[
+          { key: 'date', header: 'Date', nowrap: true, render: (p) => formatDate(p.createdAt) },
+          { key: 'courses', header: 'Courses', render: (p) => p.request?.courses.join(', ') ?? '—' },
+          { key: 'amount', header: 'Amount', nowrap: true, render: (p) => egp(p.amount) },
+          { key: 'option', header: 'Settlement option', render: (p) => p.settlementOption },
+          { key: 'method', header: 'Method', render: (p) => (p.method ? METHOD_LABEL[p.method] : '—') },
+          {
+            key: 'status',
+            header: 'Status',
+            render: (p) => (
+              <>
+                <span className={`badge ${statusBadgeClass(p.status)}`}>{p.status}</span>
+                {p.installment && <div className="muted">{p.installment}</div>}
+              </>
+            ),
+          },
+          { key: 'reference', header: 'Reference', render: (p) => p.transactionReference ?? p.deferredChargeReference ?? '—' },
+          {
+            key: 'document',
+            header: 'Document',
+            render: (p) =>
+              p.document ? (
+                <Button size="sm" variant="secondary" loading={openingId === p._id} onClick={() => onOpen(p._id)}>
+                  {p.document === 'receipt' ? 'Receipt' : 'Confirmation'}
+                </Button>
+              ) : null,
+          },
+        ]}
+        rows={payments}
+        emptyMessage="No payments yet"
+      />
     </div>
   );
 }
@@ -393,7 +385,20 @@ export default function MyExtraHoursPage() {
 
       {data && approved.length === 0 && others.length === 0 && (
         <div className="card">
-          <p className="muted">You have no extra-hours requests.</p>
+          <div className="card-header">
+            <h2>My requests</h2>
+          </div>
+          <Table
+            columns={[
+              { key: 'submitted', header: 'Submitted' },
+              { key: 'courses', header: 'Courses' },
+              { key: 'hours', header: 'Hours' },
+              { key: 'cost', header: 'Cost' },
+              { key: 'decision', header: 'Decision' },
+            ]}
+            rows={[]}
+            emptyMessage="You have no extra-hours requests"
+          />
         </div>
       )}
 
@@ -403,37 +408,29 @@ export default function MyExtraHoursPage() {
 
       {others.length > 0 && (
         <div className="card">
-          <h2>Other requests</h2>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Submitted</th>
-                  <th>Courses</th>
-                  <th>Hours</th>
-                  <th>Cost</th>
-                  <th>Decision</th>
-                  <th>Note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {others.map((r) => (
-                  <tr key={r._id}>
-                    <td>{formatDate(r.createdAt)}</td>
-                    <td>{r.courses.map((c) => c.code).join(', ')}</td>
-                    <td>{r.requestedHours}</td>
-                    <td>{egp(r.totalCost)}</td>
-                    <td>
-                      <span className={`badge ${statusBadgeClass(r.decision)}`}>
-                        {r.decision === 'Pending' ? 'Waiting for the Coordinator' : r.decision}
-                      </span>
-                    </td>
-                    <td>{r.responseNote || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="card-header">
+            <h2>Other requests</h2>
           </div>
+          <Table
+            columns={[
+              { key: 'submitted', header: 'Submitted', nowrap: true, render: (r) => formatDate(r.createdAt) },
+              { key: 'courses', header: 'Courses', render: (r) => r.courses.map((c) => c.code).join(', ') },
+              { key: 'hours', header: 'Hours', render: (r) => r.requestedHours },
+              { key: 'cost', header: 'Cost', nowrap: true, render: (r) => egp(r.totalCost) },
+              {
+                key: 'decision',
+                header: 'Decision',
+                render: (r) => (
+                  <span className={`badge ${statusBadgeClass(r.decision)}`}>
+                    {r.decision === 'Pending' ? 'Waiting for the Coordinator' : r.decision}
+                  </span>
+                ),
+              },
+              { key: 'note', header: 'Note', render: (r) => r.responseNote || '—' },
+            ]}
+            rows={others}
+            emptyMessage="No other requests"
+          />
         </div>
       )}
 

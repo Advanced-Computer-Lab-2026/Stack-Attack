@@ -196,11 +196,15 @@ export default function AcademicHistoryPage() {
           ) : tab === 'history' ? (
             <>
               <div className="card">
-                <h2>Current courses</h2>
+                <div className="card-header">
+                  <h2>Current courses</h2>
+                </div>
                 <Table columns={courseColumns} rows={history.current} rowKey="code" emptyMessage="No courses this term" />
               </div>
               <div className="card">
-                <h2>Completed courses</h2>
+                <div className="card-header">
+                  <h2>Completed courses</h2>
+                </div>
                 <Table
                   columns={[
                     ...courseColumns,
@@ -213,7 +217,9 @@ export default function AcademicHistoryPage() {
                 />
               </div>
               <div className="card">
-                <h2>Remaining courses</h2>
+                <div className="card-header">
+                  <h2>Remaining courses</h2>
+                </div>
                 <Table
                   columns={[
                     ...courseColumns,

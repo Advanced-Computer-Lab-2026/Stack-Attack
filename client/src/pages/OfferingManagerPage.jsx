@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Button from '../components/Button';
+import IconButton from '../components/IconButton';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
@@ -310,7 +311,10 @@ export default function OfferingManagerPage() {
         <div className="card" ref={detailRef}>
               <div className="card-header">
                 <h2>{selected.course.code}</h2>
-                {selected.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge badge-purple">Draft</span>}
+                <div className="row">
+                  {selected.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge badge-purple">Draft</span>}
+                  <IconButton icon="close" label="Close" onClick={() => setSelectedId(null)} />
+                </div>
               </div>
               <p className="muted small">
                 {selected.course.name} · {selected.course.creditHours} credit hours
@@ -414,21 +418,24 @@ export default function OfferingManagerPage() {
               {
                 key: 'delete',
                 header: '',
+                className: 'actions-cell',
                 render: (s) => (
-                  <span className="row">
-                  <Button variant="secondary" size="sm" onClick={() => startSlotEdit(s)}>Edit</Button>
-                  <Button variant="ghost" size="sm" onClick={() => setConfirm({ text: `Delete ${s.type} group ${s.groupNumber} (${s.day} ${s.startTime})?`, run: () => run(() => deleteSlot(selected._id, s._id), 'Slot deleted.') })}>
-                    Delete
-                  </Button>
+                  <span className="icon-actions">
+                    <IconButton icon="edit" label={`Edit ${s.type} group ${s.groupNumber}`} onClick={() => startSlotEdit(s)} />
+                    <IconButton
+                      icon="trash"
+                      tone="danger"
+                      label={`Delete ${s.type} group ${s.groupNumber}`}
+                      onClick={() => setConfirm({ text: `Delete ${s.type} group ${s.groupNumber} (${s.day} ${s.startTime})?`, run: () => run(() => deleteSlot(selected._id, s._id), 'Slot deleted.') })}
+                    />
                   </span>
                 ),
               },
             ]}
             rows={selected.slots}
-            emptyMessage="No slots yet. Add the lecture, tutorials and labs above."
+            emptyMessage="No slots yet"
           />
           <div className="row">
-            <Button variant="secondary" size="sm" onClick={() => setSelectedId(null)}>Close</Button>
           </div>
         </div>
       )}

@@ -330,7 +330,7 @@ export default function CourseCataloguePage() {
                     },
                   ]}
                   rows={filtered}
-                  emptyMessage="No courses match"
+                  emptyMessage={search ? 'No courses match this search' : 'No courses in the catalogue yet'}
                 />
               </div>
             </div>

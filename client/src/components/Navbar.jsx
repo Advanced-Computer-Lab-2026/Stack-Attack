@@ -22,8 +22,9 @@ import BrandLogo from './BrandLogo';
 import { LOOK } from '../config/look';
 
 const GROUP_ORDER = ['Overview', 'My studies', 'Payments', 'Students', 'Requests', 'Records', 'Setup'];
-// A heading shown under another name for one role (the admin's only "Students" link sits under "Directory")
-const GROUP_LABELS = { admin: { Students: 'Directory' } };
+// A heading shown under another name for some roles: for the admin and the coordinator the "Students"
+// group also holds non-student pages (advisors, group schedules), so it is called "Directory"
+const GROUP_LABELS = { admin: { Students: 'Directory' }, coordinator: { Students: 'Directory' } };
 
 // [[group, links], ...] in sidebar order. Students and the other looks get one plain
 // list with no headings (a student's sidebar is short enough without them).

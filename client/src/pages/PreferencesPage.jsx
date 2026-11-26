@@ -190,8 +190,7 @@ export default function PreferencesPage() {
 
       {info && (
         <div className="alert alert-info">
-          Preferences are wishes, not promises. Your advisor will try to follow them, but mandatory courses,
-          prerequisites, room capacity, timetable clashes and credit-hour limits always come first.
+          Preferences are wishes, not promises. Required courses and timetable rules always come first.
         </div>
       )}
 

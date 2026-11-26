@@ -147,7 +147,7 @@ export default function StudentDirectoryPage() {
           ]}
           rows={rows}
           loading={loading && rows.length === 0}
-          emptyMessage="No students match these filters"
+          emptyMessage={hasFilters ? 'No students match these filters' : 'There are no students yet'}
           onRowClick={(row) => navigate(`/students/${row._id}`)}
         />
       </div>

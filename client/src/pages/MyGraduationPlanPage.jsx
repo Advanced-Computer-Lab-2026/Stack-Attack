@@ -47,12 +47,35 @@ export default function MyGraduationPlanPage() {
       )}
 
       {!loading && !error && !plan && (
-        <div className="card">
-          <p className="muted">
-            You don&apos;t have an accepted graduation plan yet. Your advisor makes it, and it shows here as soon as the
-            coordinator accepts it.
-          </p>
-        </div>
+        <>
+          <div className="card">
+            <div className="card-header">
+              <h2>Plan details</h2>
+              <span className="badge">Not accepted yet</span>
+            </div>
+            <dl className="details">
+              <div><dt>Advisor</dt><dd>—</dd></div>
+              <div><dt>Accepted on</dt><dd>—</dd></div>
+              <div><dt>Terms</dt><dd>—</dd></div>
+              <div><dt>Total credit hours</dt><dd>—</dd></div>
+            </dl>
+          </div>
+          <div className="card">
+            <div className="card-header">
+              <h2>Terms</h2>
+            </div>
+            <Table
+              columns={[
+                { key: 'term', header: 'Term' },
+                { key: 'code', header: 'Code' },
+                { key: 'name', header: 'Course' },
+                { key: 'creditHours', header: 'Credit hours' },
+              ]}
+              rows={[]}
+              emptyMessage="No terms planned yet"
+            />
+          </div>
+        </>
       )}
 
       {plan && (

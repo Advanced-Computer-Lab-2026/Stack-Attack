@@ -74,7 +74,19 @@ export function termDates(term) {
 
 export function TermTimeline({ term }) {
   const dates = termDates(term);
-  if (!term) return <p className="muted">No current term is set.</p>;
+  // no current term: the same list of key dates, each without a date yet
+  if (!term) {
+    return (
+      <ol className="timeline">
+        {['Teaching starts', 'Registration opens', 'Registration closes', 'Group swap deadline', 'Advising deadline', 'Teaching ends'].map((label) => (
+          <li key={label}>
+            <b>{label}</b>
+            <span>—</span>
+          </li>
+        ))}
+      </ol>
+    );
+  }
   const now = new Date();
   const nextIndex = dates.findIndex((d) => new Date(d.date) >= now);
   return (
@@ -147,10 +159,11 @@ export function QuickActions({ title = 'Quick actions', items }) {
   );
 }
 
-// label + bar + number rows, longest first
-export function Bars({ rows, empty = 'Nothing to show yet.' }) {
+// label + bar + number rows, longest first.
+// With nothing to count, the chart still shows: `labels` (the usual rows) with empty bars at 0.
+export function Bars({ rows, labels = [] }) {
+  if (rows.length === 0) rows = labels.map((label) => ({ label, value: 0 }));
   const max = Math.max(1, ...rows.map((r) => r.value));
-  if (rows.length === 0) return <p className="muted">{empty}</p>;
   return (
     <div className="bars">
       {rows.map((r) => (

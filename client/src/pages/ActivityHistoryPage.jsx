@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 
 import Table from '../components/Table';
 import Button from '../components/Button';
+import Icon from '../components/Icons';
 import FilterBar from '../components/FilterBar';
 import { getErrorMessage } from '../services/api';
 import { getActivity, getActivityActions, downloadActivityCsv } from '../services/activityApi';
@@ -88,7 +89,7 @@ export default function ActivityHistoryPage() {
           <p className="subtitle">Every schedule that was processed or reopened, recorded automatically.</p>
         </div>
         <div className="row">
-          <Button onClick={exportCsv} loading={exporting} disabled={total === 0}>Export CSV</Button>
+          <Button onClick={exportCsv} loading={exporting} disabled={total === 0}><Icon name="download" size={18} /> Export CSV</Button>
         </div>
       </div>
 

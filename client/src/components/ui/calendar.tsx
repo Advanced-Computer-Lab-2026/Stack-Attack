@@ -69,7 +69,7 @@ export function Calendar({ month, weeklyDays = [], marks = [], offDays = [5], cl
   ];
 
   return (
-    <div className={cn('w-full', className)}>
+    <div className={cn('w-full month-cal', className)}>
       <div className="grid grid-cols-7 gap-1 mb-1" aria-hidden="true">
         {WEEK_LABELS.map((d) => (
           <div key={d} className="text-center text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground py-1">
@@ -169,7 +169,7 @@ export function BentoCard({ eyebrow, title, description, to, cta = 'Open', legen
           {description && <p className="!mb-0 !mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
       </header>
-      <div className="relative">{children}</div>
+      <div className="relative bento-body">{children}</div>
       {(legend.length > 0 || to) && (
         <footer className="relative mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <div className="flex flex-wrap gap-3 text-[12px] font-semibold text-muted-foreground">
@@ -183,7 +183,7 @@ export function BentoCard({ eyebrow, title, description, to, cta = 'Open', legen
           {to && (
             <Link
               to={to}
-              className="inline-flex items-center gap-1.5 rounded-full bg-guc-ink px-4 py-2 text-[13px] font-bold !text-guc-cream !no-underline transition-colors hover:bg-guc-red"
+              className="bento-cta inline-flex items-center gap-1.5 px-4 py-2 text-[13px] !no-underline transition-colors"
             >
               {cta}
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">

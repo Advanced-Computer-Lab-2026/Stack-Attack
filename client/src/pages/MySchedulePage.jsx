@@ -91,10 +91,13 @@ export default function MySchedulePage() {
             <h1>My schedule</h1>
           </div>
         </div>
-        <div className="card empty">
-          <h3>No schedule yet</h3>
-          <p>{error}</p>
-          {user.studentType === 'advising' && <p>Your advisor builds your schedule after you send your preferences.</p>}
+        {/* no schedule yet: the empty week, not a sentence */}
+        <div className="card">
+          <div className="card-header">
+            <h2>This week</h2>
+            <span className="badge">Not assigned yet</span>
+          </div>
+          <Timetable calendar={{}} highlightToday={false} />
         </div>
         <CalendarSyncCard />
       </>

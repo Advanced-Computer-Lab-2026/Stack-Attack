@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import Table from '../components/Table';
 import FormInput from '../components/FormInput';
 import Button from '../components/Button';
+import IconButton from '../components/IconButton';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import { listAdvisingStudents } from '../services/advisingApi';
@@ -19,6 +20,7 @@ import { listExitExams, decideExitExam } from '../services/graduationApi';
 import GraduationPlanReview from '../components/GraduationPlanReview';
 import { statusBadgeClass } from '../constants';
 import BackLink from '../components/BackLink';
+import FilterBar from '../components/FilterBar';
 
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : '—');
 
@@ -27,8 +29,8 @@ function ExitExamTable({ items, loading, onDecide }) {
     <Table
       columns={[
         { key: 'createdAt', header: 'Requested', render: (r) => formatDate(r.createdAt) },
-        { key: 'student', header: 'Student', render: (r) => (<>{r.student?.fullName}<div className="muted small">{r.student?.studentId}</div></>) },
-        { key: 'course', header: 'Course', render: (r) => (r.course ? `${r.course.code} — ${r.course.name}` : '—') },
+        { key: 'student', header: 'Student', render: (r) => (<>{r.student?.fullName}<div className="muted small nowrap">{r.student?.studentId}</div></>) },
+        { key: 'course', header: 'Course', render: (r) => (r.course ? <><span className="nowrap">{r.course.code}</span><div className="muted small">{r.course.name}</div></> : '—') },
         { key: 'advisor', header: 'Advisor', render: (r) => r.advisor?.fullName ?? '—' },
         { key: 'reason', header: 'Reason' },
         { key: 'status', header: 'Status', render: (r) => <span className={`badge ${statusBadgeClass(r.status)}`}>{r.status}</span> },
@@ -91,21 +93,43 @@ function CoordinatorView() {
       <div className="card">
         <div className="card-header">
           <h2>Exit-exam requests</h2>
-          <FormInput as="select" value={status} onChange={(e) => setStatus(e.target.value)} placeholder="All statuses"
-            options={['Pending', 'Approved', 'Rejected'].map((value) => ({ value }))} aria-label="Status" />
         </div>
+        {/* the same filter icon as every other list (Pending is chosen at first) */}
+        <FilterBar
+          filters={[{ key: 'status', label: 'Status', options: ['Pending', 'Approved', 'Rejected'].map((value) => ({ value })) }]}
+          values={{ status }}
+          onChange={(_, value) => setStatus(value)}
+          onClear={() => setStatus('')}
+          count={items.length}
+          noun="request"
+          loading={loading}
+        />
         {deciding && (
-          <div className="alert alert-info">
-            <p>
-              <strong>{deciding.student?.fullName}</strong>: exit exam instead of {deciding.course?.code}. Reason: {deciding.reason}
-            </p>
-            <FormInput label="Response note (required)" as="textarea" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
-            <div className="row">
-              <Button loading={busy} onClick={() => decide('Approved')}>Approve</Button>
-              <Button variant="danger" loading={busy} onClick={() => decide('Rejected')}>Reject</Button>
-              <Button variant="secondary" size="sm" onClick={() => { setDeciding(null); setNote(''); }}>Cancel</Button>
+          <section className="decide-panel" aria-label="Decide this exit-exam request">
+            <div className="decide-panel-head">
+              <h3>Decide: {deciding.student?.fullName}</h3>
+              <IconButton icon="close" label="Close" onClick={() => { setDeciding(null); setNote(''); }} />
             </div>
-          </div>
+            <dl className="details">
+              <div><dt>Student ID</dt><dd>{deciding.student?.studentId ?? '—'}</dd></div>
+              <div><dt>Course</dt><dd>{deciding.course?.code} {deciding.course?.name}</dd></div>
+              <div><dt>Advisor</dt><dd>{deciding.advisor?.fullName ?? '—'}</dd></div>
+            </dl>
+            <p className="decide-panel-reason"><span className="muted">Reason:</span> {deciding.reason}</p>
+            <FormInput
+              label="Response note (required)"
+              as="textarea"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={3}
+              maxLength={1000}
+              hint="The advisor and student see it with the decision."
+            />
+            <div className="row">
+              <Button variant="secondary" loading={busy} disabled={busy || !note.trim()} onClick={() => decide('Approved')}>Approve</Button>
+              <Button variant="danger" loading={busy} disabled={busy || !note.trim()} onClick={() => decide('Rejected')}>Reject</Button>
+            </div>
+          </section>
         )}
         <ExitExamTable items={items} loading={loading} onDecide={(r) => { setDeciding(r); setNote(''); setMessage({ type: '', text: '' }); }} />
       </div>

@@ -14,13 +14,17 @@ import { listAdvisingStudents, getFilterOptions } from '../../services/advisingA
 import { listStudents } from '../../services/studentApi';
 import { listTemplates } from '../../services/scheduleApi';
 import { listCourses, listTerms, listOfferings } from '../../services/courseApi';
-import { termLabel, statusBadgeClass } from '../../constants';
+import { termLabel, statusBadgeClass, COURSE_TYPES, MAJORS } from '../../constants';
 import {
   Bars, LatestNotifications, Meter, QuickActions, TermTimeline,
   countBy, firstName, focusMonth, greeting, show, termDates, todayLabel, useValue,
 } from './shared';
 
 const FINISHED = ['Processed'];
+
+// The rows an empty chart still shows (with 0), so the chart keeps its shape
+const MAIN_ADVISING_STATUSES = ['Not Started', 'Draft', 'Ready for Student Review', 'Processed'];
+const COMMON_ADVISING_REASONS = ['Failed courses', 'Transfer student', 'Out of sequence after failed courses', 'Returning from a leave of absence'];
 
 function useCurrentTerm() {
   return useValue(() => listTerms().then(({ items }) => items.find((t) => t.isCurrent) || null));
@@ -33,7 +37,7 @@ function TermCalendar({ term, to, cta }) {
     <BentoCard
       eyebrow={term.value ? termLabel(term.value) : 'Current term'}
       title={month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
-      description={term.loading ? 'Loading the term dates…' : marks.length ? 'Deadlines and key dates of the current term.' : 'No current term is set yet.'}
+      description={term.loading ? 'Loading the term dates…' : marks.length ? 'Deadlines and key dates of the current term.' : undefined} // no term: just the empty month
       to={to}
       cta={cta}
       legend={[
@@ -105,11 +109,11 @@ export function AdvisorHome() {
       <div className="bento">
         <div className="card span-6">
           <h2>Where they are</h2>
-          {mine.loading ? <p className="muted">Loading…</p> : <Bars rows={countBy(items, (s) => s.workflowStatus)} empty="No students yet." />}
+          {mine.loading ? <p className="muted">Loading…</p> : <Bars rows={countBy(items, (s) => s.workflowStatus)} labels={MAIN_ADVISING_STATUSES} />}
         </div>
         <div className="card span-6">
           <h2>Why they're in advising</h2>
-          {mine.loading ? <p className="muted">Loading…</p> : <Bars rows={countBy(items, (s) => s.advisingReason)} empty="No students yet." />}
+          {mine.loading ? <p className="muted">Loading…</p> : <Bars rows={countBy(items, (s) => s.advisingReason)} labels={COMMON_ADVISING_REASONS} />}
         </div>
       </div>
 
@@ -216,8 +220,6 @@ export function CoordinatorHome() {
           </div>
           {templates.loading ? (
             <p className="muted">Loading…</p>
-          ) : tpl.length === 0 ? (
-            <p className="muted">No group schedules yet. Build the first one for a major and semester.</p>
           ) : (
             <Meter parts={[{ label: 'Published', value: published }, { label: 'Draft', value: tpl.length - published }]} />
           )}
@@ -233,7 +235,7 @@ export function CoordinatorHome() {
             <h2>Advising pipeline</h2>
             <Link to="/advising">Open</Link>
           </div>
-          {advising.loading ? <p className="muted">Loading…</p> : <Bars rows={countBy(advisingItems, (s) => s.workflowStatus)} empty="No advising students." />}
+          {advising.loading ? <p className="muted">Loading…</p> : <Bars rows={countBy(advisingItems, (s) => s.workflowStatus)} labels={MAIN_ADVISING_STATUSES} />}
         </div>
       </div>
 
@@ -317,9 +319,9 @@ export function AdminHome() {
             <h2>Catalogue by type</h2>
             <Link to="/catalogue">Courses</Link>
           </div>
-          {courses.loading ? <p className="muted">Loading…</p> : <Bars rows={countBy(courseItems, (c) => c.courseType)} empty="No courses yet." />}
+          {courses.loading ? <p className="muted">Loading…</p> : <Bars rows={countBy(courseItems, (c) => c.courseType)} labels={COURSE_TYPES} />}
           <h3 style={{ marginTop: 'var(--space-5)' }}>By major</h3>
-          {courses.loading ? null : <Bars rows={countBy(courseItems.flatMap((c) => (c.majors?.length ? c.majors : ['No major'])).map((m) => ({ m })), (x) => x.m)} />}
+          {courses.loading ? null : <Bars rows={countBy(courseItems.flatMap((c) => (c.majors?.length ? c.majors : ['No major'])).map((m) => ({ m })), (x) => x.m)} labels={MAJORS} />}
         </div>
         <div className="card span-6">
           <div className="card-header">
@@ -328,8 +330,6 @@ export function AdminHome() {
           </div>
           {offerings.loading ? (
             <p className="muted">Loading…</p>
-          ) : offeringItems.length === 0 ? (
-            <p className="muted">No offerings yet for the current term.</p>
           ) : (
             <Meter parts={[{ label: 'Published', value: published }, { label: 'Hidden', value: offeringItems.length - published }]} />
           )}

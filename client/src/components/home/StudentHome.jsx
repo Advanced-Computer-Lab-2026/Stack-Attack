@@ -7,7 +7,7 @@
 import { Link } from 'react-router-dom';
 import GlassLink from '../GlassLink';
 import { useAuth } from '../../context/AuthContext';
-import { DAYS, todayName } from '../../constants';
+import { DAYS, SLOT_TIMES, todayName } from '../../constants';
 import { BentoCard, Calendar } from '@/components/ui/calendar';
 import { getMySchedule, getMyCourses } from '../../services/scheduleApi';
 import { getMyWallet } from '../../services/paymentApi';
@@ -88,10 +88,15 @@ function TodayCard({ schedule }) {
       </div>
       {schedule.loading ? (
         <p className="muted">Loading…</p>
-      ) : schedule.failed ? (
-        <p className="muted">You don't have a schedule for this term yet.</p>
-      ) : classes.length === 0 ? (
-        <p className="muted">{today === 'Friday' ? 'Friday: no classes. Enjoy it.' : 'No classes today.'}</p>
+      ) : schedule.failed || classes.length === 0 ? (
+        // no schedule, or nothing today: today's five slots, empty
+        <ul className="today-slots" aria-label={schedule.failed ? 'No schedule yet' : 'No classes today'}>
+          {SLOT_TIMES.map((t) => (
+            <li key={t.startTime}>
+              <span className="small">{t.startTime}–{t.endTime}</span>
+            </li>
+          ))}
+        </ul>
       ) : (
         <ul className="list">
           {classes.map((c, i) => (
@@ -245,11 +250,11 @@ export function AdvisingStudentHome() {
                 : 'No advisor has been assigned to you yet. Your coordinator will pick one soon.'}
           </p>
           <div className="hero-actions">
-            <GlassLink to="/preferences" tone="ink">My preferences</GlassLink>
+            <GlassLink to="/preferences">My preferences</GlassLink>
             <Link to="/academic-history" className="btn btn-secondary">Academic history</Link>
           </div>
         </div>
-        <div className="hero-figure">
+        <div className="hero-figure hero-wallet">
           <div className="label">Wallet balance</div>
           <div className="big">
             {show(wallet, (v) => Number(v.balance).toLocaleString())}

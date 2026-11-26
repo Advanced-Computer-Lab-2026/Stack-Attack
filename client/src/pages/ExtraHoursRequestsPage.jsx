@@ -174,7 +174,7 @@ function RequestDetails({ request, onDecided, onClose }) {
             installment. The hours are only added once the student settles.
           </p>
           <div className="row">
-            <Button loading={busy === 'Approved'} disabled={busy !== null || !note.trim()} onClick={() => decide('Approved')}>
+            <Button variant="secondary" loading={busy === 'Approved'} disabled={busy !== null || !note.trim()} onClick={() => decide('Approved')}>
               Approve
             </Button>
             <Button

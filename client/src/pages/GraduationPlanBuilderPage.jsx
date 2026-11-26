@@ -200,7 +200,7 @@ export default function GraduationPlanBuilderPage() {
                     Submit for review
                   </Button>
                 )}
-                {plan && !confirmDelete && <Button variant="ghost" onClick={() => setConfirmDelete(true)}>Delete plan</Button>}
+                {plan && !confirmDelete && <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete plan</Button>}
               </div>
             )}
             {confirmDelete && (

@@ -86,7 +86,9 @@ export default function PaymentsPage() {
       </div>
 
       <div className="card">
-        <h2>Transactions</h2>
+        <div className="card-header">
+          <h2>Transactions</h2>
+        </div>
         <Table
           columns={columns}
           rows={wallet?.items ?? []}

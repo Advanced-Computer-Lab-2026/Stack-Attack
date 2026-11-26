@@ -12,6 +12,7 @@ import Button from './Button';
 import FormInput from './FormInput';
 import Table from './Table';
 import FilterBar from './FilterBar';
+import IconButton from './IconButton';
 import { getErrorMessage } from '../services/api';
 import { listPlans, getPlan, decidePlan, getPlanIssues } from '../services/graduationApi';
 import { statusBadgeClass } from '../constants';
@@ -78,7 +79,7 @@ function DecisionForm({ plan, onDecided }) {
         hint="The advisor sees this note. The student also gets a notification when the plan is accepted."
       />
       <div className="row">
-        <Button loading={busy === 'Accepted'} disabled={busy !== null} onClick={() => decide('Accepted')}>
+        <Button variant="secondary" loading={busy === 'Accepted'} disabled={busy !== null} onClick={() => decide('Accepted')}>
           Accept plan
         </Button>
         <Button variant="danger" loading={busy === 'Rejected'} disabled={busy !== null} onClick={() => decide('Rejected')}>
@@ -110,8 +111,8 @@ function PlanDetails({ id, canDecide, onClose, onDecided }) {
   if (error) {
     return (
       <div className="card">
+        <IconButton icon="close" label="Close" className="card-close" onClick={onClose} />
         <div className="alert alert-error">{error}</div>
-        <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
       </div>
     );
   }
@@ -133,7 +134,7 @@ function PlanDetails({ id, canDecide, onClose, onDecided }) {
         <h2>
           {student?.fullName ?? 'Student'} <span className="muted">({student?.studentId ?? '—'})</span>
         </h2>
-        <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
+        <IconButton icon="close" label="Close" onClick={onClose} />
       </div>
 
       <dl className="details">
