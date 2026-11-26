@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Button from '../components/Button';
+import IconButton from '../components/IconButton';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
 import FilterBar from '../components/FilterBar';
@@ -73,8 +74,8 @@ function RequestDetails({ id, onDecided, onClose }) {
       <div className="card">
         {error ? (
           <>
+            <IconButton icon="close" label="Close" className="card-close" onClick={onClose} />
             <div className="alert alert-error">{error}</div>
-            <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
           </>
         ) : (
           <div className="loading-block"><span className="spinner" aria-label="Loading" /></div>
@@ -95,7 +96,7 @@ function RequestDetails({ id, onDecided, onClose }) {
           {student && (
             <Link to={`/advising/students/${student._id}`} className="btn btn-secondary btn-sm">Open student</Link>
           )}
-          <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
+          <IconButton icon="close" label="Close" onClick={onClose} />
         </div>
       </div>
 
@@ -198,7 +199,7 @@ function RequestDetails({ id, onDecided, onClose }) {
             schedule, with its slots. Rejecting keeps it mandatory.
           </p>
           <div className="row">
-            <Button loading={busy === 'Approved'} disabled={busy !== null || !note.trim()} onClick={() => decide('Approved')}>
+            <Button variant="secondary" loading={busy === 'Approved'} disabled={busy !== null || !note.trim()} onClick={() => decide('Approved')}>
               Approve
             </Button>
             <Button variant="danger" loading={busy === 'Rejected'} disabled={busy !== null || !note.trim()} onClick={() => decide('Rejected')}>

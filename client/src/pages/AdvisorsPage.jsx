@@ -157,7 +157,9 @@ export default function AdvisorsPage() {
       </div>
 
       <div className="card">
-        <h2>Advising students and their advisors</h2>
+        <div className="card-header">
+          <h2>Advising students and their advisors</h2>
+        </div>
         <Table
           loading={loading}
           columns={[

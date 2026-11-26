@@ -11,6 +11,8 @@
 import { useEffect, useState } from 'react';
 
 import Button from '../components/Button';
+import Icon from '../components/Icons';
+import IconButton from '../components/IconButton';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
 import FilterBar from '../components/FilterBar';
@@ -113,8 +115,8 @@ function RecordDetails({ id, onClose, onReversed }) {
   if (error) {
     return (
       <div className="card">
+        <IconButton icon="close" label="Close" className="card-close" onClick={onClose} />
         <div className="alert alert-error">{error}</div>
-        <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
       </div>
     );
   }
@@ -134,7 +136,7 @@ function RecordDetails({ id, onClose, onReversed }) {
         <h2>
           {money(record.amount)} <span className="muted">· {student?.fullName ?? 'Student'}</span>
         </h2>
-        <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
+        <IconButton icon="close" label="Close" onClick={onClose} />
       </div>
 
       <dl className="details">
@@ -158,7 +160,7 @@ function RecordDetails({ id, onClose, onReversed }) {
       <h3 className="section-title">Student</h3>
       <dl className="details">
         <div><dt>Student ID</dt><dd>{student?.studentId ?? '—'}</dd></div>
-        <div><dt>Email</dt><dd>{student?.email ?? '—'}</dd></div>
+        <div><dt>Email</dt><dd>{student?.email ? student.email.replace('@', '@\u200b') : '—'}</dd></div>
         <div><dt>Major and semester</dt><dd>{student ? `${student.major} · semester ${student.currentSemester}` : '—'}</dd></div>
         <div><dt>Wallet balance</dt><dd>{money(student?.walletBalance)}</dd></div>
       </dl>
@@ -304,7 +306,7 @@ export default function FinancialRecordsPage() {
           <p className="subtitle">Every extra-hours payment, deferred charge, refund and cancellation. Click a record to open it.</p>
         </div>
         <div className="row">
-          <Button onClick={exportCsv} loading={exporting} disabled={loading || records.length === 0}>Export CSV</Button>
+          <Button onClick={exportCsv} loading={exporting} disabled={loading || records.length === 0}><Icon name="download" size={18} /> Export CSV</Button>
         </div>
       </div>
 

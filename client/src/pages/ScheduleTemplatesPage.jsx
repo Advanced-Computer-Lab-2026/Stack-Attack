@@ -217,11 +217,12 @@ export default function ScheduleTemplatesPage() {
           )}
 
           <h3>Add slots</h3>
-          <div className="toolbar">
+          {/* labels lined up at the top, even when the course field shows its hint under it */}
+          <div className="toolbar toolbar-top">
             <FormInput className="grow" label="Course offering" as="select" value={pick.offering} placeholder="Choose a course"
               onChange={(e) => setPick({ offering: e.target.value, slotId: '' })} options={offeringOptions}
               hint="★ = offered to this major and semester" />
-            <FormInput label="Slot" as="select" value={pick.slotId} placeholder={pickOffering ? 'Choose a slot' : 'Pick a course first'}
+            <FormInput className="grow-2" label="Slot" as="select" value={pick.slotId} placeholder={pickOffering ? 'Choose a slot' : 'Pick a course first'}
               onChange={(e) => setPick({ ...pick, slotId: e.target.value })} disabled={!pickOffering}
               options={(pickOffering?.slots || []).map((s) => ({ value: s._id, label: `${s.type} G${s.groupNumber} · ${s.day} ${s.startTime} · ${s.room}` }))}
               error={pickClash ? `Clashes with ${pickClash.courseCode} ${pickClash.type}` : undefined} />
@@ -255,7 +256,9 @@ export default function ScheduleTemplatesPage() {
       ) : (
         <div className="split">
           <div className="card">
-            <h2>Groups this term</h2>
+            <div className="card-header">
+              <h2>Groups this term</h2>
+            </div>
             <Table
               columns={[
                 { key: 'major', header: 'Major' },
@@ -265,7 +268,7 @@ export default function ScheduleTemplatesPage() {
                 { key: 'isPublished', header: 'Status', render: (t) => (t.isPublished ? <span className="badge badge-success">Published</span> : <span className="badge badge-purple">Draft</span>) },
               ]}
               rows={templates}
-              emptyMessage="No group schedules yet. Create the first one."
+              emptyMessage="No group schedules yet"
               onRowClick={(t) => setSelectedId(t._id)}
             />
           </div>

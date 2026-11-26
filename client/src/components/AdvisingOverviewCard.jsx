@@ -69,31 +69,33 @@ export default function AdvisingOverviewCard({ studentId, showBachelor = true })
                 {overview.blockingStep && <div className="muted">{overview.blockingStep}</div>}
               </dd>
             </div>
-            <div>
-              <dt>Standard allowance</dt>
-              <dd>
-                {hours.standard} hours <span className="muted">(semester {hours.semester})</span>
-              </dd>
-            </div>
-            <div>
-              <dt>Credit-hour allowance</dt>
-              <dd>
-                <strong>{hours.allowed} hours</strong>
-                {hours.probation && <div className="muted">25% less on probation, rounded up</div>}
-              </dd>
-            </div>
-            <div>
-              <dt>Approved extra hours</dt>
-              <dd>
-                {hours.extra} hours
-                {!hours.canRequestExtra && <div className="muted">Probation students cannot receive extra hours</div>}
-              </dd>
-            </div>
-            <div>
-              <dt>Total usable hours</dt>
-              <dd>{hours.total} hours</dd>
-            </div>
           </dl>
+
+          {/* the credit-hour numbers as tiles (on the advising student page they stretch to fill the card) */}
+          <div className="card-section hours-section">
+            <h3>Credit hours</h3>
+            <div className="hours-grid">
+              <div className="hours-tile">
+                <span>Standard allowance</span>
+                <b>{hours.standard}</b>
+                <small className="muted">semester {hours.semester}</small>
+              </div>
+              <div className="hours-tile">
+                <span>Credit-hour allowance</span>
+                <b>{hours.allowed}</b>
+                {hours.probation && <small className="muted">25% less on probation, rounded up</small>}
+              </div>
+              <div className="hours-tile">
+                <span>Approved extra hours</span>
+                <b>{hours.extra}</b>
+                {!hours.canRequestExtra && <small className="muted">Probation students cannot receive extra hours</small>}
+              </div>
+              <div className="hours-tile hours-total">
+                <span>Total usable hours</span>
+                <b>{hours.total}</b>
+              </div>
+            </div>
+          </div>
 
           {showBachelor && (
           <div className="card-section">

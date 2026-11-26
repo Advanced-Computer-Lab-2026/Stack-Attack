@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
+import Table from '../components/Table';
 import { getErrorMessage } from '../services/api';
 import {
   getMySlotChangeOptions,
@@ -195,7 +196,17 @@ export default function MySlotChangesPage() {
         </div>
 
         {requests.items.length === 0 ? (
-          <p className="muted">You have not asked for any slot changes yet.</p>
+          <Table
+            columns={[
+              { key: 'status', header: 'Status' },
+              { key: 'course', header: 'Course' },
+              { key: 'type', header: 'Type' },
+              { key: 'from', header: 'From' },
+              { key: 'sent', header: 'Sent' },
+            ]}
+            rows={[]}
+            emptyMessage="You have not asked for any slot changes yet"
+          />
         ) : (
           <ul className="list">
             {requests.items.map((r) => (

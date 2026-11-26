@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import Table from '../components/Table';
 import FilterBar from '../components/FilterBar';
 import Button from '../components/Button';
+import Icon from '../components/Icons';
 import { getErrorMessage } from '../services/api';
 import { getDashboard, sendAdvisingReminders } from '../services/dashboardApi';
 import { capitalize, statusBadgeClass } from '../constants';
@@ -116,7 +117,16 @@ export default function CoordinatorDashboardPage() {
           </p>
         </div>
         <div className="row">
-          <Button variant="secondary" onClick={load} loading={loading && Boolean(data)}>Refresh</Button>
+          <button
+            type="button"
+            className={`page-icon-btn${loading && data ? ' spinning' : ''}`}
+            aria-label="Refresh"
+            title="Refresh"
+            onClick={load}
+            disabled={loading && Boolean(data)}
+          >
+            <Icon name="refresh" size={20} />
+          </button>
           <Button onClick={remind} loading={reminding}>Send deadline reminders</Button>
         </div>
       </div>
@@ -300,7 +310,7 @@ export default function CoordinatorDashboardPage() {
                 { key: 'workflowUpdatedAt', header: 'Last update', render: (s) => formatDateTime(s.workflowUpdatedAt) },
               ]}
               rows={rows}
-              emptyMessage="No students match these filters"
+              emptyMessage={Object.values(filters).some(Boolean) ? 'No students match these filters' : 'There are no students yet'}
               onRowClick={(s) => navigate(`/students/${s._id}`)}
             />
           </div>

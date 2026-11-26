@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
+import IconButton from '../components/IconButton';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
 import FilterBar from '../components/FilterBar';
@@ -152,7 +153,7 @@ function DecisionPanel({ request, onDecided }) {
         hint="The student sees it with the decision."
       />
       <div className="row">
-        <Button loading={busy === 'Approved'} disabled={busy !== null || !ready || !picked} onClick={() => decide('Approved')}>
+        <Button variant="secondary" loading={busy === 'Approved'} disabled={busy !== null || !ready || !picked} onClick={() => decide('Approved')}>
           {picked ? `Approve: move to group ${picked.groupNumber}` : 'Approve'}
         </Button>
         <Button variant="danger" loading={busy === 'Rejected'} disabled={busy !== null || !ready} onClick={() => decide('Rejected')}>
@@ -194,8 +195,8 @@ function RequestDetails({ id, onClose, onDecided }) {
   if (error) {
     return (
       <div className="card">
+        <IconButton icon="close" label="Close" className="card-close" onClick={onClose} />
         <div className="alert alert-error">{error}</div>
-        <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
       </div>
     );
   }
@@ -221,7 +222,7 @@ function RequestDetails({ id, onClose, onDecided }) {
               Open student
             </Link>
           )}
-          <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
+          <IconButton icon="close" label="Close" onClick={onClose} />
         </div>
       </div>
 

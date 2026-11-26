@@ -16,7 +16,8 @@ const PASSWORD_MAX = 72; // bcrypt ignores anything past 72 bytes
 
 // Req 4: only what the spec says each role sees. Never spread the whole user.
 const publicProfile = (user) => {
-  const profile = { id: user._id, fullName: user.fullName, email: user.email, role: user.role };
+  // memberSince: when the account was created (shown on the profile page)
+  const profile = { id: user._id, fullName: user.fullName, email: user.email, role: user.role, memberSince: user.createdAt };
   if (user.role === ROLES.STUDENT) {
     Object.assign(profile, {
       studentId: user.studentId,
