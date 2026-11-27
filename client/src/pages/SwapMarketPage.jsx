@@ -50,7 +50,8 @@ export default function SwapMarketPage() {
     setGroups(g.items);
     setRequests(r.items);
     setOpenToMe(o.items);
-    setShown((current) => current ?? g.items[0]?.groupNumber ?? null);
+    // keep the previewed group only if it is still a swap option (after a swap your own group changes)
+    setShown((current) => (g.items.some((x) => x.groupNumber === current) ? current : g.items[0]?.groupNumber ?? null));
   }, []);
 
   useEffect(() => {

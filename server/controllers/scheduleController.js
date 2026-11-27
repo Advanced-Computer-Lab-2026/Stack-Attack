@@ -492,7 +492,29 @@ export const getMyCourses = async (req, res) => {
       code: off.course.code,
       name: off.course.name,
       creditHours: off.course.creditHours,
+      slotsAssigned: true,
     });
+  }
+
+  // Advising schedules: a course can be in the schedule before its slots are assigned
+  // (e.g. extra-hours courses added when the student pays or defers, Req 90-92).
+  // List those too, so the student sees every course they are registered for.
+  if (schedule.kind === 'advising' && schedule.courses?.length) {
+    const listed = new Set(courses.map((c) => String(c.courseId)));
+    const missingIds = schedule.courses.map((c) => String(c.course)).filter((id) => !listed.has(id));
+    if (missingIds.length) {
+      const missing = await Course.find({ _id: { $in: missingIds } }).select('code name creditHours');
+      for (const course of missing) {
+        totalCredits += course.creditHours;
+        courses.push({
+          courseId: course._id,
+          code: course.code,
+          name: course.name,
+          creditHours: course.creditHours,
+          slotsAssigned: false,
+        });
+      }
+    }
   }
 
   res.json({
