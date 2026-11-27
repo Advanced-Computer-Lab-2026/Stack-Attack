@@ -485,7 +485,9 @@ async function seedPreferences(advisingDocs, term) {
   ]);
 }
 
-async function seedNotifications(users) {
+async function seedNotifications(users, term) {
+  // The deadline in the messages is the current term's real advising deadline
+  const deadline = new Date(term.advisingDeadline).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const docs = [];
   for (const u of users) {
     docs.push({
@@ -496,7 +498,7 @@ async function seedNotifications(users) {
     if (u.studentType === 'advising') {
       docs.push({
         user: u._id, title: 'Advising season is open', type: 'schedule', link: '/profile',
-        message: 'Submit your scheduling preferences before the advising deadline on 31 October 2026.',
+        message: `Submit your scheduling preferences before the advising deadline on ${deadline}.`,
         createdAt: new Date('2026-09-02'),
       });
     }
@@ -517,7 +519,7 @@ async function seedNotifications(users) {
     if (u.role === 'advisor' && u.inAdvisingSystem) {
       docs.push({
         user: u._id, title: 'Advising season is open', type: 'schedule', link: '/advising',
-        message: 'Advising schedules for Winter 2026/2027 are due by 31 October 2026.',
+        message: `Advising schedules for ${term.season} ${term.academicYear} are due by ${deadline}.`,
         createdAt: new Date('2026-09-02'),
       });
     }
@@ -676,7 +678,7 @@ async function main() {
   await seedWallets(advisingDocs);
   await seedPreferences(advisingDocs, terms.current);
   const slotChangeCount = await seedSlotChangeRequests(terms.current, offerings, advisingDocs);
-  const notificationCount = await seedNotifications([...staffDocs, ...allStudents]);
+  const notificationCount = await seedNotifications([...staffDocs, ...allStudents], terms.current);
   const sprint2 = await seedSprint2Records({ terms, advisingDocs, staffDocs, coursesByCode });
 
   // Req 6, 8, 122: every waiting status names who the student is waiting for
@@ -701,6 +703,7 @@ Done.
   Extra hours:     ${sprint2.requests} requests, ${sprint2.payments} financial records (Req 84-102)
   Graduation:      ${sprint2.plans} plans (accepted for Hassan, draft for Omar), ${sprint2.exitExams} pending exit exam (Req 104-115)
   Activity:        ${sprint2.activity} history entries from last term (Req 123-126)
+  Removals:        ${sprint2.removals} mandatory-course removal requests (pending, approved, rejected; Req 65-69)
 
 Log in with any of these (password for all: ${SEED_PASSWORD})`);
   console.table([
