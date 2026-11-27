@@ -18,6 +18,8 @@ export const setAccountActive = (userId, isActive) =>
 
 // Req 11: add an advisor to the advising system by GUC email
 export const addAdvisor = (email) => api.post('/advisors', { email }).then((r) => r.data);
+// Req 11: the advisor's name for a typed email, before adding -> { advisor: { fullName, email, inAdvisingSystem } }
+export const lookupAdvisor = (email) => api.get('/advisors/lookup', { params: { email } }).then((r) => r.data);
 
 // Req 12-13: remove an advisor (they are emailed)
 export const removeAdvisor = (email) => api.delete(`/advisors/${encodeURIComponent(email)}`).then((r) => r.data);

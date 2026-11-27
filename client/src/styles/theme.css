@@ -2192,3 +2192,9 @@ html { scroll-behavior: smooth; }
 .month-cal > [role='grid'] { flex: 1 1 auto; grid-auto-rows: minmax(2.5rem, 1fr); }
 .month-cal [role='gridcell'] { height: auto; min-height: 2.5rem; max-height: 3.5rem; align-self: center; width: 100%; }
 .month-cal [role='gridcell'] { height: 100%; }
+
+/* Req 11: the advisor's name under the email box on the Advisors page */
+.advisor-lookup { margin: calc(-1 * var(--space-2)) 0 var(--space-4); font-size: 14px; }
+.advisor-lookup-checking { color: var(--color-text-muted); }
+.advisor-lookup-found strong { color: var(--color-text); }
+.advisor-lookup-missing, .advisor-lookup-error { color: var(--color-danger); }

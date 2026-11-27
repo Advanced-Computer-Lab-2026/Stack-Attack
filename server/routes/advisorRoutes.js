@@ -10,6 +10,7 @@ import {
   removeAdvisor,
   assignAdvisor,
   getMyAdvisor,
+  lookupAdvisor,
 } from '../controllers/advisorController.js';
 
 const router = Router();
@@ -30,6 +31,14 @@ router.patch(
   asyncHandler(assignAdvisor)
 );
 
+// Req 11: show the advisor's name while the Coordinator types the email (before adding)
+router.get(
+  '/lookup',
+  protect,
+  requireRole(ROLES.COORDINATOR),
+  asyncHandler(lookupAdvisor)
+);
+
 // Req 11: Add advisor to the advising system
 router.post(
   '/',
@@ -46,4 +55,4 @@ router.delete(
   asyncHandler(removeAdvisor)
 );
 
-export default router;
+export default router;

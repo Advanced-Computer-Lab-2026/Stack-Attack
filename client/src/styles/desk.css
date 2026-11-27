@@ -99,9 +99,33 @@
   color: #8a847b;
 }
 :root[data-look='desk'] .liquid-crest > div { display: none; }
-:root[data-look='desk'] .tabs { border-radius: var(--radius); background: var(--color-surface); border-color: var(--color-border); box-shadow: none; }
-:root[data-look='desk'] .tab { border-radius: var(--radius-sm); color: var(--color-text-muted); }
-:root[data-look='desk'] .tab.active { background: var(--desk-ink); color: #fff; }
+/* tabs (Academic history, Notifications, Catalogue, dashboard, swaps, slots): underlined, like the
+   advising student page's section tabs but bolder, so they read as the page's main switch.
+   The section tabs (.section-tabs) keep their own lighter style. */
+:root[data-look='desk'] .tabs {
+  display: flex;
+  gap: var(--space-6);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:root[data-look='desk'] .tab {
+  padding: 10px 2px 12px;
+  margin-bottom: -1px;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--color-text-muted);
+}
+:root[data-look='desk'] .tab:hover { background: none; color: var(--desk-ink); border-bottom-color: var(--color-border-strong); }
+:root[data-look='desk'] .tab.active { background: none; color: var(--guc-red); border-bottom-color: var(--guc-red); }
+:root[data-look='desk'] .tab:focus-visible { outline: 2px solid var(--guc-gold); outline-offset: 2px; }
+:root[data-look='desk'] .tab .count { color: var(--color-text-muted); font-weight: 550; }
 
 /* ---------- navigation: shared dark colours ---------- */
 :root[data-look='desk'] .crest-ribbon,
@@ -276,6 +300,27 @@
 :root[data-look='desk'] .auth-page .auth-week span { height: 36px; border-radius: 8px; }
 /* the Students / Advisors / Coordinators / Admins tags are not shown on this look */
 :root[data-look='desk'] .auth-page .auth-roles { display: none; }
+
+/* softer login page: the top bar in the sidebar's warm dark (not pure black), and the little week
+   drawn in wine and blush instead of black and grey, so there is no heavy black block on the page.
+   Sizes and spacing stay exactly as they were. */
+:root[data-look='desk'] .auth-top { background: var(--desk-side); color: var(--desk-side-text); border-bottom: 0; }
+:root[data-look='desk'] .auth-top .brand-text b { color: #fff; }
+:root[data-look='desk'] .auth-top .brand-text small { color: var(--guc-gold); }
+:root[data-look='desk'] .auth-top .brand-logo .logo-ink { display: none; }
+:root[data-look='desk'] .auth-top .brand-logo .logo-light { display: block; }
+:root[data-look='desk'] .auth-top-note { color: var(--desk-side-text); font-weight: 600; }
+:root[data-look='desk'] .auth-page .auth-week span { background: var(--color-surface); border-color: var(--color-border); }
+:root[data-look='desk'] .auth-page .auth-week span.r { background: rgba(var(--guc-red-rgb), 0.82); border-color: transparent; }
+:root[data-look='desk'] .auth-page .auth-week span.g { background: var(--guc-red-soft); border-color: rgba(var(--guc-red-rgb), 0.12); }
+:root[data-look='desk'] .auth-intro h2 { font-weight: 550; }
+:root[data-look='desk'] .auth-page .auth-card { border-color: var(--color-border); box-shadow: 0 1px 2px rgba(34, 32, 29, 0.04), 0 12px 32px -18px rgba(34, 32, 29, 0.18); }
+/* phones and narrow windows: the welcome text is hidden, so the card gets the whole width
+   (the two-column rule above otherwise squeezed it into a thin strip) */
+@media (max-width: 900px) {
+  :root[data-look='desk'] .auth-body { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+  :root[data-look='desk'] .auth-page .auth-card { width: 100%; }
+}
 @media (max-width: 640px) { :root[data-look='desk'] .auth-page .auth-card { padding: var(--space-5); } }
 @media (max-width: 1100px) { :root[data-look='desk'] .auth-intro h2 { font-size: 44px; } }
 

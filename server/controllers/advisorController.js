@@ -54,6 +54,25 @@ export const addAdvisor = async (req, res) => {
   });
 };
 
+// Req 11: "when a valid email is entered, the advisor's full name is displayed".
+// GET /api/advisors/lookup?email=...   (Coordinator) -> { advisor: { fullName, email, inAdvisingSystem } }
+// Only looks the advisor up, so the Coordinator sees who it is before clicking Add. Changes nothing.
+export const lookupAdvisor = async (req, res) => {
+  const email = typeof req.query?.email === 'string' ? req.query.email.trim().toLowerCase() : '';
+  if (!email) {
+    return res.status(400).json({ message: 'Advisor email is required' });
+  }
+
+  const advisor = await User.findOne({ email, role: ROLES.ADVISOR }).select('fullName email inAdvisingSystem');
+  if (!advisor) {
+    return res.status(404).json({ message: 'No advisor account has this email' });
+  }
+
+  res.status(200).json({
+    advisor: { fullName: advisor.fullName, email: advisor.email, inAdvisingSystem: advisor.inAdvisingSystem },
+  });
+};
+
 // Req 12: Remove an advisor from the advising system using GUC email
 export const removeAdvisor = async (req, res) => {
   const email = decodeURIComponent(req.params.email)
@@ -215,4 +234,4 @@ export const getMyAdvisor = async (req, res) => {
   res.status(200).json({
     advisor: student.advisor,
   });
-};
+};
