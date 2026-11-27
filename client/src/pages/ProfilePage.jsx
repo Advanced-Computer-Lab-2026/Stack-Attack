@@ -41,6 +41,7 @@ export default function ProfilePage() {
   const isAdvising = isStudent && user.studentType === 'advising';
   const [advisor, setAdvisor] = useState(null);
   const [advisorNote, setAdvisorNote] = useState('');
+  const [noAdvisor, setNoAdvisor] = useState(false); // 404 from /advisors/mine: none assigned yet
   const [wallet, setWallet] = useState(null); // { balance } for an advising student
   const isNormal = isStudent && !isAdvising;
   const [group, setGroup] = useState(null); // a normal student's schedule: { groupNumber, term } or { none: true }
@@ -50,7 +51,11 @@ export default function ProfilePage() {
     let cancelled = false;
     getMyAdvisor()
       .then((data) => !cancelled && setAdvisor(data.advisor))
-      .catch((err) => !cancelled && setAdvisorNote(getErrorMessage(err)));
+      .catch((err) => {
+        if (cancelled) return;
+        if (err?.response?.status === 404) setNoAdvisor(true); // shown like 'My group': — and a 'Not assigned yet' tag
+        else setAdvisorNote(getErrorMessage(err));
+      });
     return () => {
       cancelled = true;
     };
@@ -180,6 +185,11 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
+            ) : noAdvisor ? (
+              <dl className="details account-details">
+                <div><dt>Advisor</dt><dd><span className="badge">Not assigned yet</span></dd></div>
+                <div><dt>Email</dt><dd>—</dd></div>
+              </dl>
             ) : (
               <p className="muted">{advisorNote || 'Loading…'}</p>
             )}
