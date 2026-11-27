@@ -206,7 +206,8 @@ async function loadDraft(student, term) {
 // not passed, not being taken now and not already in the draft.
 //  - Repeated courses: failed or unattended before (EGP 1,000 per hour)
 //  - New courses: prerequisites met and not ahead of the student's semester (EGP 800 per hour)
-async function requestableCourses(student, term, schedule) {
+// Exported so the seed picks courses the app itself would accept (seed/sprint2Records.js)
+export async function requestableCourses(student, term, schedule) {
   const records = (await AcademicRecord.find({ student: student._id }).populate('course', 'code')).filter(
     (r) => r.course
   );
@@ -1421,4 +1422,4 @@ export const deferToInstallment = async (req, res) => {
   await notifyStudentSettlement(req.user._id, request, payment);
 
   res.json({ request: await requestResponse(request), payment: paymentResponse(payment) });
-};
+};

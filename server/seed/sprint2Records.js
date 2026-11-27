@@ -9,11 +9,14 @@
 //  - Graduation plans: an accepted one for Hassan (Req 110-114) and an unfinished draft
 //    for Omar (Req 104-106). Each is checked with the app's own rules (buildPlan).
 //  - A pending exit-exam request (Req 109, 115)
+//  - Mandatory-course removal requests: one pending, one approved, one rejected (Req 65-69)
 //  - Schedule activity history from last term (Req 123-126): processed and reopened
 //
 // Left free on purpose for the live test: Karim (54-18652), Mariam (56-30118) and
 // Ahmed Wael (53-12560) have no extra-hours request, graduation plan or exit exam,
-// so Req 83, 103-108 can be done from scratch. Each of them has exactly one remaining
+// so Req 83, 103-108 can be done from scratch. Karim has one course of his semester taken
+// off his 'current' list, so the Advisor has a course to ask extra hours for (Req 83; see
+// freeOneRequestableCourse). Ahmed Wael already has some. Each of them has exactly one remaining
 // failed course, so an exit exam can be requested for them (Req 108). Of all the
 // advising students, only Ahmed Wael and Hassan can have a COMPLETE graduation plan:
 // the others have more courses left than fit in the next three terms.
@@ -30,9 +33,14 @@ import Schedule from '../models/Schedule.js';
 import Offering from '../models/Offering.js';
 import { pickSlots } from './placeSlots.js';
 import { buildPlan } from '../controllers/graduationController.js';
+import { requestableCourses } from '../controllers/extraHoursController.js';
+import { mandatoryCandidates } from '../controllers/advisingController.js';
+import MandatoryRemovalRequest from '../models/MandatoryRemovalRequest.js';
+import Notification from '../models/Notification.js';
 import {
   ACTIVITY_ACTIONS,
   EXTRA_HOUR_PRICE,
+  NOTIFICATION_TYPES,
   PROBATION_HOUR_REDUCTION,
   SETTLEMENT_OPTIONS,
   TERM_SEASONS,
@@ -56,6 +64,27 @@ function priced(course, isRepeat = false) {
 }
 
 // ---------- extra-hours requests and their financial records ----------
+
+// Req 83: the Advisor can only ask for a course the student is allowed to take as extra
+// hours, and a course the student is currently taking never counts. The seed lists every
+// course of the student's semester as 'current', which would leave nothing to ask for.
+// So this takes ONE of those courses off the 'current' list: the first one the app's own
+// rules (requestableCourses) then accept. Courses in `keep` (the advising draft) stay.
+// A student who already has a course to ask for is left as he is.
+async function freeOneRequestableCourse(student, term, keep = []) {
+  const keepIds = new Set(keep.map(String));
+  const draftLike = () => ({ courses: [...keepIds].map((id) => ({ course: id })) });
+  if ((await requestableCourses(student, term, draftLike())).some((c) => !c.isRepeat)) return null; // already has one
+  const records = await AcademicRecord.find({ student: student._id, status: 'current' });
+  for (const r of records) {
+    if (keepIds.has(String(r.course))) continue;
+    await AcademicRecord.deleteOne({ _id: r._id });
+    const options = await requestableCourses(student, term, draftLike());
+    if (options.some((c) => String(c.courseId) === String(r.course))) return r.course;
+    await AcademicRecord.create(r.toObject()); // the rules would not accept it anyway: put it back
+  }
+  return null;
+}
 
 // Req 92: a deferral activates the approved courses at once, so the course goes into the
 // student's advising schedule as an extra course, with its sessions (no clashes, seats taken).
@@ -166,7 +195,15 @@ async function seedExtraHours({ term, advisingDocs, staffDocs, coursesByCode }) 
 
   // 3. Nour: waiting for the Coordinator (Req 87). She is not graduating within a year, so she
   //    may get at most 3 hours above her standard allowance (Req 83): 3 of the course's hours.
-  const nourCourse = { ...priced(elective1), creditHours: 3 };
+  //    The course must be one the app lets her request (her major, prerequisites passed, not above
+  //    her semester), otherwise the Coordinator cannot approve it. So ask the app's own rules.
+  //    One of her current courses that is not in her advising draft is freed first (see above).
+  const nourSchedule = await Schedule.findOne({ student: nour._id, term: term._id, kind: 'advising' });
+  if (nourSchedule) await freeOneRequestableCourse(nour, term, nourSchedule.courses.map((c) => c.course));
+  const nourOptions = nourSchedule ? (await requestableCourses(nour, term, nourSchedule)).filter((c) => !c.isRepeat) : [];
+  const nourPick = nourOptions.find((c) => c.creditHours >= 3) || nourOptions[0];
+  const nourCourseDoc = (nourPick && coursesByCode.get(nourPick.code)) || elective1;
+  const nourCourse = { ...priced(nourCourseDoc), creditHours: Math.min(3, nourCourseDoc.creditHours) };
   nourCourse.subtotal = nourCourse.creditHours * nourCourse.pricePerHour;
   const nourReq = request(nour, sherif, [nourCourse], { history: [requested(sherif, daysAgo(2))] });
 
@@ -183,6 +220,13 @@ async function seedExtraHours({ term, advisingDocs, staffDocs, coursesByCode }) 
   });
 
   const [hassanDoc, youssefDoc] = await ExtraHoursRequest.insertMany([hassanReq, youssefReq, nourReq, omarReq]);
+
+  // 5. Karim and Ahmed Wael are left free for the live demo of Req 83 (the Advisor creates the
+  //    advising draft, then asks for extra hours). Make sure each has a course he can be asked for.
+  for (const id of ['54-18652', '53-12560']) {
+    const student = byStudentId(advisingDocs, id);
+    if (student) await freeOneRequestableCourse(student, term);
+  }
   await addExtraCourseToSchedule(youssef, youssefDoc, term);
   // createdAt = submission date (Req 84): set it to when the Advisor asked
   await Promise.all([
@@ -352,10 +396,77 @@ async function seedActivity({ terms, advisingDocs, staffDocs }) {
   return docs.length;
 }
 
+// ---------- mandatory-course removal requests (Req 64-69) ----------
+
+// One request in each state, so the Coordinator's list, search, filters and decision have
+// data: Omar's is waiting (Pending), Salma's was approved and Youssef's rejected. Each course
+// is one the app itself lists as mandatory for the student (mandatoryCandidates, Req 61).
+async function seedRemovalRequests({ term, advisingDocs, staffDocs }) {
+  const coordinator = staffDocs.find((u) => u.role === 'coordinator');
+  const dina = byEmail(staffDocs, 'dina.fathy@guc.edu.eg');
+  const sherif = byEmail(staffDocs, 'sherif.nagy@guc.edu.eg');
+  const specs = [
+    {
+      studentId: '52-10234', advisor: dina, status: 'Pending', days: 1, // Omar
+      reasonType: 'First makeup eligible',
+      reason: 'He missed the final exam with a medical excuse and can still sit the first makeup, so this course should not be mandatory this term.',
+    },
+    {
+      studentId: '53-11871', advisor: dina, status: 'Approved', days: 6, notInDraft: true, // Salma
+      reasonType: 'First makeup eligible',
+      reason: 'She is registered for the first makeup exam of this course next month.',
+      responseNote: 'Approved: the first makeup was confirmed with the exams office.',
+    },
+    {
+      studentId: '55-20417', advisor: sherif, status: 'Rejected', days: 4, // Youssef
+      reasonType: 'Restricted CS/Math/Physics pair',
+      reason: 'Taking this course with the other CS course in his schedule makes a restricted pair.',
+      responseNote: 'Rejected: the two courses are not a restricted pair, so the course stays mandatory.',
+    },
+  ];
+
+  let count = 0;
+  for (const s of specs) {
+    const student = byStudentId(advisingDocs, s.studentId);
+    if (!student || !s.advisor) continue;
+    let candidates = await mandatoryCandidates(student, term);
+    if (s.notInDraft) {
+      const draft = await Schedule.findOne({ student: student._id, term: term._id, kind: 'advising' });
+      const inDraft = new Set((draft?.courses ?? []).map((c) => String(c.course)));
+      candidates = candidates.filter((c) => !inDraft.has(String(c.courseId)));
+    }
+    const course = candidates[0];
+    if (!course) continue;
+    const submitted = daysAgo(s.days);
+    const decided = s.status !== 'Pending';
+    const doc = await MandatoryRemovalRequest.create({
+      student: student._id, term: term._id, course: course.courseId, advisor: s.advisor._id,
+      reasonType: s.reasonType, reason: s.reason, status: s.status,
+      responseNote: s.responseNote ?? '',
+      decidedBy: decided ? coordinator._id : null,
+      decidedAt: decided ? daysAgo(s.days - 1) : null,
+    });
+    // createdAt = submission date (Req 67)
+    await MandatoryRemovalRequest.collection.updateOne({ _id: doc._id }, { $set: { createdAt: submitted } });
+    // Req 120: the waiting request is in the Coordinators' notifications, like a live one
+    if (!decided) {
+      await Notification.create({
+        user: coordinator._id, type: NOTIFICATION_TYPES.REMOVAL, link: `/mandatory-removals/${doc._id}`,
+        title: 'Mandatory-course removal request',
+        message: `${s.advisor.fullName} asked to remove ${course.code} from the mandatory courses of ${student.fullName} (${student.studentId}): ${s.reasonType}.`,
+        createdAt: submitted,
+      });
+    }
+    count += 1;
+  }
+  return count;
+}
+
 export default async function seedSprint2Records({ terms, advisingDocs, staffDocs, coursesByCode }) {
   const extra = await seedExtraHours({ term: terms.current, advisingDocs, staffDocs, coursesByCode });
   const plans = await seedGraduationPlans({ term: terms.current, advisingDocs, staffDocs });
   const exitExams = await seedExitExam({ advisingDocs, staffDocs, coursesByCode });
   const activity = await seedActivity({ terms, advisingDocs, staffDocs });
-  return { ...extra, plans, exitExams, activity };
+  const removals = await seedRemovalRequests({ term: terms.current, advisingDocs, staffDocs });
+  return { ...extra, plans, exitExams, activity, removals };
 }
