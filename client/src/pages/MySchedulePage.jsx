@@ -161,13 +161,29 @@ export default function MySchedulePage() {
           <Table
             columns={[
               { key: 'code', header: 'Code' },
-              { key: 'name', header: 'Course' },
+              {
+                key: 'name',
+                header: 'Course',
+                render: (c) => (
+                  <>
+                    {c.name}
+                    {c.slotsAssigned === false && <div className="muted small">Slots not assigned yet</div>}
+                  </>
+                ),
+              },
               { key: 'creditHours', header: 'Credit hours' },
             ]}
             rows={courses.items}
             rowKey="courseId"
             emptyMessage="No registered courses"
-            onRowClick={(row) => openCourse(row.courseId)}
+            onRowClick={(row) => {
+              if (row.slotsAssigned === false) {
+                setSelected(null);
+                setDetailError(`${row.code} is in your schedule, but your advisor has not assigned its lecture, tutorial and lab groups yet.`);
+                return;
+              }
+              openCourse(row.courseId);
+            }}
           />
           <p className="muted small no-print">Click a course to see its lecture, tutorial and lab times.</p>
         </div>
