@@ -31,7 +31,7 @@ Advising at the GUC still runs largely on paper and e-mail: advisors build sched
 | ![Pending work](docs/screenshots/pending-work.png) | ![Advising students](docs/screenshots/advising-students.png) |
 | Pending-work dashboard | Advisor: advising students |
 | ![Student schedule](docs/screenshots/student-schedule.png) | ![Offerings](docs/screenshots/offerings.png) |
-| Student: my schedule | Admin: offerings and slots |
+| Student: my schedule | Admin: offerings |
 | ![Financial records](docs/screenshots/financial-records.png) | ![Graduation review](docs/screenshots/graduation-review.png) |
 | Financial records | Graduation plan review |
 
@@ -145,12 +145,12 @@ Never commit `.env`. These are the names only; ask the team for the shared value
 
 ### Seeding and test accounts
 
-`npm run seed` rebuilds the evaluation database: the MET and DMET curriculum with 10 electives, 3 terms, 49 published offerings, 6 group schedules, 8 staff members, 10 advising and 9 normal students, academic records, slot-change, extra-hours and payment records, graduation plans, an exit-exam request and activity history. Every account uses the password **`Password123!`**.
+`npm run seed` rebuilds the evaluation database: the MET and DMET curriculum with 10 electives, 3 terms, 49 published offerings, 6 group schedules, 9 staff members, 10 advising and 9 normal students, academic records, slot-change, extra-hours and payment records, mandatory-course removal requests (pending, approved and rejected), graduation plans, an exit-exam request and activity history. Every account uses the password **`Password123!`**.
 
 | Role | E-mail |
 |---|---|
 | Administrator | hany.saleh@guc.edu.eg |
-| Coordinator | rania.mahmoud@guc.edu.eg |
+| Coordinators | rania.mahmoud@guc.edu.eg, tarek.fawzy@guc.edu.eg |
 | Advisors | dina.fathy, sherif.nagy, yasmine.adel, mohamed.ezzat, heba.samy @guc.edu.eg (amr.galal@guc.edu.eg is not in the advising system yet) |
 | Advising students | omar.hassan, salma.nabil, youssef.mansour, nour.adel, karim.fahmy, mariam.lotfy, ahmed.samir, hassan.ragab, farida.zaki, laila.fouad (deactivated) @student.guc.edu.eg |
 | Normal students | mostafa.ibrahim, jana.shawky, ziad.kamal, habiba.rashad, seif.morsy, malak.helmy, adham.nour, rana.badawy, reem.elmoghazy @student.guc.edu.eg |
@@ -215,6 +215,7 @@ Base URL: `http://localhost:5000/api`. Log in with `POST /api/auth/login` (`{ "e
 | Method | Route | Who can call it |
 |---|---|---|
 | GET | `/api/advisors/mine` | student |
+| GET | `/api/advisors/lookup?email=` | coordinator |
 | PATCH | `/api/advisors/assign` | coordinator |
 | POST | `/api/advisors` | coordinator |
 | DELETE | `/api/advisors/:email` | coordinator |

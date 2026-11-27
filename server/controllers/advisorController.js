@@ -234,4 +234,4 @@ export const getMyAdvisor = async (req, res) => {
   res.status(200).json({
     advisor: student.advisor,
   });
-};
+};
