@@ -430,13 +430,13 @@ Team Stack-Attack, GUC Advanced Computer Lab, Winter 2026:
 
 | Member | Area |
 |---|---|
-| Reem | Scrum master, integration, seed, notifications, activity history |
-| Nadeen | Login and accounts |
-| Razan | Student and advisor administration, extra hours and payments |
+| Reem | Scrum master, integration, seed, academic records, notifications, dashboard, activity history, Sprint 2 frontend |
+| Nadeen | Login and accounts, bachelor project, mandatory-course removals, slot changes by advisors |
+| Razan | Student and advisor admin, advising overview, extra hours and payments |
 | Omar | Terms, courses, offerings, slot-change requests, calendar sync |
 | Hassan | Group schedules, swaps, graduation plans and exit exams |
-| Hana | Advising builder: drafts, slots, validation, review and processing |
-| Ali | Academic history and transcripts, wallet, graduation review, financial records |
+| Hana | Advising builder: drafts, courses, credit hours, validation, processing |
+| Ali | Wallet, financial records, graduation-plan review |
 
 Thanks to the course team for the requirements and evaluations. Also used: the GUC MET and DMET curriculum sheet, the React, Express, Mongoose and Vite documentation, MongoDB Atlas, the Google Calendar API documentation, and the Fraunces, Manrope, Public Sans and Schibsted Grotesk fonts (SIL Open Font License).
 
