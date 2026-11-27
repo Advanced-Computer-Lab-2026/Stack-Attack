@@ -29,6 +29,7 @@ export default function MySchedulePage() {
   const [courses, setCourses] = useState({ items: [], totalCreditHours: 0 });
   const [selected, setSelected] = useState(null); // { course, slots }
   const [detailError, setDetailError] = useState('');
+  const [detailNote, setDetailNote] = useState(''); // information, not an error (blue box)
   const [printing, setPrinting] = useState(false);
   const [printData, setPrintData] = useState(null);
 
@@ -49,6 +50,7 @@ export default function MySchedulePage() {
 
   const openCourse = async (courseId) => {
     setDetailError('');
+    setDetailNote('');
     try {
       setSelected(await getMyCourse(courseId));
     } catch (err) {
@@ -179,7 +181,8 @@ export default function MySchedulePage() {
             onRowClick={(row) => {
               if (row.slotsAssigned === false) {
                 setSelected(null);
-                setDetailError(`${row.code} is in your schedule, but your advisor has not assigned its lecture, tutorial and lab groups yet.`);
+                setDetailError('');
+                setDetailNote(`${row.code} is in your schedule, but your advisor has not assigned its lecture, tutorial and lab groups yet.`);
                 return;
               }
               openCourse(row.courseId);
@@ -191,6 +194,7 @@ export default function MySchedulePage() {
         <div className="card no-print" aria-live="polite">
           <h2>Course details</h2>
           {detailError && <div className="alert alert-error">{detailError}</div>}
+          {detailNote && <div className="alert alert-info">{detailNote}</div>}
           {!selected ? (
             <p className="muted">Pick a course from the list or the timetable.</p>
           ) : (
