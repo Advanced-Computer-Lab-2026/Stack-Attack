@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed": "node seed/seed.js",
+    "seed:assessments": "node seed/assessmentGrades.js",
     "token": "node scripts/devToken.js"
   },
   "dependencies": {

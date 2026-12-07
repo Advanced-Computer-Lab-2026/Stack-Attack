@@ -84,6 +84,9 @@ export const RECORD_TERMS = Object.freeze(['Winter', 'Spring', 'Summer', 'First 
 export const GRADES = Object.freeze(['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'F', 'FA']);
 // FA = failed due to absence ("unattended")
 
+// Coursework graded during a term (Coordinator Insights). The order here is the order on the chart.
+export const ASSESSMENT_TYPES = Object.freeze(['assignment', 'quiz', 'midterm', 'final']);
+
 export const RECORD_STATUSES = Object.freeze(['passed', 'failed', 'unattended', 'current']);
 
 // Sprint 2 — actions recorded in the activity history (Req 123-126).
