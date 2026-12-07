@@ -29,6 +29,7 @@ import GraduationPlanPage from './pages/GraduationPlanPage';
 import GraduationPlanBuilderPage from './pages/GraduationPlanBuilderPage';
 import MyExitExamsPage from './pages/MyExitExamsPage';
 import MyGraduationPlanPage from './pages/MyGraduationPlanPage'; // Member 7: Req 114
+import WhatIfPlannerPage from './pages/WhatIfPlannerPage';
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import ExtraHoursRequestsPage from './pages/ExtraHoursRequestsPage'; // Member 3: Req 84-87
 import MyExtraHoursPage from './pages/MyExtraHoursPage'; // Member 3: Req 88-93
@@ -49,6 +50,7 @@ export const appRoutes = [
   { path: '/my-schedule', element: <MySchedulePage />, roles: ['student'], nav: 'My schedule', group: 'My studies' },
   // Sprint 3 extra feature (Lecture Finder): not in the sidebar; reached from My schedule
   { path: '/my-schedule/other-times', element: <OtherLectureTimesPage />, roles: ['student'] },
+  { path: '/what-if', element: <WhatIfPlannerPage />, roles: ['student'], nav: 'What-if planner', group: 'My studies' }, // What-if planner
   { path: '/my-slot-changes', element: <MySlotChangesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'My slot changes', group: 'My studies' }, // Req 40-42
   { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps', group: 'My studies' },
   { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences', group: 'My studies' },
