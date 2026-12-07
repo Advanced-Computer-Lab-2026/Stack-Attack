@@ -2,7 +2,8 @@
 //
 // A student tries course combinations for their next terms before registering and sees the
 // impact: credit hours, prerequisites, workload, GPA and probation risk, graduation term.
-// It is a private sandbox: nothing is saved, and a student only ever sees their own plan.
+// It is a private sandbox: a student only ever sees their own plans. Trying things saves
+// nothing; a student can choose to keep up to 5 named plans and compare them (PlannerScenario).
 // The rules live in utils/planRules.js. This file loads the data and calls them.
 //
 // Remaining courses use the same definition as graduation plans (loadPlanningData).
@@ -10,10 +11,12 @@
 import AcademicRecord from '../models/AcademicRecord.js';
 import Course from '../models/Course.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
+import PlannerScenario from '../models/PlannerScenario.js';
+import User from '../models/User.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { loadPlanningData, nextTerms } from './graduationController.js';
 import { allowedHours, isProbation } from '../utils/creditHours.js';
-import { SEMESTER_BY_MAJOR_OVERRIDES } from '../utils/constants.js';
+import { SEMESTER_BY_MAJOR_OVERRIDES, STUDENT_TYPES } from '../utils/constants.js';
 import { autoPlace, evaluatePlan, scenarioPlace } from '../utils/planRules.js';
 
 const DEFAULT_TERMS = 6; // "the next 6 terms"
@@ -48,7 +51,7 @@ async function limitedTerms(student, termList) {
 }
 
 // Everything the rules need about this student, for `termsOption` = a number or 'all'
-async function loadContext(student, termsOption) {
+export async function loadContext(student, termsOption) {
   const data = await loadPlanningData(student);
   const rates = await passRates();
   const failedIds = new Set(data.failedRemaining.map((c) => String(c._id)));
@@ -105,16 +108,87 @@ export async function evaluate(req, res) {
   const { placements, terms } = req.body || {};
   if (!placements || typeof placements !== 'object') throw new AppError('placements is required', 400);
   const ctx = await loadContext(req.user, terms);
+  const result = evaluatePlan({ ...ctx, placements: cleanPlacements(ctx, placements) });
+  res.json({ ...result, terms: result.terms });
+}
+
+// Keep only placements for courses the student still has, and check each term number
+export function cleanPlacements(ctx, placements, strict = true) {
   const clean = {};
   for (const course of ctx.courses) {
     const t = placements[course.id];
-    if (t !== undefined && t !== null) {
-      if (!Number.isInteger(t) || t < 0) throw new AppError(`Invalid term for ${course.code}`, 400);
-      clean[course.id] = t;
+    if (t === undefined || t === null) continue;
+    if (!Number.isInteger(t) || t < 0) {
+      if (strict) throw new AppError(`Invalid term for ${course.code}`, 400);
+      continue;
     }
+    if (t < ctx.terms.length) clean[course.id] = t;
   }
-  const result = evaluatePlan({ ...ctx, placements: clean });
-  res.json({ ...result, terms: result.terms });
+  return clean;
+}
+
+// ---------- saved plans (private to the student) ----------
+
+const MAX_SAVED = 5;
+const NAME_MAX = 60;
+
+const savedShape = (s, result) => ({
+  id: String(s._id),
+  name: s.name,
+  terms: s.terms,
+  placements: s.placements,
+  savedAt: s.createdAt,
+  sharedAt: s.sharedAt,
+  responses: (s.responses || []).map((r) => ({ by: r.byName, status: r.status, text: r.text, at: r.at })),
+  result,
+});
+
+// GET /api/planner/me/scenarios — my saved plans, each checked again against today's rules
+export async function listSaved(req, res) {
+  const saved = await PlannerScenario.find({ student: req.user._id }).sort({ createdAt: -1 });
+  const contexts = new Map(); // one context per "6" / "all"
+  const out = [];
+  for (const s of saved) {
+    if (!contexts.has(s.terms)) contexts.set(s.terms, await loadContext(req.user, s.terms));
+    const ctx = contexts.get(s.terms);
+    const placements = cleanPlacements(ctx, s.placements || {}, false);
+    out.push(savedShape(s, { ...evaluatePlan({ ...ctx, placements }), termLabels: ctx.terms.map((t) => `${t.season} ${t.academicYear}`) }));
+  }
+  // Only advising students with an advisor may share (Phase 3)
+  const advisor = req.user.studentType === STUDENT_TYPES.ADVISING && req.user.advisor ? await User.findById(req.user.advisor).select('fullName') : null;
+  res.json({ max: MAX_SAVED, canShare: Boolean(advisor), advisorName: advisor?.fullName ?? null, scenarios: out });
+}
+
+// POST /api/planner/me/scenarios { name, placements, terms } — keep the current plan
+export async function saveScenario(req, res) {
+  const { placements, terms } = req.body || {};
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  if (!name) throw new AppError('Give the plan a name', 400);
+  if (name.length > NAME_MAX) throw new AppError(`The name can be at most ${NAME_MAX} characters`, 400);
+  if (!placements || typeof placements !== 'object') throw new AppError('placements is required', 400);
+  if (await PlannerScenario.countDocuments({ student: req.user._id }) >= MAX_SAVED) {
+    throw new AppError(`You can keep up to ${MAX_SAVED} plans. Delete one to save another.`, 400);
+  }
+  const option = terms === 'all' ? 'all' : '6';
+  const ctx = await loadContext(req.user, option);
+  const saved = await PlannerScenario.create({ student: req.user._id, name, terms: option, placements: cleanPlacements(ctx, placements) });
+  res.status(201).json({ id: String(saved._id), name: saved.name });
+}
+
+// PATCH /api/planner/me/scenarios/:id { name } — rename
+export async function renameScenario(req, res) {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  if (!name || name.length > NAME_MAX) throw new AppError(`The name must be 1 to ${NAME_MAX} characters`, 400);
+  const saved = await PlannerScenario.findOneAndUpdate({ _id: req.params.id, student: req.user._id }, { name }, { new: true });
+  if (!saved) throw new AppError('Plan not found', 404);
+  res.json({ id: String(saved._id), name: saved.name });
+}
+
+// DELETE /api/planner/me/scenarios/:id
+export async function deleteScenario(req, res) {
+  const removed = await PlannerScenario.findOneAndDelete({ _id: req.params.id, student: req.user._id });
+  if (!removed) throw new AppError('Plan not found', 404);
+  res.json({ ok: true });
 }
 
 // GET /api/planner/me/scenario?type=h18|early&terms=6|all — a ready-made plan for the quick buttons

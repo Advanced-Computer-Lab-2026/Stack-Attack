@@ -2,11 +2,13 @@
 //
 // A private sandbox for the student: move each remaining course between the next terms and
 // see the effect on credit hours, prerequisites, workload, GPA and probation risk, and the
-// expected graduation term. Nothing is saved. All rules are checked by the server
+// expected graduation term. Nothing is saved unless the student keeps a plan (see
+// components/PlannerSavedPlans.jsx, up to 5 private plans to compare). All rules are checked by the server
 // (utils/planRules.js); this page only holds the plan and shows the result.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BackLink from '../components/BackLink';
+import PlannerSavedPlans from '../components/PlannerSavedPlans';
 import { getErrorMessage } from '../services/api';
 import { evaluatePlan, getPlannerData, getScenario } from '../services/plannerApi';
 import '../styles/planner.css';
@@ -33,6 +35,21 @@ export default function WhatIfPlannerPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const requestId = useRef(0);
+  const openPlan = useRef(null); // placements of a saved plan waiting for its terms to load
+
+  // "Open" on a saved plan: switch to its term range if needed, then use its placements
+  const openSaved = (plan) => {
+    setError('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (plan.terms === termsOption) {
+      setPlacements(plan.placements);
+      setScenario('');
+      setNote('');
+      return;
+    }
+    openPlan.current = plan.placements;
+    setTermsOption(plan.terms);
+  };
 
   const load = useCallback((option) => {
     setError('');
@@ -40,8 +57,10 @@ export default function WhatIfPlannerPage() {
     getPlannerData(option)
       .then((d) => {
         setData(d);
-        setPlacements(d.placements);
-        setScenario('orig');
+        // a saved plan that was opened: use its placements instead of the original plan
+        setPlacements(openPlan.current ?? d.placements);
+        setScenario(openPlan.current ? '' : 'orig');
+        openPlan.current = null;
         setNote('');
         // open on the earliest semester that still has courses to take
         const semesters = [...new Set(d.courses.filter((c) => !c.repeat).map((c) => c.semester))].sort((a, b) => a - b);
@@ -125,7 +144,7 @@ export default function WhatIfPlannerPage() {
         <div>
           <h1>What-if planner</h1>
           <p className="subtitle">
-            Try course combinations before you register. This is private to you, and nothing is saved.
+            Try course combinations before you register. This is private to you, and nothing is saved unless you save a plan.
             {data && ` Semester ${data.student.currentSemester} · GPA ${data.student.gpa ?? '—'} · ${data.student.earnedHours} hours earned.`}
           </p>
         </div>
@@ -226,6 +245,8 @@ export default function WhatIfPlannerPage() {
             <h3 style={{ marginTop: 0 }}>What this means{busy ? ' …' : ''}</h3>
             {(result?.messages ?? []).map((m, i) => <div key={i} className={`wi-msg ${m.level}`}>{m.text}</div>)}
           </div>
+
+          <PlannerSavedPlans placements={placements} termsOption={termsOption} disabled={!result} onLoad={openSaved} />
         </>
       )}
     </div>

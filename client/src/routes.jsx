@@ -30,6 +30,7 @@ import GraduationPlanBuilderPage from './pages/GraduationPlanBuilderPage';
 import MyExitExamsPage from './pages/MyExitExamsPage';
 import MyGraduationPlanPage from './pages/MyGraduationPlanPage'; // Member 7: Req 114
 import WhatIfPlannerPage from './pages/WhatIfPlannerPage';
+import SharedPlansPage from './pages/SharedPlansPage';
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import ExtraHoursRequestsPage from './pages/ExtraHoursRequestsPage'; // Member 3: Req 84-87
 import MyExtraHoursPage from './pages/MyExtraHoursPage'; // Member 3: Req 88-93
@@ -64,6 +65,7 @@ export const appRoutes = [
 
   // ----- advisors & coordinators -----
   { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students', group: 'Students' },
+  { path: '/shared-plans', element: <SharedPlansPage />, roles: STAFF_ADVISING, nav: 'Shared plans', group: 'Students' }, // What-if planner: plans students share
   { path: '/advising/students/:studentId', element: <AdvisingStudentDetailPage />, roles: STAFF_ADVISING },
   { path: '/advising/students/:studentId/history', element: <AcademicHistoryPage />, roles: STAFF_ADVISING },
   { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Pending work', group: 'Overview' }, // Req 122
