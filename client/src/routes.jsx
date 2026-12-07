@@ -11,6 +11,7 @@
 import HomePage from './pages/HomePage';
 import ProfilePage from './pages/ProfilePage';
 import MySchedulePage from './pages/MySchedulePage';
+import OtherLectureTimesPage from './pages/OtherLectureTimesPage';
 import SwapMarketPage from './pages/SwapMarketPage';
 import PreferencesPage from './pages/PreferencesPage';
 import AcademicHistoryPage from './pages/AcademicHistoryPage';
@@ -46,6 +47,8 @@ export const appRoutes = [
 
   // ----- students -----
   { path: '/my-schedule', element: <MySchedulePage />, roles: ['student'], nav: 'My schedule', group: 'My studies' },
+  // Sprint 3 extra feature (Lecture Finder): not in the sidebar; reached from My schedule
+  { path: '/my-schedule/other-times', element: <OtherLectureTimesPage />, roles: ['student'] },
   { path: '/my-slot-changes', element: <MySlotChangesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'My slot changes', group: 'My studies' }, // Req 40-42
   { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps', group: 'My studies' },
   { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences', group: 'My studies' },

@@ -15,6 +15,9 @@ export const getMyCourses = () => api.get('/schedules/me/courses').then((r) => r
 export const getMyCourse = (courseId) => api.get(`/schedules/me/courses/${courseId}`).then((r) => r.data);
 // Req 49: printable schedule
 export const getPrintSchedule = () => api.get('/schedules/me/print').then((r) => r.data);
+// Sprint 3 (Lecture Finder): other groups' lectures (+ tutorials) of my courses -> { term, mine, courses }
+export const getOtherSessions = (tutorials = false) =>
+  api.get('/schedules/me/other-sessions', { params: { tutorials } }).then((r) => r.data);
 // Req 34: groups I could swap to -> { items: [{ groupNumber, calendar, daysOff }] }
 export const getSwapGroups = () => api.get('/schedules/swap-groups').then((r) => r.data);
 

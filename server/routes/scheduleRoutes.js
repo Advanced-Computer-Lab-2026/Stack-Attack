@@ -29,6 +29,8 @@ router.get('/me', studentOnly, asyncHandler(ctrl.getMySchedule));
 router.get('/me/print', studentOnly, asyncHandler(ctrl.printSchedule));
 router.get('/me/courses', studentOnly, asyncHandler(ctrl.getMyCourses));
 router.get('/me/courses/:courseId', studentOnly, asyncHandler(ctrl.getCourseDetails));
+// Sprint 3 extra feature: other lecture (and tutorial) times of my courses
+router.get('/me/other-sessions', studentOnly, asyncHandler(ctrl.getOtherSessions));
 router.get('/swap-groups', studentOnly, asyncHandler(ctrl.getSwapGroups));
 
 export default router;

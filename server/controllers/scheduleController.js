@@ -556,3 +556,68 @@ export const getCourseDetails = async (req, res) => {
     slots: myCourseSlots,
   });
 };
+
+// --- SPRINT 3 EXTRA FEATURE: LECTURE FINDER ---
+
+// One session as students may see it: no capacity, assigned count or remaining seats
+const publicSession = (slot) => ({
+  _id: slot._id,
+  type: slot.type,
+  groupNumber: slot.groupNumber,
+  day: slot.day,
+  startTime: slot.startTime,
+  endTime: slot.endTime,
+  room: slot.room,
+});
+
+const byDayAndTime = (a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.startTime.localeCompare(b.startTime);
+
+// @desc    Every OTHER lecture (and, if asked, tutorial) of the courses in my schedule,
+//          so I can sit in on another group when I am free, a class is cancelled,
+//          or I want to hear a lecture again. View only; labs are never included.
+// @route   GET /api/schedules/me/other-sessions?tutorials=true
+export const getOtherSessions = async (req, res) => {
+  const currentTerm = await getCurrentTermOrFail();
+  // same visibility rule as My schedule: only once the student can see their schedule
+  const schedule = await findMyVisibleSchedule(req.user, currentTerm);
+  const types = req.query.tutorials === 'true' ? ['lecture', 'tutorial'] : ['lecture'];
+
+  // my slot ids, grouped by offering
+  const mySlotIds = new Map();
+  schedule.entries.forEach((e) => {
+    const id = String(e.offering);
+    if (!mySlotIds.has(id)) mySlotIds.set(id, new Set());
+    mySlotIds.get(id).add(String(e.slotId));
+  });
+
+  const offerings = await Offering.find({ _id: { $in: [...mySlotIds.keys()] } }).populate('course', 'code name');
+
+  const mine = []; // all my sessions (labs too), so the page can tell when I am free
+  const courses = [];
+  for (const offering of offerings) {
+    if (!offering.course) continue;
+    const ids = mySlotIds.get(String(offering._id));
+    const mySlots = offering.slots.filter((s) => ids.has(String(s._id)));
+    mySlots.forEach((s) =>
+      mine.push({ courseCode: offering.course.code, courseName: offering.course.name, ...publicSession(s) })
+    );
+
+    // a group I already attend is not "another" group
+    const myGroups = new Set(mySlots.map((s) => `${s.type}-${s.groupNumber}`));
+    const sessions = offering.slots
+      .filter((s) => types.includes(s.type) && !myGroups.has(`${s.type}-${s.groupNumber}`))
+      .map(publicSession)
+      .sort(byDayAndTime);
+
+    courses.push({
+      courseId: offering.course._id,
+      code: offering.course.code,
+      name: offering.course.name,
+      instructors: offering.instructors,
+      sessions,
+    });
+  }
+
+  courses.sort((a, b) => a.code.localeCompare(b.code));
+  res.json({ term: currentTerm, types, mine: mine.sort(byDayAndTime), courses });
+};

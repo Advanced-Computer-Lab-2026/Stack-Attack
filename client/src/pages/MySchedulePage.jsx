@@ -7,6 +7,7 @@
 // Req 49: print the schedule (uses the browser's print / Save as PDF)
 // Req 40-42: advising students open their slot-change requests from here
 // Req 116: connect Google Calendar and sync the processed schedule (CalendarSyncCard)
+// Sprint 3 extra feature: "Find another class" opens the Lecture Finder
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -122,6 +123,7 @@ export default function MySchedulePage() {
           {user.studentType === 'advising' && (
             <Link to="/my-slot-changes" className="btn btn-secondary">Slot change requests</Link>
           )}
+          <Link to="/my-schedule/other-times" className="btn btn-secondary">Find another class</Link>
           <Button onClick={print} loading={printing}>
             <Icon name="print" /> Print schedule
           </Button>
