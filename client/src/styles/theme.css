@@ -714,6 +714,23 @@ button.tt-slot:hover { border-color: var(--guc-red); transform: translateY(-1px)
 .legend .lab::before { background: var(--guc-ink); }
 .stack-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .stack-cell .tt-slot { flex: 1; }
+/* Sprint 3 Lecture Finder: the student's own classes in plain grey, so only the options are in colour */
+.tt-slot.mine { min-height: 0; padding: 5px 8px; font-size: 11px; background: #f1eeea; border: 1px solid var(--color-border); border-left: 3px solid var(--color-border-strong); color: var(--color-text-muted); }
+.tt-slot.mine strong { display: inline; font-size: 12px; color: var(--color-text-muted); font-weight: 700; margin-right: 4px; }
+.tt-slot .tt-note { display: block; margin-top: 2px; font-size: 11px; font-style: italic; color: var(--color-text-muted); }
+.legend .mine::before { background: var(--color-border-strong); }
+.finder-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3) var(--space-4); margin-bottom: var(--space-4); }
+/* order: Show my classes, then the filter icon; the chips take the full line under them, left-aligned */
+.finder-controls .filter-bar-wrap { display: contents; }
+.finder-legend-row { justify-content: flex-end; }
+.legend .legend-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.legend .legend-toggle input { width: 14px; height: 14px; margin: 0; accent-color: var(--guc-red); cursor: pointer; }
+.finder-controls .filter-bar { order: 2; }
+.finder-controls .filter-summary { order: 3; flex-basis: 100%; margin-top: 0; }
+.finder-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); }
+.finder-foot p { margin: 0 0 2px; }
+.finder-course + .finder-course { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.finder-course h3 { margin-bottom: 2px; }
 
 /* ---------- auth pages (login, forgot password): split crest panel ---------- */
 

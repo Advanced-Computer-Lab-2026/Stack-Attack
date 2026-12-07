@@ -22,12 +22,19 @@
 //   />
 //
 // A filter with no options yet (e.g. the advisor list is still loading) is left out of the picker.
+//
+// multiple: true lets one filter hold several values (its value is an array, e.g. ['CSEN 501', 'MATH 501']):
+// each value gets its own chip, picking another value adds it, and × on a chip removes just that one.
+//   { key: 'course', label: 'Course', multiple: true, options: [...] }
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Icon from './Icons';
 
 const formatDay = (value) =>
   new Date(`${value}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// true when this filter has a value (for a multiple filter: at least one)
+const isSet = (field, value) => (field.multiple ? Array.isArray(value) && value.length > 0 : value !== undefined && value !== '');
 
 // The text shown on a chip for the chosen value
 function valueLabel(field, value) {
@@ -43,7 +50,9 @@ export default function FilterBar({ search, filters = [], values, onChange, onCl
   const menuRef = useRef(null);
 
   const usable = filters.filter((f) => f.type === 'date' || f.options?.length);
-  const active = filters.filter((f) => values[f.key] !== undefined && values[f.key] !== '');
+  const active = filters.filter((f) => isSet(f, values[f.key]));
+  // one chip per value: a multiple filter gives one chip for each value it holds
+  const chips = active.flatMap((f) => (f.multiple ? values[f.key].map((v) => ({ field: f, value: v })) : [{ field: f, value: values[f.key] }]));
   const field = filters.find((f) => f.key === picked);
 
   const countText =
@@ -73,9 +82,18 @@ export default function FilterBar({ search, filters = [], values, onChange, onCl
 
   const apply = (value) => {
     if (value === '') return;
-    onChange(field.key, value);
+    if (field.multiple) {
+      const current = values[field.key] || [];
+      if (!current.includes(value)) onChange(field.key, [...current, value]);
+    } else {
+      onChange(field.key, value);
+    }
     close();
   };
+
+  // remove one chip: a multiple filter loses just that value, any other filter is cleared
+  const removeChip = (f, value) =>
+    onChange(f.key, f.multiple ? values[f.key].filter((v) => v !== value) : '');
 
   return (
     <div className="filter-bar-wrap">
@@ -104,14 +122,14 @@ export default function FilterBar({ search, filters = [], values, onChange, onCl
             <button
               type="button"
               className={`filter-icon-btn${open ? ' open' : ''}`}
-              aria-label={active.length ? `Filters (${active.length} on)` : 'Filter'}
+              aria-label={chips.length ? `Filters (${chips.length} on)` : 'Filter'}
               title="Filter"
               aria-haspopup="true"
               aria-expanded={open}
               onClick={() => (open ? close() : setOpen(true))}
             >
               <Icon name="filter" size={20} />
-              {active.length > 0 && <span className="filter-icon-count">{active.length}</span>}
+              {chips.length > 0 && <span className="filter-icon-count">{chips.length}</span>}
             </button>
 
             {open && (
@@ -124,7 +142,11 @@ export default function FilterBar({ search, filters = [], values, onChange, onCl
                       <button key={f.key} type="button" role="menuitem" className="filter-pop-item" onClick={() => setPicked(f.key)}>
                         <span>
                           {f.label}
-                          {active.includes(f) && <small className="filter-pop-current">{valueLabel(f, values[f.key])}</small>}
+                          {active.includes(f) && (
+                            <small className="filter-pop-current">
+                              {f.multiple ? values[f.key].map((v) => valueLabel(f, v)).join(', ') : valueLabel(f, values[f.key])}
+                            </small>
+                          )}
                         </span>
                         <Icon name="chevron" size={16} />
                       </button>
@@ -147,7 +169,8 @@ export default function FilterBar({ search, filters = [], values, onChange, onCl
                       />
                     ) : (
                       <div className="filter-pop-values">
-                        {field.options.map((o) => (
+                        {/* a multiple filter does not offer the values it already holds */}
+                        {field.options.filter((o) => !(field.multiple && (values[field.key] || []).includes(o.value))).map((o) => (
                           <button key={o.value} type="button" role="menuitem" className="filter-pop-item" onClick={() => apply(o.value)}>
                             {o.label ?? o.value}
                           </button>
@@ -166,12 +189,12 @@ export default function FilterBar({ search, filters = [], values, onChange, onCl
       <div className="filter-summary" aria-live="polite">
         {active.length > 0 && (
           <ul className="filter-chips" aria-label="Filters in use">
-            {active.map((f) => (
-              <li key={f.key} className="chip">
+            {chips.map(({ field: f, value }) => (
+              <li key={`${f.key}-${value}`} className="chip">
                 <span>
-                  {f.label}: <strong>{valueLabel(f, values[f.key])}</strong>
+                  {f.label}: <strong>{valueLabel(f, value)}</strong>
                 </span>
-                <button type="button" aria-label={`Remove the ${f.label} filter`} onClick={() => onChange(f.key, '')}>
+                <button type="button" aria-label={`Remove the ${f.label} filter ${valueLabel(f, value)}`} onClick={() => removeChip(f, value)}>
                   ×
                 </button>
               </li>

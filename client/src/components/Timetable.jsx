@@ -3,6 +3,7 @@
 //
 //   <Timetable calendar={{ Saturday: [{ courseCode, courseName, type, startTime, endTime, room }], ... }}
 //              onSelect={(slot) => ...} />   // onSelect is optional: makes each class clickable
+// A slot may carry className (an extra style) and note (a short line under it), as on Find another class.
 
 import { DAYS, SLOT_TIMES, todayName } from '../constants';
 
@@ -46,14 +47,15 @@ export default function Timetable({ calendar = {}, onSelect, highlightToday = tr
                         <strong>{c.courseCode}</strong>
                         {c.type} · {c.room}
                         {c.groupNumber ? ` · G${c.groupNumber}` : ''}
+                        {c.note && <span className="tt-note">{c.note}</span>}
                       </>
                     );
                     return onSelect ? (
-                      <button key={j} type="button" className={`tt-slot ${c.type}`} onClick={() => onSelect(c)} title={c.courseName}>
+                      <button key={j} type="button" className={`tt-slot ${c.type}${c.className ? ` ${c.className}` : ''}`} onClick={() => onSelect(c)} title={c.courseName}>
                         {content}
                       </button>
                     ) : (
-                      <div key={j} className={`tt-slot ${c.type}`} title={c.courseName}>
+                      <div key={j} className={`tt-slot ${c.type}${c.className ? ` ${c.className}` : ''}`} title={c.courseName}>
                         {content}
                       </div>
                     );
