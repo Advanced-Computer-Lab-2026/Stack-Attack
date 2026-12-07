@@ -6,6 +6,8 @@
 // Advising students start lower and improve as the term goes on, so the chart has a story.
 
 import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import AcademicRecord from '../models/AcademicRecord.js';
 import AssessmentGrade from '../models/AssessmentGrade.js';
@@ -26,10 +28,10 @@ function hashRandom(text) {
   return ((h >>> 0) % 10000) / 10000;
 }
 
-async function main() {
-  await mongoose.connect(process.env.MONGO_URI);
-  console.log(`Adding assessment grades to "${mongoose.connection.name}"...`);
-
+// Also called by seed/seed.js at the end of a full reseed (already connected), so
+// `npm run seed` gives every current-course student their in-term grades too.
+// Returns { added, existing }.
+export async function seedAssessmentGrades() {
   const current = await AcademicRecord.find({ status: 'current' }).lean();
   const students = await User.find({ _id: { $in: [...new Set(current.map((r) => String(r.student)))] } }, 'studentType').lean();
   const typeOf = Object.fromEntries(students.map((s) => [String(s._id), s.studentType]));
@@ -53,16 +55,25 @@ async function main() {
     });
   }
 
-  if (ops.length === 0) console.log('No current course records found. Nothing to add.');
-  else {
-    const result = await AssessmentGrade.bulkWrite(ops, { ordered: false });
-    console.log(`Done: ${result.upsertedCount} added, ${ops.length - result.upsertedCount} already there.`);
-  }
+  if (ops.length === 0) return { added: 0, existing: 0 };
+  const result = await AssessmentGrade.bulkWrite(ops, { ordered: false });
+  return { added: result.upsertedCount, existing: ops.length - result.upsertedCount };
 }
 
-main()
-  .catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
-  })
-  .finally(() => mongoose.disconnect());
+async function main() {
+  await mongoose.connect(process.env.MONGO_URI);
+  console.log(`Adding assessment grades to "${mongoose.connection.name}"...`);
+  const { added, existing } = await seedAssessmentGrades();
+  if (added + existing === 0) console.log('No current course records found. Nothing to add.');
+  else console.log(`Done: ${added} added, ${existing} already there.`);
+}
+
+// Run on its own (npm run seed:assessments), but not when seed.js imports it
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main()
+    .catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    })
+    .finally(() => mongoose.disconnect());
+}

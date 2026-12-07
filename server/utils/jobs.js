@@ -6,6 +6,7 @@
 
 import { sendProbationWarnings } from './probationWarning.js';
 import { sendAdvisingReminders } from './advisingReminders.js';
+import { runEarlyWarning } from './riskRules.js'; // Sprint 3: early-warning system (Member 3)
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -26,4 +27,5 @@ export default function startJobs() {
   if (process.env.DISABLE_JOBS === 'true') return;
   every(DAY, 'probation warnings (Req 118)', sendProbationWarnings);
   every(DAY, 'advising deadline reminders (Req 121)', () => sendAdvisingReminders());
+  every(DAY, 'early-warning follow-up reminders (Sprint 3)', runEarlyWarning); // also re-scores at-risk students
 }

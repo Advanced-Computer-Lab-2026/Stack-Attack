@@ -6,6 +6,7 @@
 
 import { Link } from 'react-router-dom';
 import GlassLink from '../GlassLink';
+import AcademicWarningCard from '../AcademicWarningCard'; // Sprint 3: early-warning system
 import { useAuth } from '../../context/AuthContext';
 import { DAYS, SLOT_TIMES, todayName } from '../../constants';
 import { BentoCard, Calendar } from '@/components/ui/calendar';
@@ -263,6 +264,9 @@ export function AdvisingStudentHome() {
           <Link to="/wallet" className="small" style={{ color: 'var(--guc-cream)' }}>See transactions</Link>
         </div>
       </section>
+
+      {/* Sprint 3 early-warning system: shown only after the Advisor sends a warning */}
+      <AcademicWarningCard />
 
       <div className="stat-grid">
         <Stat

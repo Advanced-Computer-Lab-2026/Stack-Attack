@@ -38,6 +38,11 @@ import { DAYS, SLOT_TIMES } from '../utils/constants.js';
 import { initialWorkflowStatus, setWorkflowStatus, defaultBlockingStep } from '../utils/workflow.js';
 import { staff, advisingStudents, normalStudents, electives, humaSemesters } from './data/people.js';
 import seedSprint2Records from './sprint2Records.js';
+import { seedAssessmentGrades } from './assessmentGrades.js'; // Coordinator Insights (in-term grades)
+import { seedEarlyWarning } from './earlyWarning.js'; // Sprint 3: early-warning system
+import AssessmentGrade from '../models/AssessmentGrade.js';
+import RiskCase from '../models/RiskCase.js';
+import RiskSettings from '../models/RiskSettings.js';
 import { pickSlots } from './placeSlots.js';
 import { allowedHours } from '../utils/creditHours.js';
 
@@ -52,6 +57,7 @@ const ALL_MODELS = [
   AcademicRecord, Preferences, WalletTransaction, Notification, ActivityLog,
   SwapRequest, SlotChangeRequest, MandatoryRemovalRequest, ExtraHoursRequest,
   Payment, GraduationPlan, ExitExamRequest, CalendarConnection,
+  AssessmentGrade, RiskCase, RiskSettings, // Sprint 3: reset too, so no grades or cases point at deleted students
 ];
 
 // "n days from now" as YYYY-MM-DD. The current term's deadlines are always in
@@ -687,6 +693,10 @@ async function main() {
     .filter((u) => !u.blockingStep && defaultBlockingStep(u.workflowStatus))
     .map((u) => ({ updateOne: { filter: { _id: u._id }, update: { blockingStep: defaultBlockingStep(u.workflowStatus) } } })));
 
+  // Sprint 3: in-term grades (Coordinator Insights), then the early-warning cases that use them
+  const assessments = await seedAssessmentGrades();
+  const risk = await seedEarlyWarning();
+
   console.log(`
 Done.
   Courses:         ${coursesByCode.size} (incl. ${electives.length} electives)
@@ -704,6 +714,8 @@ Done.
   Graduation:      ${sprint2.plans} plans (accepted for Hassan, draft for Omar), ${sprint2.exitExams} pending exit exam (Req 104-115)
   Activity:        ${sprint2.activity} history entries from last term (Req 123-126)
   Removals:        ${sprint2.removals} mandatory-course removal requests (pending, approved, rejected; Req 65-69)
+  In-term grades:  ${assessments.added} quiz / assignment / midterm / final grades (Coordinator Insights)
+  Early warning:   ${Object.entries(risk.byLevel).map(([level, n]) => `${n} ${level}`).join(', ') || 'no'} at-risk case(s) (Sprint 3)
 
 Log in with any of these (password for all: ${SEED_PASSWORD})`);
   console.table([
