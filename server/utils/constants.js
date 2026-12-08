@@ -111,6 +111,7 @@ export const NOTIFICATION_TYPES = Object.freeze({
   EXIT_EXAM: 'exit-exam',
   REMINDER: 'reminder',
   RISK: 'risk', // Sprint 3: early-warning system (Member 3)
+  COVER: 'cover', // Sprint 3: advisor cover (Member 3)
 });
 
 // ---------------------------------------------------------------------------
@@ -198,3 +199,16 @@ export const RISK_OUTCOMES = Object.freeze(['Improved', 'Still at risk', 'Referr
 export const RISK_ACTION_TYPES = Object.freeze(['Meeting held', 'Schedule adjusted', 'Referred to support', 'Phone call', 'Other']);
 // Default thresholds (the Coordinator can change them): score >= medium -> Medium, >= high -> High
 export const RISK_DEFAULT_THRESHOLDS = Object.freeze({ medium: 3, high: 6 });
+
+// ---------------------------------------------------------------------------
+// Sprint 3 extra feature: advisor cover (Member 3)
+// An Advisor marks themselves away; their advising students are TEMPORARILY reassigned
+// (student.advisor) to the least busy available Advisors, who get a handover and may
+// decline within a window. Everything returns to the original Advisor when they are back.
+// ---------------------------------------------------------------------------
+export const ABSENCE_TYPES = Object.freeze(['Sick leave', 'Planned leave', 'Busy period']); // Busy: keeps students, gets no new ones
+export const ABSENCE_STATUSES = Object.freeze(['Scheduled', 'Active', 'Ended', 'Cancelled']);
+// Active: covering now · Needs cover: nobody was free, the Coordinator must pick · Declined / Reassigned: replaced
+// by another cover · Returned: back with the original Advisor · Ended: the Coordinator reassigned the student for good
+export const COVER_STATUSES = Object.freeze(['Active', 'Needs cover', 'Declined', 'Reassigned', 'Returned', 'Ended']);
+export const COVER_DEFAULTS = Object.freeze({ maxCoverLoad: 5, declineWindowHours: 24 });
