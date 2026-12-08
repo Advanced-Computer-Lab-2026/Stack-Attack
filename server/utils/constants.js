@@ -110,6 +110,7 @@ export const NOTIFICATION_TYPES = Object.freeze({
   GRADUATION: 'graduation',
   EXIT_EXAM: 'exit-exam',
   REMINDER: 'reminder',
+  RISK: 'risk', // Sprint 3: early-warning system (Member 3)
 });
 
 // ---------------------------------------------------------------------------
@@ -184,3 +185,16 @@ export const GRADUATION_PLAN_STATUSES = Object.freeze(['Draft', 'Submitted', 'Ac
 
 // Req 108-109, 115 (Member 5): exit-exam requests
 export const EXIT_EXAM_STATUSES = Object.freeze(['Pending', 'Approved', 'Rejected']);
+
+// ---------------------------------------------------------------------------
+// Sprint 3 extra feature: early-warning system for at-risk advising students (Member 3)
+// Rules score each advising student every night; a score at or above a threshold
+// opens a case that the student's Advisor works through. No AI: every point comes
+// from a named rule with a reason the Advisor can check.
+// ---------------------------------------------------------------------------
+export const RISK_LEVELS = Object.freeze(['Low', 'Medium', 'High']);
+export const RISK_CASE_STATUSES = Object.freeze(['Open', 'Contacted', 'Acknowledged', 'Closed']);
+export const RISK_OUTCOMES = Object.freeze(['Improved', 'Still at risk', 'Referred to support', 'Withdrew']);
+export const RISK_ACTION_TYPES = Object.freeze(['Meeting held', 'Schedule adjusted', 'Referred to support', 'Phone call', 'Other']);
+// Default thresholds (the Coordinator can change them): score >= medium -> Medium, >= high -> High
+export const RISK_DEFAULT_THRESHOLDS = Object.freeze({ medium: 3, high: 6 });

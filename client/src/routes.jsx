@@ -31,6 +31,8 @@ import MyExitExamsPage from './pages/MyExitExamsPage';
 import MyGraduationPlanPage from './pages/MyGraduationPlanPage'; // Member 7: Req 114
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import CoordinatorInsightsPage from './pages/CoordinatorInsightsPage';
+import AtRiskStudentsPage from './pages/AtRiskStudentsPage'; // Sprint 3: early-warning system (Member 3)
+import RiskCasePage from './pages/RiskCasePage';
 import ExtraHoursRequestsPage from './pages/ExtraHoursRequestsPage'; // Member 3: Req 84-87
 import MyExtraHoursPage from './pages/MyExtraHoursPage'; // Member 3: Req 88-93
 import SandboxCheckoutPage from './pages/SandboxCheckoutPage'; // Member 3: Req 91, 93
@@ -67,6 +69,8 @@ export const appRoutes = [
   { path: '/advising/students/:studentId/history', element: <AcademicHistoryPage />, roles: STAFF_ADVISING },
   { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Pending work', group: 'Overview' }, // Req 122
   { path: '/insights', element: <CoordinatorInsightsPage />, roles: ['coordinator'], nav: 'Insights', group: 'Overview' }, // Coordinator Insights
+  { path: '/at-risk', element: <AtRiskStudentsPage />, roles: STAFF_ADVISING, nav: 'At-risk students', group: 'Students' }, // Sprint 3: early warning
+  { path: '/at-risk/:id', element: <RiskCasePage />, roles: STAFF_ADVISING }, // Sprint 3: early warning (notification link)
   { path: '/mandatory-removals', element: <MandatoryRemovalsPage />, roles: ['coordinator'], nav: 'Course removals', group: 'Requests' }, // Req 65-67
   { path: '/mandatory-removals/:id', element: <MandatoryRemovalsPage />, roles: ['coordinator'] }, // Req 68-69 (notification link)
   { path: '/extra-hours', element: <ExtraHoursRequestsPage />, roles: ['coordinator'], nav: 'Extra hours', group: 'Requests' }, // Req 84-87
