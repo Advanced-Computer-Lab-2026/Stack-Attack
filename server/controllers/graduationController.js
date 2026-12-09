@@ -35,7 +35,7 @@ const PLANNING_HORIZON = 3;
 
 // ---------- helpers ----------
 
-async function getCurrentTerm() {
+export async function getCurrentTerm() {
   const term = await Term.findOne({ isCurrent: true });
   if (!term) throw new AppError('No active academic term found', 404);
   return term;
@@ -49,7 +49,7 @@ const termKey = (t) => `${t.season} ${t.academicYear}`;
 
 // The terms AFTER the current one, in order.
 // Winter 2026/2027 -> Spring 2026/2027 -> Summer 2026/2027 -> Winter 2027/2028 -> ...
-function nextTerms(currentTerm, count = PLANNING_HORIZON) {
+export function nextTerms(currentTerm, count = PLANNING_HORIZON) {
   const list = [];
   let seasonIndex = TERM_SEASONS.indexOf(currentTerm.season);
   let [startYear, endYear] = currentTerm.academicYear.split('/').map(Number);
@@ -104,7 +104,7 @@ async function termLimit(student, currentTerm, term) {
 }
 
 // Everything we need to know about what the student still has to take
-async function loadPlanningData(student) {
+export async function loadPlanningData(student) {
   const term = await getCurrentTerm();
   const records = await AcademicRecord.find({ student: student._id }).select('course status');
   const idsWith = (...statuses) =>

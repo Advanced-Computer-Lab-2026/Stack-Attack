@@ -1,0 +1,43 @@
+/* planner.css — layout details for the What-if planner. Buttons, tabs, stat cards, badges,
+   tables and the filter all come from the app's own styles (theme.css). */
+.wi-red { color: var(--color-danger); }
+.wi-amber { color: var(--guc-gold-deep); }
+.wi-green { color: var(--color-success); }
+.stat-value.wi-value-sm { font-size: 24px; }
+.wi-meter { height: 6px; border-radius: 3px; background: var(--color-surface-muted); margin-top: 8px; }
+.wi-meter > span { display: block; height: 6px; border-radius: 3px; background: var(--guc-red); }
+.wi-meter.over > span { background: var(--color-danger); }
+
+.wi-toolbar, .wi-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wi-toolbar { margin-bottom: var(--space-2); }
+
+.wi-course { display: flex; gap: 10px; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--color-border); }
+.wi-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; box-sizing: border-box; }
+.wi-dot.empty { border: 2px solid var(--color-border-strong); }
+.wi-course-main { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wi-stepper { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.wi-arrow { width: 34px; padding: 0; font-size: 20px; font-weight: 700; line-height: 1; }
+.wi-term { width: 150px; text-align: center; font-size: 13px; font-weight: 600; background: var(--color-surface-muted); border-radius: 8px; padding: 8px 0; }
+.wi-issue { color: var(--color-danger); font-size: 13px; font-weight: 600; padding: 0 0 4px 22px; }
+
+.wi-termrow { display: flex; gap: var(--space-3); padding: 8px 0; border-bottom: 1px solid var(--color-border); align-items: center; }
+.wi-termrow > div:first-child { width: 150px; flex-shrink: 0; font-weight: 700; }
+.wi-chip { display: inline-block; font-size: 12px; font-weight: 600; background: var(--color-surface-muted); border-radius: 6px; padding: 2px 8px; margin: 2px 4px 2px 0; }
+.wi-msg { position: relative; padding: 3px 0 3px 18px; line-height: 1.5; }
+.wi-msg::before { content: ''; position: absolute; left: 4px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--muted-dot, #5e574d); }
+.wi-msg.bad { --muted-dot: var(--color-danger); }
+.wi-msg.warn { --muted-dot: var(--guc-gold-deep); }
+.wi-msg.good { --muted-dot: var(--color-success); }
+@media (max-width: 640px) { .wi-term { width: 110px; } .wi-termrow > div:first-child { width: 110px; } }
+
+/* saved plans */
+.wi-save { display: flex; gap: 8px; margin-bottom: var(--space-3); align-items: center; }
+.wi-save .input { flex: 1; min-width: 0; }
+.wi-saved { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 8px 2px; border-bottom: 1px solid var(--color-border); }
+.wi-saved-pick { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+
+/* sharing */
+.wi-shared { flex-basis: 100%; padding: 4px 0 6px 28px; }
+.wi-response { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--color-border-strong); background: var(--color-surface-muted); border-radius: 0 8px 8px 0; }
+.wi-response.approved { border-left-color: var(--color-success); }
+.wi-response.changes { border-left-color: var(--guc-gold-deep); }

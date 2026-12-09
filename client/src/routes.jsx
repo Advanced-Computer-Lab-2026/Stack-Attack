@@ -29,6 +29,8 @@ import GraduationPlanPage from './pages/GraduationPlanPage';
 import GraduationPlanBuilderPage from './pages/GraduationPlanBuilderPage';
 import MyExitExamsPage from './pages/MyExitExamsPage';
 import MyGraduationPlanPage from './pages/MyGraduationPlanPage'; // Member 7: Req 114
+import WhatIfPlannerPage from './pages/WhatIfPlannerPage';
+import SharedPlansPage from './pages/SharedPlansPage';
 import CoordinatorDashboardPage from './pages/CoordinatorDashboardPage';
 import CoordinatorInsightsPage from './pages/CoordinatorInsightsPage';
 import AtRiskStudentsPage from './pages/AtRiskStudentsPage'; // Sprint 3: early-warning system (Member 3)
@@ -52,6 +54,7 @@ export const appRoutes = [
   { path: '/my-schedule', element: <MySchedulePage />, roles: ['student'], nav: 'My schedule', group: 'My studies' },
   // Sprint 3 extra feature (Lecture Finder): not in the sidebar; reached from My schedule
   { path: '/my-schedule/other-times', element: <OtherLectureTimesPage />, roles: ['student'] },
+  { path: '/what-if', element: <WhatIfPlannerPage />, roles: ['student'], nav: 'What-if planner', group: 'My studies' }, // What-if planner
   { path: '/my-slot-changes', element: <MySlotChangesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'My slot changes', group: 'My studies' }, // Req 40-42
   { path: '/swaps', element: <SwapMarketPage />, roles: ['student'], studentTypes: ['normal'], nav: 'Group swaps', group: 'My studies' },
   { path: '/preferences', element: <PreferencesPage />, roles: ['student'], studentTypes: ['advising'], nav: 'Preferences', group: 'My studies' },
@@ -65,6 +68,7 @@ export const appRoutes = [
 
   // ----- advisors & coordinators -----
   { path: '/advising', element: <AdvisingWorkbenchPage />, roles: STAFF_ADVISING, nav: 'Advising students', group: 'Students' },
+  { path: '/shared-plans', element: <SharedPlansPage />, roles: STAFF_ADVISING, nav: 'Shared plans', group: 'Students' }, // What-if planner: plans students share
   { path: '/advising/students/:studentId', element: <AdvisingStudentDetailPage />, roles: STAFF_ADVISING },
   { path: '/advising/students/:studentId/history', element: <AcademicHistoryPage />, roles: STAFF_ADVISING },
   { path: '/dashboard', element: <CoordinatorDashboardPage />, roles: ['coordinator'], nav: 'Pending work', group: 'Overview' }, // Req 122

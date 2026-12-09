@@ -31,6 +31,7 @@ import academicRoutes from './routes/academicRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import activityRoutes from './routes/activityRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import plannerRoutes from './routes/plannerRoutes.js';
 import insightsRoutes from './routes/insightsRoutes.js';
 import riskRoutes from './routes/riskRoutes.js'; // Sprint 3: early-warning system (Member 3)
 import calendarRoutes from './routes/calendarRoutes.js'; // Req 116
@@ -61,6 +62,7 @@ app.use('/api/academic', academicRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/activity', activityRoutes);
 app.use('/api/dashboard', dashboardRoutes); // Req 122
+app.use('/api/planner', plannerRoutes); // What-if planner
 app.use('/api/insights', insightsRoutes); // Coordinator Insights
 app.use('/api/risk', riskRoutes); // Sprint 3: early-warning system
 app.use('/api/calendar', calendarRoutes); // Req 116
