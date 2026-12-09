@@ -8,6 +8,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BackLink from '../components/BackLink';
+import Button from '../components/Button';
+import FilterBar from '../components/FilterBar';
 import PlannerSavedPlans from '../components/PlannerSavedPlans';
 import { getErrorMessage } from '../services/api';
 import { evaluatePlan, getPlannerData, getScenario } from '../services/plannerApi';
@@ -21,7 +23,8 @@ const SCENARIOS = [
 const RISK_CLASS = { None: 'wi-green', Low: 'wi-amber', Medium: 'wi-amber', High: 'wi-red' };
 const WORKLOAD_CLASS = { Light: 'wi-green', Moderate: 'wi-amber', Heavy: 'wi-red' };
 const termLabel = (t) => `${t.season} ${t.academicYear}`;
-const dotColor = (rate) => (rate === null ? '#a39a8b' : rate < 65 ? '#a8131a' : rate < 80 ? '#c58a00' : '#2f6b3a');
+const TERM_FILTERS = [{ key: 'terms', label: 'Terms shown', options: [{ value: '6', label: 'Next 6 terms' }, { value: 'all', label: 'Until graduation' }] }];
+const dotColor = (rate) => (rate === null ? 'transparent' : rate < 65 ? '#a8131a' : rate < 80 ? '#c58a00' : '#2f6b3a');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export default function WhatIfPlannerPage() {
@@ -157,58 +160,63 @@ export default function WhatIfPlannerPage() {
 
       {data && data.courses.length > 0 && (
         <>
-          <div className="wi-bar" aria-live="polite">
-            <div className="wi-tile">
-              <div className="wi-label">Hours next term</div>
-              <div className={`wi-value ${first?.over ? 'wi-red' : ''}`}>
+          <div className="stat-grid" aria-live="polite">
+            <div className="stat">
+              <div className="stat-label">Hours next term</div>
+              <div className={`stat-value ${first?.over ? 'wi-red' : ''}`}>
                 {first ? first.hours : '—'}
                 <span className="muted small"> / {data.terms[0].limit}</span>
               </div>
               <div className={`wi-meter ${first?.over ? 'over' : ''}`}><span style={{ width: `${Math.min(100, ((first?.hours ?? 0) / data.terms[0].limit) * 100)}%` }} /></div>
             </div>
-            <div className="wi-tile">
-              <div className="wi-label">Graduation</div>
-              <div className="wi-value small">{graduation ? graduation.label ?? 'Later than shown' : '—'}</div>
+            <div className="stat">
+              <div className="stat-label">Graduation</div>
+              <div className="stat-value wi-value-sm">{graduation ? graduation.label ?? 'Later than shown' : '—'}</div>
               {graduation && (
-                <div className={`small ${graduation.deltaTerms < 0 ? 'wi-green' : graduation.deltaTerms > 0 ? 'wi-red' : 'muted'}`}>
+                <div className={`stat-hint ${graduation.deltaTerms < 0 ? 'wi-green' : graduation.deltaTerms > 0 ? 'wi-red' : ''}`}>
                   {graduation.deltaTerms === null ? 'not all courses fit' : graduation.deltaTerms === 0 ? 'On the original date' : graduation.deltaTerms < 0 ? `${plural(Math.abs(graduation.deltaTerms), 'term')} earlier` : `${plural(graduation.deltaTerms, 'term')} later`}
                 </div>
               )}
             </div>
-            <div className="wi-tile">
-              <div className="wi-label">GPA next term</div>
-              <div className="wi-value">{result ? result.gpa.likely.toFixed(2) : '—'}</div>
-              <div className="muted small">{result ? `${result.gpa.best.toFixed(2)} to ${result.gpa.worst.toFixed(2)}` : ' '}</div>
+            <div className="stat">
+              <div className="stat-label" title="Your cumulative GPA after next term, estimated from how past students did in these courses and your own GPA">Estimated GPA after next term</div>
+              <div className="stat-value">{result ? result.gpa.likely.toFixed(2) : '—'}</div>
+              <div className="stat-hint">{result ? `range ${result.gpa.best.toFixed(2)} to ${result.gpa.worst.toFixed(2)}` : ' '}</div>
             </div>
-            <div className="wi-tile">
-              <div className="wi-label">Probation risk</div>
-              <div className={`wi-value small ${result ? RISK_CLASS[result.risk] : ''}`}>{result ? result.risk : '—'}</div>
-              <div className="muted small">line at {result ? result.gpa.line.toFixed(2) : '3.70'}</div>
+            <div className="stat">
+              <div className="stat-label">Probation risk</div>
+              <div className={`stat-value wi-value-sm ${result ? RISK_CLASS[result.risk] : ''}`}>{result ? result.risk : '—'}</div>
+              <div className="stat-hint">line at {result ? result.gpa.line.toFixed(2) : '3.70'}</div>
             </div>
           </div>
 
-          <div className="wi-row-of-btns" style={{ marginBottom: 'var(--space-3)' }}>
-            <span className="wi-label">Quick scenarios</span>
+          <div className="wi-toolbar">
+            <span className="muted small">Quick scenarios</span>
             {SCENARIOS.map((s) => (
-              <button key={s.key} type="button" className={`wi-btn pill${scenario === s.key ? ' on' : ''}`} onClick={() => pickScenario(s.key)}>{s.label}</button>
+              <Button key={s.key} size="sm" variant={scenario === s.key ? 'primary' : 'secondary'} aria-pressed={scenario === s.key} onClick={() => pickScenario(s.key)}>{s.label}</Button>
             ))}
-            <span className="wi-label" style={{ marginLeft: 'auto' }}>Show</span>
-            <button type="button" className={`wi-btn pill${termsOption === '6' ? ' on' : ''}`} onClick={() => setTermsOption('6')}>Next 6 terms</button>
-            <button type="button" className={`wi-btn pill${termsOption === 'all' ? ' on' : ''}`} onClick={() => setTermsOption('all')}>Until graduation</button>
           </div>
+          <FilterBar
+            filters={TERM_FILTERS}
+            values={{ terms: termsOption === '6' ? '' : termsOption }}
+            onChange={(_key, value) => setTermsOption(value || '6')}
+            onClear={() => setTermsOption('6')}
+            count={data.terms.length}
+            noun="term"
+          />
           {note && <div className="alert alert-info" style={{ marginBottom: 'var(--space-3)' }}>{note}</div>}
 
           <div className="card">
-            <div className="wi-label" style={{ marginBottom: 8 }}>Courses by the semester you should take them in</div>
-            <div className="wi-row-of-btns" role="tablist">
+            <h3 style={{ marginTop: 0 }}>Courses by the semester you should take them in</h3>
+            <div className="tabs" role="tablist">
               {tabs.map((t) => (
-                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`wi-btn${tab === t.key ? ' on' : ''}`} onClick={() => setTab(t.key)}>
-                  {t.label}<span className="count">{t.count}</span>
+                <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`tab${tab === t.key ? ' active' : ''}`} onClick={() => setTab(t.key)}>
+                  {t.label} ({t.count})
                 </button>
               ))}
             </div>
             <p className="muted small" style={{ margin: '10px 0 4px' }}>
-              Use the arrow buttons to move a course to an earlier or later term. Dot colour: green easy, amber moderate, red hard, grey not enough past grades to tell.
+              Use the arrow buttons to move a course to an earlier or later term. Dot colour: green easy, amber moderate, red hard, an empty ring means there are too few past grades to tell.
             </p>
             {visible.map((c) => {
               const t = placements[c.id];
@@ -216,12 +224,12 @@ export default function WhatIfPlannerPage() {
               return (
                 <div key={c.id}>
                   <div className="wi-course">
-                    <span className="wi-dot" style={{ background: dotColor(c.passRate) }} title={c.passRate === null ? 'Not enough past grades to tell' : `${c.passRate}% of past students passed`} />
+                    <span className={`wi-dot${c.passRate === null ? ' empty' : ''}`} style={{ background: dotColor(c.passRate) }} title={c.passRate === null ? 'Not enough past grades to tell how hard this course is' : `${c.passRate}% of past students passed`} />
                     <div className="wi-course-main"><strong>{c.code}</strong> <span className="muted small">{c.hours} h · {c.name}{c.offeringSeason !== 'Any' ? ` · ${c.offeringSeason} only` : ''}</span></div>
                     <div className="wi-stepper">
-                      <button type="button" className="wi-btn wi-arrow" onClick={() => move(c, -1)} disabled={t === undefined || t === 0} aria-label={`Move ${c.code} earlier`}>‹</button>
+                      <Button size="sm" variant="secondary" className="wi-arrow" onClick={() => move(c, -1)} disabled={t === undefined || t === 0} aria-label={`Move ${c.code} earlier`}>‹</Button>
                       <span className="wi-term">{t === undefined ? 'Not placed' : termLabel(data.terms[t])}</span>
-                      <button type="button" className="wi-btn wi-arrow" onClick={() => move(c, 1)} disabled={t === last} aria-label={`Move ${c.code} later`}>›</button>
+                      <Button size="sm" variant="secondary" className="wi-arrow" onClick={() => move(c, 1)} disabled={t === last} aria-label={`Move ${c.code} later`}>›</Button>
                     </div>
                   </div>
                   {(issuesByCourse[c.id] ?? []).map((text) => <div key={text} className="wi-issue">{text}</div>)}

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import BackLink from '../components/BackLink';
+import Button from '../components/Button';
 import { RESPONSE_LABEL } from '../components/PlannerSavedPlans';
 import { getErrorMessage } from '../services/api';
 import { getSharedPlan, listSharedPlans, respondToPlan } from '../services/plannerApi';
@@ -15,6 +16,7 @@ import '../styles/planner.css';
 
 const RISK_CLASS = { None: 'wi-green', Low: 'wi-amber', Medium: 'wi-amber', High: 'wi-red' };
 const WORKLOAD_CLASS = { Light: 'wi-green', Moderate: 'wi-amber', Heavy: 'wi-red' };
+const STATUS_BADGE = { new: 'badge-primary', comment: 'badge-info', approved: 'badge-success', changes: 'badge-warning' };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const when = (d) => new Date(d).toLocaleDateString();
 
@@ -63,10 +65,10 @@ function Detail({ id, onChanged }) {
         {student.name} ({student.studentId}) · {student.major} · semester {student.currentSemester} · GPA {student.gpa ?? '—'} · {student.earnedHours} hours earned · shared {when(plan.sharedAt)}
       </p>
 
-      <div className="wi-bar">
-        <div className="wi-tile"><div className="wi-label">Graduation</div><div className="wi-value small">{g.label ?? 'Later than shown'}</div><div className="muted small">{graduationSub}</div></div>
-        <div className="wi-tile"><div className="wi-label">GPA next term</div><div className="wi-value">{result.gpa.likely.toFixed(2)}</div><div className="muted small">{result.gpa.best.toFixed(2)} to {result.gpa.worst.toFixed(2)}</div></div>
-        <div className="wi-tile"><div className="wi-label">Probation risk</div><div className={`wi-value small ${RISK_CLASS[result.risk]}`}>{result.risk}</div><div className="muted small">line at {result.gpa.line.toFixed(2)}</div></div>
+      <div className="stat-grid">
+        <div className="stat"><div className="stat-label">Graduation</div><div className="stat-value wi-value-sm">{g.label ?? 'Later than shown'}</div><div className="stat-hint">{graduationSub}</div></div>
+        <div className="stat"><div className="stat-label">Estimated GPA after next term</div><div className="stat-value">{result.gpa.likely.toFixed(2)}</div><div className="stat-hint">range {result.gpa.best.toFixed(2)} to {result.gpa.worst.toFixed(2)}</div></div>
+        <div className="stat"><div className="stat-label">Probation risk</div><div className={`stat-value wi-value-sm ${RISK_CLASS[result.risk]}`}>{result.risk}</div><div className="stat-hint">line at {result.gpa.line.toFixed(2)}</div></div>
       </div>
 
       {result.terms.filter((t) => t.hours > 0).map((t) => (
@@ -93,10 +95,10 @@ function Detail({ id, onChanged }) {
       {plan.canRespond ? (
         <div style={{ marginTop: 'var(--space-3)' }}>
           <textarea className="input" rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="A note for the student (required for a comment or suggested changes)" aria-label="Note for the student" />
-          <div className="wi-row-of-btns" style={{ marginTop: 8 }}>
-            <button type="button" className="wi-btn" onClick={() => send('comment')} disabled={busy || !text.trim()}>Add comment</button>
-            <button type="button" className="wi-btn" onClick={() => send('changes')} disabled={busy || !text.trim()}>Suggest changes</button>
-            <button type="button" className="wi-btn on" onClick={() => send('approved')} disabled={busy}>Approve</button>
+          <div className="wi-actions" style={{ marginTop: 8 }}>
+            <Button size="sm" variant="secondary" onClick={() => send('comment')} disabled={busy || !text.trim()}>Add comment</Button>
+            <Button size="sm" variant="secondary" onClick={() => send('changes')} disabled={busy || !text.trim()}>Suggest changes</Button>
+            <Button size="sm" onClick={() => send('approved')} disabled={busy}>Approve</Button>
           </div>
           <p className="muted small" style={{ marginBottom: 0 }}>Approving is advice only. It does not register the student for anything. The student is notified.</p>
         </div>
@@ -134,14 +136,20 @@ export default function SharedPlansPage() {
       {data && data.plans.length === 0 && <div className="card muted">No student has shared a plan with you yet.</div>}
 
       {data && data.plans.length > 0 && (
-        <div className="card">
-          {data.plans.map((p) => (
-            <button key={p.id} type="button" className={`wi-shared-row${open === p.id ? ' open' : ''}`} onClick={() => setParams({ plan: p.id })}>
-              <span><strong>{p.student.name}</strong> <span className="muted small">{p.student.studentId} · {p.student.major} · semester {p.student.currentSemester}</span></span>
-              <span><strong>{p.name}</strong> <span className="muted small">shared {when(p.sharedAt)}</span></span>
-              <span className={`wi-badge ${p.latest ? p.latest.status : 'new'}`}>{p.latest ? RESPONSE_LABEL[p.latest.status] : 'New'}</span>
-            </button>
-          ))}
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Student</th><th>Plan</th><th>Shared</th><th>Status</th></tr></thead>
+            <tbody>
+              {data.plans.map((p) => (
+                <tr key={p.id} className="clickable" onClick={() => setParams({ plan: p.id })} aria-selected={open === p.id}>
+                  <td><strong>{p.student.name}</strong> <span className="muted small">{p.student.studentId} · {p.student.major} · semester {p.student.currentSemester}</span></td>
+                  <td>{p.name}</td>
+                  <td>{when(p.sharedAt)}</td>
+                  <td><span className={`badge ${STATUS_BADGE[p.latest ? p.latest.status : 'new']}`}>{p.latest ? RESPONSE_LABEL[p.latest.status] : 'New'}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 

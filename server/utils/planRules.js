@@ -37,16 +37,34 @@ function unmetPrerequisites(course, t, placements, courseByCode, doneCodes) {
 // `fixed` = courses already placed ({ courseId: termIndex }) that must stay put.
 // `extraHours` = extra room added to every term (used to look for a faster plan).
 // Returns { [courseId]: termIndex }. A course that fits nowhere is left out.
-export function autoPlace({ courses, terms, doneCodes, fixed = {}, extraHours = 0 }) {
+// `critical` = start the longest prerequisite chains first (finds faster plans).
+// How many courses in a row depend on this one (its longest chain of dependents)
+function chainDepths(courses) {
+  const byCode = new Map(courses.map((c) => [c.code, c]));
+  const memo = new Map();
+  const depth = (course, seen = new Set()) => {
+    if (memo.has(course.id)) return memo.get(course.id);
+    if (seen.has(course.id)) return 0; // a prerequisite loop in the data: stop here
+    seen.add(course.id);
+    const best = courses.filter((d) => d.prerequisites.includes(course.code) && byCode.has(d.code)).reduce((m, d) => Math.max(m, 1 + depth(d, seen)), 0);
+    seen.delete(course.id);
+    memo.set(course.id, best);
+    return best;
+  };
+  return new Map(courses.map((c) => [c.id, depth(c)]));
+}
+
+export function autoPlace({ courses, terms, doneCodes, fixed = {}, extraHours = 0, critical = false }) {
   const courseByCode = new Map(courses.map((c) => [c.code, c]));
   const placements = { ...fixed };
   const hours = terms.map(() => 0);
   courses.forEach((c) => {
     if (placements[c.id] !== undefined) hours[placements[c.id]] += c.hours;
   });
+  const depths = critical ? chainDepths(courses) : null;
   let left = courses
     .filter((c) => placements[c.id] === undefined)
-    .sort((a, b) => (a.semester ?? 99) - (b.semester ?? 99) || a.code.localeCompare(b.code));
+    .sort((a, b) => (critical ? depths.get(b.id) - depths.get(a.id) : 0) || (a.semester ?? 99) - (b.semester ?? 99) || a.code.localeCompare(b.code));
 
   let progress = true;
   while (left.length && progress) {
@@ -97,14 +115,33 @@ export function scenarioPlace({ courses, terms, doneCodes, type }) {
   }
   if (type === 'early') {
     const baseIndex = graduationIndex(courses, original, terms);
-    for (const extra of [3, 6]) {
-      const placements = autoPlace({ courses, terms, doneCodes, extraHours: extra });
+    // the smallest overload that finishes sooner; starting the longest prerequisite chains first can help even with no extra hours
+    for (const extra of [0, 3, 6]) {
+      const placements = autoPlace({ courses, terms, doneCodes, extraHours: extra, critical: true });
       const index = graduationIndex(courses, placements, terms);
-      if (index !== null && (baseIndex === null || index < baseIndex)) return { placements, note: null };
+      if (index !== null && (baseIndex === null || index < baseIndex)) {
+        const extraText = extra ? ` by allowing up to ${extra} extra hours in a term (extra hours are charged)` : '';
+        const note = baseIndex === null
+          ? `Every course fits in the terms shown${extraText}, which your original plan does not manage. Choose "Until graduation" to see the exact graduation term.`
+          : extra ? `Finishes a term earlier${extraText}.` : null;
+        return { placements, note };
+      }
     }
-    return { placements: original, note: 'No faster plan was found, even with up to 6 extra hours in a term.' };
+    return { placements: original, note: earlyBlocker(courses, terms, baseIndex) };
   }
   return { placements: original, note: null };
+}
+
+// Why no faster plan exists: the longest prerequisite chain, or the number of hours left
+function earlyBlocker(courses, terms, baseIndex) {
+  const length = baseIndex === null ? terms.length : baseIndex + 1; // terms the original plan uses
+  const depths = chainDepths(courses);
+  const top = courses.reduce((best, c) => (depths.get(c.id) > (depths.get(best.id) ?? -1) ? c : best), courses[0]);
+  const chain = top ? depths.get(top.id) + 1 : 0;
+  if (chain >= length && chain > 1) {
+    return `Your original plan is already the fastest possible: ${top.code} starts a chain of ${chain} courses that each need the one before, so ${chain} terms are the minimum.`;
+  }
+  return 'Your original plan is already the fastest possible: even with up to 6 extra hours a term, prerequisites and the seasons some courses are offered in stop you finishing sooner.';
 }
 
 // Index of the last term that has a course, or null if anything is unplaced
@@ -183,7 +220,7 @@ export function evaluatePlan({ courses, terms, doneCodes, placements, student })
   const messages = issues.map((i) => ({ level: 'bad', text: i.text }));
   termSummaries.filter((t) => t.over).forEach((t) => messages.push({ level: 'bad', text: `${t.label}: ${t.hours} hours is ${t.hours - t.limit} over your ${t.limit}-hour allowance. You would need an extra-hours request, and extra hours are charged.` }));
   if (index === null) messages.push({ level: 'bad', text: 'Some courses do not fit in the terms shown, so graduation is later than this view. Show terms until graduation to see when.' });
-  else if (deltaTerms < 0) messages.push({ level: 'good', text: `You would graduate ${Math.abs(deltaTerms)} term earlier, in ${graduation.label}, but a term gets heavier.` });
+  else if (deltaTerms < 0) messages.push({ level: 'good', text: `You would graduate ${Math.abs(deltaTerms)} ${Math.abs(deltaTerms) === 1 ? 'term' : 'terms'} earlier, in ${graduation.label}, but a term gets heavier.` });
   else if (deltaTerms > 0) messages.push({ level: 'bad', text: `This delays graduation to ${graduation.label}.` });
   else messages.push({ level: 'info', text: 'Graduation stays on the original date.' });
   const firstSummary = termSummaries[0];

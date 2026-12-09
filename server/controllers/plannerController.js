@@ -21,7 +21,7 @@ import { autoPlace, evaluatePlan, scenarioPlace } from '../utils/planRules.js';
 
 const DEFAULT_TERMS = 6; // "the next 6 terms"
 const MAX_TERMS = 14; // "until graduation" never needs more than this
-const MIN_GRADES_FOR_PASS_RATE = 5; // fewer past grades than this say nothing about a course
+const MIN_GRADES_FOR_PASS_RATE = 3; // fewer past grades than this say nothing about a course
 
 const semesterFor = (course, major) => SEMESTER_BY_MAJOR_OVERRIDES[course.code]?.[major] ?? course.recommendedSemester ?? null;
 

@@ -1,36 +1,24 @@
-/* planner.css — the What-if planner page. Soft sand buttons, red when selected. */
-.wi { --wi-sand: #ddd2bb; --wi-sand-hover: #cfc2a6; --wi-sand-off: #f1ece2; }
-.wi-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
-.wi-tile { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }
-.wi-label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
-.wi-value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
-.wi-value.small { font-size: 18px; }
-.wi-meter { height: 6px; border-radius: 3px; background: var(--color-surface-muted); margin-top: 6px; }
-.wi-meter > span { display: block; height: 6px; border-radius: 3px; background: var(--guc-red); }
-.wi-meter.over > span { background: var(--color-danger); }
+/* planner.css — layout details for the What-if planner. Buttons, tabs, stat cards, badges,
+   tables and the filter all come from the app's own styles (theme.css). */
 .wi-red { color: var(--color-danger); }
 .wi-amber { color: var(--guc-gold-deep); }
 .wi-green { color: var(--color-success); }
+.stat-value.wi-value-sm { font-size: 24px; }
+.wi-meter { height: 6px; border-radius: 3px; background: var(--color-surface-muted); margin-top: 8px; }
+.wi-meter > span { display: block; height: 6px; border-radius: 3px; background: var(--guc-red); }
+.wi-meter.over > span { background: var(--color-danger); }
 
-.wi-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; font-size: 14px; background: var(--wi-sand); color: #2a2622; border-radius: 8px; padding: 9px 16px; }
-.wi-btn:hover:not(:disabled) { background: var(--wi-sand-hover); }
-.wi-btn.pill { border-radius: 999px; }
-.wi-btn.on { background: var(--guc-red); color: #fff; }
-.wi-btn.on:hover { background: var(--guc-red-deep); }
-.wi-btn:disabled { cursor: default; }
-.wi-btn:focus-visible { outline: 2px solid var(--guc-gold); outline-offset: 2px; }
-.wi-btn .count { opacity: 0.7; margin-left: 4px; }
-.wi-row-of-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wi-toolbar, .wi-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wi-toolbar { margin-bottom: var(--space-2); }
 
 .wi-course { display: flex; gap: 10px; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--color-border); }
-.wi-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.wi-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; box-sizing: border-box; }
+.wi-dot.empty { border: 2px solid var(--color-border-strong); }
 .wi-course-main { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wi-stepper { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.wi-arrow { width: 34px; height: 34px; padding: 0; font-size: 20px; font-weight: 700; line-height: 1; }
-.wi-arrow:hover:not(:disabled) { background: var(--guc-red); color: #fff; }
-.wi-arrow:disabled { background: var(--wi-sand-off); color: #c4b9a3; }
+.wi-arrow { width: 34px; padding: 0; font-size: 20px; font-weight: 700; line-height: 1; }
 .wi-term { width: 150px; text-align: center; font-size: 13px; font-weight: 600; background: var(--color-surface-muted); border-radius: 8px; padding: 8px 0; }
-.wi-issue { color: var(--color-danger); font-size: 13px; font-weight: 600; padding: 0 0 4px 20px; }
+.wi-issue { color: var(--color-danger); font-size: 13px; font-weight: 600; padding: 0 0 4px 22px; }
 
 .wi-termrow { display: flex; gap: var(--space-3); padding: 8px 0; border-bottom: 1px solid var(--color-border); align-items: center; }
 .wi-termrow > div:first-child { width: 150px; flex-shrink: 0; font-weight: 700; }
@@ -42,25 +30,14 @@
 .wi-msg.good { --muted-dot: var(--color-success); }
 @media (max-width: 640px) { .wi-term { width: 110px; } .wi-termrow > div:first-child { width: 110px; } }
 
-/* ---------- saved plans and comparison ---------- */
-.wi-save { display: flex; gap: 8px; margin-bottom: var(--space-3); }
+/* saved plans */
+.wi-save { display: flex; gap: 8px; margin-bottom: var(--space-3); align-items: center; }
 .wi-save .input { flex: 1; min-width: 0; }
 .wi-saved { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 8px 2px; border-bottom: 1px solid var(--color-border); }
 .wi-saved-pick { display: flex; gap: 10px; align-items: center; cursor: pointer; }
-.wi-compare-wrap { overflow-x: auto; margin-top: var(--space-3); }
-.wi-compare { width: 100%; border-collapse: collapse; }
-.wi-compare th, .wi-compare td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--color-border); }
-.wi-compare thead th { font-weight: 700; }
-.wi-compare tbody th { font-weight: 600; color: var(--color-text-muted); white-space: nowrap; }
 
-/* ---------- sharing ---------- */
+/* sharing */
 .wi-shared { flex-basis: 100%; padding: 4px 0 6px 28px; }
-.wi-badge { display: inline-block; font-size: 12px; font-weight: 700; background: var(--wi-sand); color: #2a2622; border-radius: 999px; padding: 2px 10px; }
-.wi-badge.approved { background: #d6e8d9; color: #1f4d2a; }
-.wi-badge.changes { background: #f3dcc0; color: #7a4a00; }
-.wi-badge.new { background: var(--guc-red); color: #fff; }
-.wi-response { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--wi-sand); background: var(--color-surface-muted); border-radius: 0 8px 8px 0; }
-.wi-response.approved { border-left-color: #2f6b3a; }
-.wi-response.changes { border-left-color: #c58a00; }
-.wi-shared-row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; justify-content: space-between; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--color-border); padding: 10px 2px; cursor: pointer; }
-.wi-shared-row:hover, .wi-shared-row.open { background: var(--color-surface-muted); }
+.wi-response { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--color-border-strong); background: var(--color-surface-muted); border-radius: 0 8px 8px 0; }
+.wi-response.approved { border-left-color: var(--color-success); }
+.wi-response.changes { border-left-color: var(--guc-gold-deep); }
