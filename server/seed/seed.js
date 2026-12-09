@@ -43,6 +43,9 @@ import { seedEarlyWarning } from './earlyWarning.js'; // Sprint 3: early-warning
 import AssessmentGrade from '../models/AssessmentGrade.js';
 import RiskCase from '../models/RiskCase.js';
 import RiskSettings from '../models/RiskSettings.js';
+import AdvisorAbsence from '../models/AdvisorAbsence.js';
+import CoverAssignment from '../models/CoverAssignment.js';
+import CoverSettings from '../models/CoverSettings.js';
 import { pickSlots } from './placeSlots.js';
 import { allowedHours } from '../utils/creditHours.js';
 
@@ -58,6 +61,7 @@ const ALL_MODELS = [
   SwapRequest, SlotChangeRequest, MandatoryRemovalRequest, ExtraHoursRequest,
   Payment, GraduationPlan, ExitExamRequest, CalendarConnection,
   AssessmentGrade, RiskCase, RiskSettings, // Sprint 3: reset too, so no grades or cases point at deleted students
+  AdvisorAbsence, CoverAssignment, CoverSettings, // Sprint 3: advisor cover
 ];
 
 // "n days from now" as YYYY-MM-DD. The current term's deadlines are always in

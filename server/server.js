@@ -34,6 +34,7 @@ import dashboardRoutes from './routes/dashboardRoutes.js';
 import plannerRoutes from './routes/plannerRoutes.js';
 import insightsRoutes from './routes/insightsRoutes.js';
 import riskRoutes from './routes/riskRoutes.js'; // Sprint 3: early-warning system (Member 3)
+import coverRoutes from './routes/coverRoutes.js'; // Sprint 3: advisor cover (Member 3)
 import calendarRoutes from './routes/calendarRoutes.js'; // Req 116
 
 const app = express();
@@ -65,6 +66,7 @@ app.use('/api/dashboard', dashboardRoutes); // Req 122
 app.use('/api/planner', plannerRoutes); // What-if planner
 app.use('/api/insights', insightsRoutes); // Coordinator Insights
 app.use('/api/risk', riskRoutes); // Sprint 3: early-warning system
+app.use('/api/cover', coverRoutes); // Sprint 3: advisor cover
 app.use('/api/calendar', calendarRoutes); // Req 116
 
 app.use(notFound);

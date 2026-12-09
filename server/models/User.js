@@ -24,6 +24,8 @@ const advisorHistorySchema = new Schema(
     advisor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     assignedAt: { type: Date, default: Date.now },
     unassignedAt: { type: Date, default: null },
+    // Sprint 3 advisor cover: set when this entry is TEMPORARY cover for an absent Advisor
+    coverFor: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { _id: false }
 );
