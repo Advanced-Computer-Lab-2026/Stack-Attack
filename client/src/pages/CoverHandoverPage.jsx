@@ -103,6 +103,13 @@ export default function CoverHandoverPage() {
       <div className="card">
         <h2>Note from {absence.advisor?.fullName}</h2>
         {h.note ? <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{h.note}</p> : <p className="muted" style={{ margin: 0 }}>No note was left. Everything below comes from the student&apos;s record.</p>}
+        {/* covering advisors who went away too and handed the student on */}
+        {h.earlierNotes.map((n, i) => (
+          <div key={i} style={{ marginTop: '1rem' }}>
+            <strong>From {n.from}, who covered earlier</strong>
+            <p style={{ whiteSpace: 'pre-wrap', margin: '0.25rem 0 0' }}>{n.text}</p>
+          </div>
+        ))}
       </div>
 
       <div className="grid-2">
