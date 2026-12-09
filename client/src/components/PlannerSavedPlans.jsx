@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Button from './Button';
+import { formatDate } from '../constants';
 import { getErrorMessage } from '../services/api';
 import { deletePlan, listSavedPlans, renamePlan, savePlan, shareScenario, unshareScenario } from '../services/plannerApi';
 
@@ -136,7 +137,7 @@ export default function PlannerSavedPlans({ placements, termsOption, disabled, o
               {p.responses.length === 0 && <span className="muted small"> No response yet.</span>}
               {p.responses.map((r, i) => (
                 <div key={i} className={`wi-response ${r.status}`}>
-                  <strong>{RESPONSE_LABEL[r.status]}</strong> <span className="muted small">{r.by}, {new Date(r.at).toLocaleDateString()}</span>
+                  <strong>{RESPONSE_LABEL[r.status]}</strong> <span className="muted small">{r.by}, {formatDate(r.at)}</span>
                   {r.text && <div>{r.text}</div>}
                 </div>
               ))}

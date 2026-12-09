@@ -39,11 +39,13 @@ import { initialWorkflowStatus, setWorkflowStatus, defaultBlockingStep } from '.
 import { staff, advisingStudents, normalStudents, electives, humaSemesters } from './data/people.js';
 import seedSprint2Records from './sprint2Records.js';
 import { seedAssessmentGrades } from './assessmentGrades.js'; // Coordinator Insights (in-term grades)
+import { seedDemoCases } from './demoCases.js'; // Sprint 3: one example of every case, for presenting
 import { seedEarlyWarning } from './earlyWarning.js'; // Sprint 3: early-warning system
 import AssessmentGrade from '../models/AssessmentGrade.js';
 import RiskCase from '../models/RiskCase.js';
 import RiskSettings from '../models/RiskSettings.js';
 import AdvisorAbsence from '../models/AdvisorAbsence.js';
+import PlannerScenario from '../models/PlannerScenario.js';
 import CoverAssignment from '../models/CoverAssignment.js';
 import CoverSettings from '../models/CoverSettings.js';
 import { pickSlots } from './placeSlots.js';
@@ -62,6 +64,7 @@ const ALL_MODELS = [
   Payment, GraduationPlan, ExitExamRequest, CalendarConnection,
   AssessmentGrade, RiskCase, RiskSettings, // Sprint 3: reset too, so no grades or cases point at deleted students
   AdvisorAbsence, CoverAssignment, CoverSettings, // Sprint 3: advisor cover
+  PlannerScenario, // Sprint 3: saved what-if plans point at students, so a reseed must clear them too
 ];
 
 // "n days from now" as YYYY-MM-DD. The current term's deadlines are always in
@@ -700,6 +703,7 @@ async function main() {
   // Sprint 3: in-term grades (Coordinator Insights), then the early-warning cases that use them
   const assessments = await seedAssessmentGrades();
   const risk = await seedEarlyWarning();
+  const demo = await seedDemoCases();
 
   console.log(`
 Done.
@@ -719,6 +723,7 @@ Done.
   Activity:        ${sprint2.activity} history entries from last term (Req 123-126)
   Removals:        ${sprint2.removals} mandatory-course removal requests (pending, approved, rejected; Req 65-69)
   In-term grades:  ${assessments.added} quiz / assignment / midterm / final grades (Coordinator Insights)
+  Demo cases:      ${demo.plans} saved/shared what-if plans, ${demo.absences} advisor absences, ${demo.covers} cover records
   Early warning:   ${Object.entries(risk.byLevel).map(([level, n]) => `${n} ${level}`).join(', ') || 'no'} at-risk case(s) (Sprint 3)
 
 Log in with any of these (password for all: ${SEED_PASSWORD})`);

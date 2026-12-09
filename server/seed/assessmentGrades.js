@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import AcademicRecord from '../models/AcademicRecord.js';
 import AssessmentGrade from '../models/AssessmentGrade.js';
+import Course from '../models/Course.js';
 import User from '../models/User.js';
 import { STUDENT_TYPES } from '../utils/constants.js';
 
@@ -33,17 +34,20 @@ function hashRandom(text) {
 // Returns { added, existing }.
 export async function seedAssessmentGrades() {
   const current = await AcademicRecord.find({ status: 'current' }).lean();
-  const students = await User.find({ _id: { $in: [...new Set(current.map((r) => String(r.student)))] } }, 'studentType').lean();
+  const students = await User.find({ _id: { $in: [...new Set(current.map((r) => String(r.student)))] } }, 'studentType studentId').lean();
+  const courses = await Course.find({ _id: { $in: [...new Set(current.map((r) => String(r.course)))] } }, 'code').lean();
+  const codeOf = Object.fromEntries(courses.map((c) => [String(c._id), c.code]));
+  const numberOf = Object.fromEntries(students.map((s) => [String(s._id), s.studentId]));
   const typeOf = Object.fromEntries(students.map((s) => [String(s._id), s.studentType]));
 
   const ops = [];
   for (const rec of current) {
     const advising = typeOf[String(rec.student)] === STUDENT_TYPES.ADVISING;
     // each student/course has its own level; advising students start lower and gain over the term
-    const level = (advising ? 63 : 76) + (hashRandom(`${rec.student}${rec.course}`) - 0.5) * 18;
+    const level = (advising ? 63 : 76) + (hashRandom(`${numberOf[String(rec.student)]}${codeOf[String(rec.course)]}`) - 0.5) * 18;
     SCHEDULE.forEach((a, i) => {
       const gain = advising ? i * 0.9 : i * 0.2;
-      const noise = (hashRandom(`${rec.student}${rec.course}${a.name}`) - 0.5) * 14;
+      const noise = (hashRandom(`${numberOf[String(rec.student)]}${codeOf[String(rec.course)]}${a.name}`) - 0.5) * 14;
       const score = Math.max(20, Math.min(100, Math.round(level + gain + noise)));
       ops.push({
         updateOne: {

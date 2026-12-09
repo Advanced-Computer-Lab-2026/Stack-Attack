@@ -23,7 +23,7 @@ const REGULAR_COLOR = '#161412';
 const AXIS_COLOR = '#5e574d';
 
 const fmt = (n) => (n === null || n === undefined ? '—' : n.toFixed(2));
-const formatTime = (value) => (value ? new Date(value).toLocaleTimeString() : '—');
+const formatTime = (value) => (value ? new Date(value).toLocaleTimeString('en-GB') : '—');
 const semesterKey = (s) => `${s.academicYear}|${s.term}`;
 const semesterLabel = (s) => `${s.term} ${s.academicYear}`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;

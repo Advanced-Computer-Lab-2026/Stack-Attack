@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router-dom';
 import BackLink from '../components/BackLink';
 import Button from '../components/Button';
 import { RESPONSE_LABEL } from '../components/PlannerSavedPlans';
+import { formatDate } from '../constants';
 import { getErrorMessage } from '../services/api';
 import { getSharedPlan, listSharedPlans, respondToPlan } from '../services/plannerApi';
 import '../styles/planner.css';
@@ -18,7 +19,7 @@ const RISK_CLASS = { None: 'wi-green', Low: 'wi-amber', Medium: 'wi-amber', High
 const WORKLOAD_CLASS = { Light: 'wi-green', Moderate: 'wi-amber', Heavy: 'wi-red' };
 const STATUS_BADGE = { new: 'badge-primary', comment: 'badge-info', approved: 'badge-success', changes: 'badge-warning' };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const when = (d) => new Date(d).toLocaleDateString();
+const when = (d) => formatDate(d); // "9 Dec 2026", like the rest of the app
 
 function Detail({ id, onChanged }) {
   const [plan, setPlan] = useState(null);
