@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import BackLink from '../components/BackLink';
+import FilterBar from '../components/FilterBar';
 import Icon from '../components/Icons';
 import { getErrorMessage } from '../services/api';
 import { getInsights, getSemesterInsights } from '../services/insightsApi';
@@ -141,18 +142,6 @@ export default function CoordinatorInsightsPage() {
             On the German scale 1.0 is the best grade, so higher on the chart means better.
           </p>
         </div>
-        <div className="row">
-          <button
-            type="button"
-            className={`page-icon-btn${loading && data ? ' spinning' : ''}`}
-            aria-label="Refresh"
-            title="Refresh"
-            onClick={load}
-            disabled={loading && Boolean(data)}
-          >
-            <Icon name="refresh" size={20} />
-          </button>
-        </div>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
@@ -190,31 +179,43 @@ export default function CoordinatorInsightsPage() {
                   Across semesters
                 </button>
               </div>
-              <div className="row" style={{ gap: 8 }}>
-                {view === 'semester' && (semesterData?.semesters.length ?? 0) > 0 && (
-                  <select aria-label="Semester" value={semester || semesterKey(semesterData.semester)} onChange={(e) => setSemester(e.target.value)}>
-                    {semesterData.semesters.map((s) => (
-                      <option key={semesterKey(s)} value={semesterKey(s)}>{semesterLabel(s)}</option>
-                    ))}
-                  </select>
-                )}
-                <select aria-label="Course" value={courseKey} onChange={(e) => setCourse(e.target.value)}>
-                  <option value="all">All courses</option>
-                  {courses.map((c) => (
-                    <option key={c._id} value={c._id}>{c.code} — {c.name}</option>
-                  ))}
-                </select>
-              </div>
             </div>
+
+            <FilterBar
+              filters={[
+                ...(view === 'semester' && (semesterData?.semesters.length ?? 0) > 0
+                  ? [{ key: 'semester', label: 'Semester', options: semesterData.semesters.map((s) => ({ value: semesterKey(s), label: semesterLabel(s) })) }]
+                  : []),
+                { key: 'course', label: 'Course', options: courses.map((c) => ({ value: c._id, label: `${c.code} — ${c.name}` })) },
+              ]}
+              values={{ semester, course: courseKey === 'all' ? '' : courseKey }}
+              onChange={(key, value) => (key === 'semester' ? setSemester(value) : setCourse(value || 'all'))}
+              onClear={() => {
+                setSemester('');
+                setCourse('all');
+              }}
+            />
 
             <div className="row" style={{ gap: 16, margin: '12px 0', justifyContent: 'space-between' }}>
               <div className="row" style={{ gap: 16 }}>
                 <span className="small"><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: ADVISING_COLOR, marginRight: 6 }} />Advising students</span>
                 <span className="small"><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: REGULAR_COLOR, marginRight: 6 }} />Regular students (dashed)</span>
               </div>
-              <span className="muted small">
-                {view === 'semester' ? 'Hover any notch to see that assessment. ' : ''}Updated {formatTime(data.generatedAt)}, refreshes every 30 seconds.
-              </span>
+              <div className="row" style={{ gap: 8 }}>
+                <span className="muted small">
+                  {view === 'semester' ? `${semesterData?.semester ? `${semesterLabel(semesterData.semester)}. ` : ''}Hover any notch to see that assessment. ` : ''}Updated {formatTime(data.generatedAt)}, refreshes every 30 seconds.
+                </span>
+                <button
+                  type="button"
+                  className={`page-icon-btn${loading && data ? ' spinning' : ''}`}
+                  aria-label="Refresh"
+                  title="Refresh"
+                  onClick={load}
+                  disabled={loading && Boolean(data)}
+                >
+                  <Icon name="refresh" size={20} />
+                </button>
+              </div>
             </div>
 
             {hasData ? (

@@ -14,12 +14,12 @@ import { Link, useParams } from 'react-router-dom';
 import BackLink from '../components/BackLink';
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
+import { formatDate } from '../constants';
 import { getErrorMessage } from '../services/api';
 import { getRiskCase, sendRiskWarning, addRiskAction, closeRiskCase } from '../services/riskApi';
 import { LEVEL_BADGE, STATUS_BADGE } from './AtRiskStudentsPage';
 
-const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
-const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
+const formatDateTime = (value) => (value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const sectionHeading = { margin: '1.25rem 0 0.5rem' };
 const ROLE = { student: 'Student', advisor: 'Advisor', coordinator: 'Coordinator' };
 
