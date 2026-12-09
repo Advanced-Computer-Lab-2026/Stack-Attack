@@ -6,6 +6,12 @@
 // notifications, "my students" lists, reminders and risk cases follow the cover by themselves.
 // When the absence ends, every covered student goes back to the original Advisor.
 //
+// A covering Advisor can go away too. Then the student is handed on, but the cover record keeps
+// the REAL original Advisor (`originalAdvisor`) and points to the earlier record (`chainedFrom`),
+// so whoever comes back first, the student ends up with the right Advisor:
+//   the original returns          -> the student goes back to them (from wherever they are)
+//   the first coverer returns     -> the student goes back to that coverer, who covers again
+//
 // Workload score of an Advisor (lower = more free):
 //   assigned advising students x1 + their open advising drafts x1
 //   + pending slot-change requests of their students x1 + their open High-risk cases x2
@@ -32,7 +38,8 @@ import { ROLES, STUDENT_TYPES, NOTIFICATION_TYPES, COVER_DEFAULTS } from './cons
 
 const HOUR = 60 * 60 * 1000;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const dayText = (date) => (date ? new Date(date).toISOString().slice(0, 10) : null);
+// the app's date format (9 Dec 2026); calendar days are stored at 00:00 UTC
+const dayText = (date) => (date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null);
 export const untilText = (absence) => (absence.endDate ? `until ${dayText(absence.endDate)}` : 'until further notice');
 
 // Calendar days (YYYY-MM-DD) are stored at 00:00 UTC; "today" is the day in Cairo
@@ -140,6 +147,14 @@ export async function reassign(student, toAdvisorId, { coverFor = null } = {}) {
   student.advisor = toAdvisorId;
   student.advisorHistory.push({ advisor: toAdvisorId, assignedAt: now, unassignedAt: null, coverFor });
   await student.save();
+  // an open at-risk case belongs to the student's current advisor right away (not at the nightly re-check)
+  await RiskCase.updateMany({ student: student._id, status: { $ne: 'Closed' } }, { $set: { advisor: toAdvisorId } });
+}
+
+// The absence that explains why a student has a covering advisor: the real original advisor's
+// current absence (falls back to `fallback`, e.g. when it already ended)
+async function absenceOfOriginal(originalId, fallback) {
+  return (await AdvisorAbsence.findOne({ advisor: originalId, status: 'Active' })) ?? fallback;
 }
 
 // ---------- starting and ending absences ----------
@@ -167,15 +182,40 @@ export async function startAbsence(absence) {
   students.sort((a, b) => weights.get(String(b._id)) - weights.get(String(a._id)));
   const candidates = await availableAdvisors({ exclude: [absence.advisor] });
 
-  const byCover = new Map(); // covering Advisor id -> { advisor, students: [] }
+  // Students this Advisor is covering for someone else: they keep their REAL original advisor,
+  // and the earlier cover record is handed on (not lost)
+  const earlier = new Map(
+    (await CoverAssignment.find({ student: { $in: students.map((s) => s._id) }, coveringAdvisor: absence.advisor, status: 'Active' })).map((c) => [String(c.student), c])
+  );
+  const names = new Map(); // original advisor id -> { name, until }
+  const originalInfo = async (originalId) => {
+    const key = String(originalId);
+    if (!names.has(key)) {
+      const who = await User.findById(originalId).select('fullName');
+      const away = await absenceOfOriginal(originalId, absence);
+      names.set(key, { name: who.fullName, until: untilText(away) });
+    }
+    return names.get(key);
+  };
+
+  const byCover = new Map(); // covering Advisor id -> { advisor, students: [{ student, name }] }
   let needsCover = 0;
   for (const student of students) {
-    const pick = pickLeastBusy(candidates.filter((c) => c.covering < settings.maxCoverLoad));
+    const prev = earlier.get(String(student._id));
+    const originalId = prev ? prev.originalAdvisor : absence.advisor;
+    const info = await originalInfo(originalId);
+    if (prev) {
+      prev.status = 'Reassigned';
+      prev.history.push({ event: `${absent.fullName} went away: ${student.fullName} is handed on` });
+      await prev.save();
+    }
+    const pick = pickLeastBusy(candidates.filter((c) => c.covering < settings.maxCoverLoad), [originalId]);
     if (!pick) {
       await CoverAssignment.create({
         absence: absence._id,
         student: student._id,
-        originalAdvisor: absence.advisor,
+        originalAdvisor: originalId,
+        chainedFrom: prev?._id ?? null,
         coveringAdvisor: null,
         status: 'Needs cover',
         history: [{ event: 'No advisor free: needs cover from the Coordinator' }],
@@ -183,36 +223,43 @@ export async function startAbsence(absence) {
       needsCover += 1;
       continue;
     }
-    await reassign(student, pick.advisor._id, { coverFor: absence.advisor });
+    await reassign(student, pick.advisor._id, { coverFor: originalId });
     await CoverAssignment.create({
       absence: absence._id,
       student: student._id,
-      originalAdvisor: absence.advisor,
+      originalAdvisor: originalId,
+      chainedFrom: prev?._id ?? null,
       coveringAdvisor: pick.advisor._id,
       status: 'Active',
       declineDeadline: new Date(Date.now() + settings.declineWindowHours * HOUR),
-      history: [{ event: `Covered by ${pick.advisor.fullName}`, note: `Least busy available advisor (workload ${pick.score})` }],
+      history: [
+        {
+          event: `Covered by ${pick.advisor.fullName}`,
+          note: `Least busy available advisor (workload ${pick.score})${prev ? `; handed on because ${absent.fullName} went away while covering for ${info.name}` : ''}`,
+        },
+      ],
     });
     pick.score += weights.get(String(student._id));
     pick.covering += 1;
     if (!byCover.has(String(pick.advisor._id))) byCover.set(String(pick.advisor._id), { advisor: pick.advisor, students: [] });
-    byCover.get(String(pick.advisor._id)).students.push(student);
+    byCover.get(String(pick.advisor._id)).students.push({ student, ...info });
   }
 
   // One notification per covering Advisor (not one per student), and one per student
   for (const { advisor, students: list } of byCover.values()) {
+    const forOthers = [...new Set(list.map((l) => l.name))];
     await notify(advisor._id, {
-      title: `You are covering ${plural(list.length, 'student')} for ${absent.fullName}`,
-      message: `${absent.fullName} is away ${untilText(absence)}. You now advise ${list
-        .map((s) => s.fullName)
+      title: `You are covering ${plural(list.length, 'student')} for ${forOthers.join(' and ')}`,
+      message: `${forOthers.join(' and ')} ${forOthers.length > 1 ? 'are' : 'is'} away. You now advise ${list
+        .map((l) => l.student.fullName)
         .join(', ')}. Open each handover to see where they stand. You can decline within ${settings.declineWindowHours} hours.`,
       type: NOTIFICATION_TYPES.COVER,
       link: '/availability',
     });
-    for (const s of list) {
-      await notify(s._id, {
+    for (const l of list) {
+      await notify(l.student._id, {
         title: 'Your advisor is away',
-        message: `${absent.fullName} is away ${untilText(absence)}. ${advisor.fullName} (${advisor.email}) is your advisor meanwhile.`,
+        message: `${l.name} is away ${l.until}. ${advisor.fullName} (${advisor.email}) is your advisor meanwhile.`,
         type: NOTIFICATION_TYPES.COVER,
         link: '/home',
       });
@@ -238,15 +285,22 @@ async function alertCoordinators(message) {
   );
 }
 
-// Ends an absence: every covered student goes back to the original Advisor, with the
-// covering Advisors' return summaries. `by` is null when it ends by itself on its end date.
+// Ends an absence. Students go back based on their LATEST cover record:
+//  - records whose real original advisor is this advisor: the student returns to them, from
+//    whichever covering advisor holds them now (even if that cover was handed on)
+//  - records of this absence where this advisor was only covering for someone still away: the
+//    student goes back to this advisor, who covers again
+// `by` is null when it ends by itself on its end date.
 export async function endAbsence(absence, by = null) {
   absence.status = 'Ended';
   absence.endedAt = new Date();
   absence.endedBy = by;
   await absence.save();
 
-  const assignments = await CoverAssignment.find({ absence: absence._id, status: { $in: ['Active', 'Needs cover'] } })
+  const assignments = await CoverAssignment.find({
+    status: { $in: ['Active', 'Needs cover'] },
+    $or: [{ originalAdvisor: absence.advisor }, { absence: absence._id }],
+  })
     .populate('coveringAdvisor', 'fullName')
     .populate('student', 'fullName studentId');
   const original = await User.findById(absence.advisor).select('fullName');
@@ -254,19 +308,59 @@ export async function endAbsence(absence, by = null) {
   const summaries = [];
   for (const a of assignments) {
     const student = await User.findById(a.student._id);
-    if (a.status === 'Needs cover') {
+    const holder = String(student?.advisor);
+    const prev = a.chainedFrom ? await CoverAssignment.findById(a.chainedFrom) : null;
+
+    if (String(a.originalAdvisor) !== String(absence.advisor)) {
+      // this advisor was covering the student for someone who is still away: back to this advisor
+      const stillAway = await AdvisorAbsence.exists({ advisor: a.originalAdvisor, status: 'Active' });
+      const holds = a.status === 'Active' ? holder === String(a.coveringAdvisor?._id) : holder === String(absence.advisor);
+      if (student && prev && stillAway && holds) {
+        if (holder !== String(absence.advisor)) await reassign(student, absence.advisor, { coverFor: a.originalAdvisor });
+        a.status = 'Returned';
+        a.history.push({ event: `${original.fullName} is back: the student returns to them (still covering)`, by });
+        prev.status = 'Active';
+        prev.history.push({ event: `${original.fullName} is back: covering again`, by });
+        await prev.save();
+        const real = await User.findById(a.originalAdvisor).select('fullName');
+        if (a.coveringAdvisor) {
+          await notify(a.coveringAdvisor._id, {
+            title: `Cover ended: ${a.student.fullName}`,
+            message: `${a.student.fullName} (${a.student.studentId}) is back with ${original.fullName}, who is covering for ${real.fullName}. Thank you for covering.`,
+            type: NOTIFICATION_TYPES.COVER,
+            link: `/cover/${a._id}`,
+          });
+        }
+        await notify(student._id, {
+          title: 'Your covering advisor changed',
+          message: `${original.fullName} is your advisor again while ${real.fullName} is away.`,
+          type: NOTIFICATION_TYPES.COVER,
+          link: '/home',
+        });
+      } else {
+        a.status = 'Ended';
+        a.history.push({ event: 'Absence ended (cover record closed)', by });
+      }
+      a.returnedAt = new Date();
+      await a.save();
+      continue;
+    }
+
+    if (student && holder === String(absence.advisor)) {
       a.status = 'Returned'; // never left the original Advisor
-    } else if (student && String(student.advisor) === String(a.coveringAdvisor?._id)) {
+    } else if (student && ((a.status === 'Active' && holder === String(a.coveringAdvisor?._id)) || (a.status === 'Needs cover' && prev && holder === String(prev.coveringAdvisor)))) {
       await reassign(student, absence.advisor, { coverFor: null });
       a.status = 'Returned';
       returned += 1;
       if (a.returnSummary) summaries.push(`${a.student.fullName}: ${a.returnSummary}`);
-      await notify(a.coveringAdvisor._id, {
-        title: `Cover ended: ${a.student.fullName}`,
-        message: `${a.student.fullName} (${a.student.studentId}) is back with ${original.fullName}. Thank you for covering.`,
-        type: NOTIFICATION_TYPES.COVER,
-        link: `/cover/${a._id}`,
-      });
+      if (a.coveringAdvisor) {
+        await notify(a.coveringAdvisor._id, {
+          title: `Cover ended: ${a.student.fullName}`,
+          message: `${a.student.fullName} (${a.student.studentId}) is back with ${original.fullName}. Thank you for covering.`,
+          type: NOTIFICATION_TYPES.COVER,
+          link: `/cover/${a._id}`,
+        });
+      }
       await notify(student._id, {
         title: 'Your advisor is back',
         message: `${original.fullName} is your advisor again.`,
@@ -299,7 +393,7 @@ export async function declineCover(assignment, reason, by) {
   const settings = await getCoverSettings();
   const absence = await AdvisorAbsence.findById(assignment.absence);
   const declinedBy = [...assignment.declinedBy, by._id];
-  const pick = pickLeastBusy(await availableAdvisors({ exclude: [absence.advisor, ...declinedBy] }));
+  const pick = pickLeastBusy(await availableAdvisors({ exclude: [absence.advisor, assignment.originalAdvisor, ...declinedBy] }));
   if (!pick) return null;
 
   assignment.status = 'Declined';
@@ -308,11 +402,12 @@ export async function declineCover(assignment, reason, by) {
   await assignment.save();
 
   const student = await User.findById(assignment.student);
-  await reassign(student, pick.advisor._id, { coverFor: absence.advisor });
+  await reassign(student, pick.advisor._id, { coverFor: assignment.originalAdvisor });
   const next = await CoverAssignment.create({
     absence: absence._id,
     student: student._id,
-    originalAdvisor: absence.advisor,
+    originalAdvisor: assignment.originalAdvisor,
+    chainedFrom: assignment.chainedFrom,
     coveringAdvisor: pick.advisor._id,
     status: 'Active',
     declineDeadline: new Date(Date.now() + settings.declineWindowHours * HOUR),
@@ -340,11 +435,12 @@ export async function moveCover(assignment, advisor, by) {
     });
   }
   const student = await User.findById(assignment.student);
-  await reassign(student, advisor._id, { coverFor: absence.advisor });
+  await reassign(student, advisor._id, { coverFor: assignment.originalAdvisor });
   const next = await CoverAssignment.create({
     absence: absence._id,
     student: student._id,
-    originalAdvisor: absence.advisor,
+    originalAdvisor: assignment.originalAdvisor,
+    chainedFrom: assignment.chainedFrom,
     coveringAdvisor: advisor._id,
     status: 'Active',
     declineDeadline: null, // chosen by the Coordinator: no decline window
@@ -356,7 +452,9 @@ export async function moveCover(assignment, advisor, by) {
 }
 
 async function notifyNewCover(assignment, advisor, student, absence, settings, { chosen = false } = {}) {
-  const absent = await User.findById(absence.advisor).select('fullName');
+  // the student's real advisor (not the covering advisor who went away, in a chained cover)
+  const absent = await User.findById(assignment.originalAdvisor).select('fullName');
+  absence = await absenceOfOriginal(assignment.originalAdvisor, absence);
   await notify(advisor._id, {
     title: `You are covering ${student.fullName} for ${absent.fullName}`,
     message: `${absent.fullName} is away ${untilText(absence)}.${

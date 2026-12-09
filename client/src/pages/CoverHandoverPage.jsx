@@ -11,15 +11,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import BackLink from '../components/BackLink';
+import { formatDate } from '../constants';
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import { getCoverAssignment, declineCover, saveReturnSummary, suggestWithdraw } from '../services/coverApi';
-import { COVER_BADGE } from './AvailabilityPage';
+import { COVER_BADGE, PLAIN_CASE } from './AvailabilityPage';
 
-const formatDate = (v) => (v ? new Date(v).toLocaleDateString() : '—');
-const formatDateTime = (v) => (v ? new Date(v).toLocaleString() : '—');
+const formatDateTime = (v) => (v ? new Date(v).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 const LEVEL_BADGE = { High: 'badge-danger', Medium: 'badge-warning', Low: 'badge-success' };
 
 function OpenList({ title, items, render }) {
@@ -89,11 +89,11 @@ export default function CoverHandoverPage() {
           <h1>Handover: {h.student.fullName}</h1>
           <p className="subtitle">
             {h.student.studentId} · {h.student.major} semester {h.student.currentSemester} · covering for {absence.advisor?.fullName}{' '}
-            ({absence.type.toLowerCase()}, {absence.endDate ? `until ${absence.endDate}` : 'end date not known yet'})
+            ({absence.type.toLowerCase()}, {absence.endDate ? `until ${formatDate(absence.endDate)}` : 'end date not known yet'})
           </p>
         </div>
         <div className="actions">
-          <span className={`badge ${COVER_BADGE[a.status] ?? ''}`}>{a.status}</span>
+          <span className={`badge ${COVER_BADGE[a.status] ?? ''}`} style={PLAIN_CASE}>{a.status}</span>
           <Link to={`/advising/students/${h.student._id}`} className="btn btn-secondary">Advising page</Link>
         </div>
       </div>

@@ -31,7 +31,12 @@ const coverAssignmentSchema = new Schema(
   {
     absence: { type: Schema.Types.ObjectId, ref: 'AdvisorAbsence', required: true },
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    // the student's REAL advisor. When a covering advisor goes away too, the student is handed on
+    // and this stays the real advisor (not the covering advisor who left)
     originalAdvisor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    // set when this cover took over from an earlier one (its covering advisor went away): that earlier
+    // record is marked Reassigned, and comes back to life if that advisor returns first
+    chainedFrom: { type: Schema.Types.ObjectId, ref: 'CoverAssignment', default: null },
     coveringAdvisor: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     status: { type: String, enum: COVER_STATUSES, required: true },
 

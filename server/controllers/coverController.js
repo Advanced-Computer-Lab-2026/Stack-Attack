@@ -405,12 +405,14 @@ export const getMyCover = async (req, res) => {
     { path: 'originalAdvisor', select: 'fullName' },
     { path: 'absence', select: 'endDate' },
   ]);
+  // when the covering advisor went away too, the date that matters is the real advisor's return
+  const away = c ? await AdvisorAbsence.findOne({ advisor: c.originalAdvisor?._id, status: 'Active' }).select('endDate') : null;
   res.json({
     cover: c
       ? {
           coveringAdvisor: person(c.coveringAdvisor),
           originalAdvisor: { fullName: c.originalAdvisor?.fullName },
-          until: dayText(c.absence?.endDate),
+          until: dayText((away ?? c.absence)?.endDate),
         }
       : null,
   });

@@ -4,6 +4,7 @@
 // Shows who covers them, for whom and until when. The reason for the absence stays private.
 
 import { useEffect, useState } from 'react';
+import { formatDate } from '../constants';
 import { getStudentCover } from '../services/coverApi';
 
 export default function CoverNotice() {
@@ -16,9 +17,11 @@ export default function CoverNotice() {
   if (!cover) return null;
   return (
     <div className="alert alert-info" role="status">
-      <strong>{cover.originalAdvisor.fullName} is away{cover.until ? ` until ${new Date(cover.until).toLocaleDateString()}` : ''}.</strong>{' '}
-      {cover.coveringAdvisor.fullName} ({cover.coveringAdvisor.email}) is your advisor meanwhile. You will be told when{' '}
-      {cover.originalAdvisor.fullName} is back.
+      <div>
+        <strong>{cover.originalAdvisor.fullName} is away{cover.until ? ` until ${formatDate(cover.until)}` : ''}.</strong>{' '}
+        {cover.coveringAdvisor.fullName} ({cover.coveringAdvisor.email}) is your advisor meanwhile. You will be told when{' '}
+        {cover.originalAdvisor.fullName} is back.
+      </div>
     </div>
   );
 }

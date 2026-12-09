@@ -8,12 +8,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import BackLink from '../components/BackLink';
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
+import { formatDate } from '../constants';
 import { getErrorMessage } from '../services/api';
 import { getCoverOverview, moveCover, createAbsence, endAbsence, saveCoverSettings } from '../services/coverApi';
-import { COVER_BADGE, ABSENCE_BADGE } from './AvailabilityPage';
+import { COVER_BADGE, ABSENCE_BADGE, PLAIN_CASE } from './AvailabilityPage';
 
 function MoveControl({ c, workload, onDone }) {
   const [advisorId, setAdvisorId] = useState('');
@@ -141,6 +143,7 @@ export default function CoveragePage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>Advisor cover</h1>
@@ -173,7 +176,7 @@ export default function CoveragePage() {
                   { key: 'student', header: 'Student', render: (c) => <Link to={`/cover/${c._id}`}>{c.student?.fullName} ({c.student?.studentId})</Link> },
                   { key: 'original', header: 'Advisor away', render: (c) => c.originalAdvisor?.fullName },
                   { key: 'covering', header: 'Covered by', render: (c) => c.coveringAdvisor?.fullName ?? <span className="muted">Nobody yet</span> },
-                  { key: 'status', header: 'Status', render: (c) => <span className={`badge ${COVER_BADGE[c.status] ?? ''}`}>{c.status}</span> },
+                  { key: 'status', header: 'Status', render: (c) => <span className={`badge ${COVER_BADGE[c.status] ?? ''}`} style={PLAIN_CASE}>{c.status}</span> },
                   { key: 'move', header: 'Move', render: (c) => <MoveControl c={c} workload={data.workload} onDone={done} /> },
                 ]}
                 rows={covers}
@@ -188,10 +191,10 @@ export default function CoveragePage() {
                 columns={[
                   { key: 'advisor', header: 'Advisor', render: (a) => a.advisor?.fullName },
                   { key: 'type', header: 'Type' },
-                  { key: 'startDate', header: 'From' },
-                  { key: 'endDate', header: 'Last day', render: (a) => a.endDate ?? 'Not known' },
+                  { key: 'startDate', header: 'From', render: (a) => formatDate(a.startDate) },
+                  { key: 'endDate', header: 'Last day', render: (a) => (a.endDate ? formatDate(a.endDate) : 'Not known') },
                   { key: 'reason', header: 'Reason', render: (a) => a.reason || <span className="muted">—</span> },
-                  { key: 'status', header: 'Status', render: (a) => <span className={`badge ${ABSENCE_BADGE[a.status] ?? ''}`}>{a.status}</span> },
+                  { key: 'status', header: 'Status', render: (a) => <span className={`badge ${ABSENCE_BADGE[a.status] ?? ''}`} style={PLAIN_CASE}>{a.status}</span> },
                   {
                     key: 'end',
                     header: '',
@@ -223,7 +226,7 @@ export default function CoveragePage() {
                   { key: 'slotChanges', header: 'Slot changes' },
                   { key: 'highRisk', header: 'High risk' },
                   { key: 'covering', header: 'Covering', render: (w) => `${w.covering}${w.atLimit ? ' (limit)' : ''}` },
-                  { key: 'away', header: 'Away', render: (w) => (w.away ? <span className="badge badge-warning">{w.away}</span> : '—') },
+                  { key: 'away', header: 'Away', render: (w) => (w.away ? <span className="badge badge-warning" style={PLAIN_CASE}>{w.away}</span> : '—') },
                 ]}
                 rows={[...data.workload].map((w) => ({ ...w, _id: w.advisor._id })).sort((x, y) => x.score - y.score)}
               />

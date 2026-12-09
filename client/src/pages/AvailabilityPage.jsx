@@ -12,10 +12,14 @@ import { Link, useLocation } from 'react-router-dom';
 import Button from '../components/Button';
 import FormInput from '../components/FormInput';
 import Table from '../components/Table';
+import BackLink from '../components/BackLink';
+import { formatDate } from '../constants';
 import { getErrorMessage } from '../services/api';
 import { getMyCover, createAbsence, updateAbsenceNotes, endAbsence, cancelAbsence } from '../services/coverApi';
 
-const formatDateTime = (v) => (v ? new Date(v).toLocaleString() : '—');
+const formatDateTime = (v) => (v ? new Date(v).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+// .badge capitalises every word ("Away Now"): keep the sentence case of these labels
+export const PLAIN_CASE = { textTransform: 'none' };
 export const COVER_BADGE = { Active: 'badge-success', 'Needs cover': 'badge-danger', Returned: '', Ended: '', Declined: 'badge-warning', Reassigned: '' };
 export const ABSENCE_BADGE = { Active: 'badge-warning', Scheduled: 'badge-info', Ended: '', Cancelled: '' };
 const TYPE_HINT = {
@@ -158,7 +162,7 @@ function CurrentAbsence({ data, onDone }) {
     <div className="card">
       <div className="card-header">
         <h2>
-          {a.type} <span className={`badge ${ABSENCE_BADGE[a.status] ?? ''}`}>{a.status === 'Active' ? 'Away now' : 'Scheduled'}</span>
+          {a.type} <span className={`badge ${ABSENCE_BADGE[a.status] ?? ''}`} style={PLAIN_CASE}>{a.status === 'Active' ? 'Away now' : 'Scheduled'}</span>
         </h2>
         <div className="row">
           {a.status === 'Active' ? (
@@ -174,8 +178,8 @@ function CurrentAbsence({ data, onDone }) {
       </div>
       {error && <div className="alert alert-error">{error}</div>}
       <dl className="details">
-        <div><dt>From</dt><dd>{a.startDate}</dd></div>
-        <div><dt>Last day away</dt><dd>{a.endDate ?? 'Not known yet'}</dd></div>
+        <div><dt>From</dt><dd>{formatDate(a.startDate)}</dd></div>
+        <div><dt>Last day away</dt><dd>{a.endDate ? formatDate(a.endDate) : 'Not known yet'}</dd></div>
         {a.reason && <div><dt>Reason (private)</dt><dd>{a.reason}</dd></div>}
       </dl>
       {a.type !== 'Busy period' && (
@@ -227,6 +231,7 @@ export default function AvailabilityPage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>My availability</h1>
@@ -246,7 +251,7 @@ export default function AvailabilityPage() {
             columns={[
               { key: 'student', header: 'Student', render: (c) => `${c.student?.fullName} (${c.student?.studentId})` },
               { key: 'covering', header: 'Covered by', render: (c) => c.coveringAdvisor?.fullName ?? <span className="muted">Waiting for the Coordinator</span> },
-              { key: 'status', header: 'Status', render: (c) => <span className={`badge ${COVER_BADGE[c.status] ?? ''}`}>{c.status}</span> },
+              { key: 'status', header: 'Status', render: (c) => <span className={`badge ${COVER_BADGE[c.status] ?? ''}`} style={PLAIN_CASE}>{c.status}</span> },
               { key: 'summary', header: 'Their notes', render: (c) => c.returnSummary || <span className="muted">—</span> },
             ]}
             rows={data.myStudentsCovered}
@@ -262,7 +267,7 @@ export default function AvailabilityPage() {
             columns={[
               { key: 'student', header: 'Student', render: (c) => `${c.student?.fullName} (${c.student?.studentId})` },
               { key: 'for', header: 'For', render: (c) => c.originalAdvisor?.fullName },
-              { key: 'status', header: 'Status', render: (c) => <span className={`badge ${COVER_BADGE[c.status] ?? ''}`}>{c.status}</span> },
+              { key: 'status', header: 'Status', render: (c) => <span className={`badge ${COVER_BADGE[c.status] ?? ''}`} style={PLAIN_CASE}>{c.status}</span> },
               {
                 key: 'decline',
                 header: 'Can decline until',
@@ -282,10 +287,10 @@ export default function AvailabilityPage() {
           <Table
             columns={[
               { key: 'type', header: 'Type' },
-              { key: 'startDate', header: 'From' },
-              { key: 'endDate', header: 'Last day', render: (a) => a.endDate ?? '—' },
-              { key: 'status', header: 'Status', render: (a) => <span className={`badge ${ABSENCE_BADGE[a.status] ?? ''}`}>{a.status}</span> },
-              { key: 'endedAt', header: 'Ended', render: (a) => formatDateTime(a.endedAt) },
+              { key: 'startDate', header: 'From', render: (a) => formatDate(a.startDate) },
+              { key: 'endDate', header: 'Last day', render: (a) => formatDate(a.endDate) },
+              { key: 'status', header: 'Status', render: (a) => <span className={`badge ${ABSENCE_BADGE[a.status] ?? ''}`} style={PLAIN_CASE}>{a.status}</span> },
+              { key: 'endedAt', header: 'Ended', render: (a) => (a.status === 'Cancelled' ? <span className="muted">Cancelled before it started</span> : formatDateTime(a.endedAt)) },
             ]}
             rows={data.absences.filter((a) => ['Ended', 'Cancelled'].includes(a.status))}
           />
