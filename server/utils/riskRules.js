@@ -25,7 +25,7 @@ import GraduationPlan from '../models/GraduationPlan.js';
 import ExtraHoursRequest from '../models/ExtraHoursRequest.js';
 import RiskCase from '../models/RiskCase.js';
 import RiskSettings from '../models/RiskSettings.js';
-import notify from './notify.js';
+import notify, { notifyMany } from './notify.js';
 import { ROLES, STUDENT_TYPES, NOTIFICATION_TYPES, TERM_SEASONS, RISK_DEFAULT_THRESHOLDS } from './constants.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -254,7 +254,7 @@ export async function loadRuleData(students, term) {
   const lowInTerm = new Map();
   for (const p of lowPairs) {
     if (!lowInTerm.has(p.student)) lowInTerm.set(p.student, []);
-    lowInTerm.get(p.student).push({ code: courseCodes.get(p.course) ?? 'a course', average: Math.round(p.total / p.count), count: p.count });
+    lowInTerm.get(p.student).push({ code: courseCodes.get(p.course) ?? 'a course', average: Math.round((p.total / p.count) * 10) / 10, count: p.count });
   }
 
   // planned courses in terms that are already over, still not passed
@@ -338,6 +338,20 @@ export async function evaluateRisk({ notifyAdvisors = true } = {}) {
     closedScore.set(key, Math.max(closedScore.get(key) ?? 0, c.score));
   }
 
+  // A flagged student with no advisor would otherwise be seen by nobody: the coordinators are told
+  const coordinatorIds = notifyAdvisors
+    ? (await User.find({ role: ROLES.COORDINATOR, isActive: { $ne: false } }).select('_id')).map((c) => c._id)
+    : [];
+  const tellCoordinators = (student, level, caseId, title) =>
+    coordinatorIds.length
+      ? notifyMany(coordinatorIds, {
+          title,
+          message: `${student.fullName} (${student.studentId}) is ${level} risk but has no advisor, so no advisor can see this case. Assign an advisor.`,
+          type: NOTIFICATION_TYPES.RISK,
+          link: `/at-risk/${caseId}`,
+        })
+      : null;
+
   let opened = 0;
   let updated = 0;
   let atRisk = 0;
@@ -370,6 +384,7 @@ export async function evaluateRisk({ notifyAdvisors = true } = {}) {
           link: `/at-risk/${created._id}`,
         });
       }
+      if (notifyAdvisors && !student.advisor) await tellCoordinators(student, level, created._id, `${level}-risk student with no advisor: ${student.fullName}`);
       continue;
     }
 
@@ -394,6 +409,7 @@ export async function evaluateRisk({ notifyAdvisors = true } = {}) {
           link: `/at-risk/${existing._id}`,
         });
       }
+      if (notifyAdvisors && level === 'High' && !student.advisor) await tellCoordinators(student, level, existing._id, `Now high risk, no advisor: ${student.fullName}`);
     }
     await existing.save();
     updated += 1;

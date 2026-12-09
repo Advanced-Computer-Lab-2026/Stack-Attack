@@ -8,9 +8,11 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import BackLink from '../components/BackLink';
 import Button from '../components/Button';
 import FilterBar from '../components/FilterBar';
 import Table from '../components/Table';
+import { formatDate } from '../constants';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../services/api';
 import {
@@ -26,7 +28,6 @@ export const LEVEL_BADGE = { High: 'badge-danger', Medium: 'badge-warning', Low:
 export const STATUS_BADGE = { Open: 'badge-info', Contacted: 'badge-primary', Acknowledged: 'badge-success', Closed: '' };
 
 const NO_FILTERS = { search: '', level: '', status: 'Active', advisor: '', rule: '' };
-const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : '—');
 
 function caseColumns(isCoordinator) {
   return [
@@ -40,7 +41,7 @@ function caseColumns(isCoordinator) {
         </>
       ),
     },
-    { key: 'studentId', header: 'Student ID', render: (c) => c.student?.studentId ?? '—' },
+    { key: 'studentId', header: 'Student ID', render: (c) => <span style={{ whiteSpace: 'nowrap' }}>{c.student?.studentId ?? '—'}</span> },
     { key: 'student', header: 'Student', render: (c) => c.student?.fullName ?? '—' },
     ...(isCoordinator ? [{ key: 'advisor', header: 'Advisor', render: (c) => c.advisor?.fullName ?? 'Not assigned' }] : []),
     {
@@ -64,7 +65,7 @@ function caseColumns(isCoordinator) {
         </>
       ),
     },
-    { key: 'flaggedAt', header: 'Flagged', render: (c) => formatDate(c.flaggedAt) },
+    { key: 'flaggedAt', header: 'Flagged', render: (c) => <span style={{ whiteSpace: 'nowrap' }}>{formatDate(c.flaggedAt)}</span> },
   ];
 }
 
@@ -333,6 +334,7 @@ export default function AtRiskStudentsPage() {
 
   return (
     <>
+      <BackLink to="/home">Back to home</BackLink>
       <div className="page-header">
         <div>
           <h1>At-risk students</h1>

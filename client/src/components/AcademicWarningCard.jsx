@@ -12,7 +12,7 @@ import FormInput from './FormInput';
 import { getErrorMessage } from '../services/api';
 import { getMyWarning, acknowledgeMyWarning, requestRiskMeeting } from '../services/riskApi';
 
-const formatDateTime = (value) => (value ? new Date(value).toLocaleString() : '—');
+const formatDateTime = (value) => (value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
 export default function AcademicWarningCard() {
   const [warning, setWarning] = useState(null);
