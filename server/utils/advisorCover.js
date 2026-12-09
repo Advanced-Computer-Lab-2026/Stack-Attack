@@ -352,7 +352,16 @@ export async function endAbsence(absence, by = null) {
       await reassign(student, absence.advisor, { coverFor: null });
       a.status = 'Returned';
       returned += 1;
-      if (a.returnSummary) summaries.push(`${a.student.fullName}: ${a.returnSummary}`);
+      // the notes of everyone who covered this student during the absence, not only the last one
+      const covers = await CoverAssignment.find({
+        student: student._id,
+        originalAdvisor: absence.advisor,
+        returnSummary: { $ne: '' },
+        assignedAt: { $gte: absence.startedAt },
+      })
+        .sort({ assignedAt: 1 })
+        .populate('coveringAdvisor', 'fullName');
+      for (const c of covers) summaries.push(`${a.student.fullName} (${c.coveringAdvisor?.fullName}): ${c.returnSummary}`);
       if (a.coveringAdvisor) {
         await notify(a.coveringAdvisor._id, {
           title: `Cover ended: ${a.student.fullName}`,
@@ -473,17 +482,40 @@ async function notifyNewCover(assignment, advisor, student, absence, settings, {
 
 // ---------- the handover pack ----------
 
+// the assignment may already be populated: always compare and look up by id
+const idOf = (v) => String(v?._id ?? v);
+
+// This cover record and the ones it took over from, newest first. The LAST one belongs to the
+// real advisor's absence; the ones before it to covering advisors who went away too.
+export async function coverChain(assignment) {
+  const chain = [assignment];
+  while (chain.at(-1).chainedFrom) {
+    const prev = await CoverAssignment.findById(idOf(chain.at(-1).chainedFrom));
+    if (!prev) break;
+    chain.push(prev);
+  }
+  return chain;
+}
+
+const noteFor = (absence, studentId) => absence?.studentNotes?.get(String(studentId)) || absence?.generalNote || '';
+
 // Everything a covering Advisor needs to pick up one student, read live each time
 export async function buildHandover(assignment) {
-  // the assignment may already be populated: always compare and look up by id
-  const idOf = (v) => String(v?._id ?? v);
   const originalId = idOf(assignment.originalAdvisor);
   const term = await Term.findOne({ isCurrent: true });
   const student = await User.findById(idOf(assignment.student)).select(
     'studentId fullName email major currentSemester academicStanding gpa advisingReason workflowStatus blockingStep'
   );
-  const absence = await AdvisorAbsence.findById(idOf(assignment.absence));
   const sid = student._id;
+  const chain = await coverChain(assignment);
+  const absence = await AdvisorAbsence.findById(idOf(chain.at(-1).absence)); // the real advisor's absence
+  // what the covering advisors in between left when they went away too, oldest first
+  const earlierNotes = [];
+  for (let i = chain.length - 2; i >= 0; i -= 1) {
+    const handedOn = await AdvisorAbsence.findById(idOf(chain[i].absence)).populate('advisor', 'fullName');
+    const text = [noteFor(handedOn, sid), chain[i + 1].returnSummary].filter(Boolean).join('\n');
+    if (text) earlierNotes.push({ from: handedOn?.advisor?.fullName ?? 'An earlier covering advisor', text });
+  }
   const [draft, prefs, slotChanges, extraHours, removals, exitExams, plans, risk] = await Promise.all([
     term ? Schedule.findOne({ student: sid, term: term._id, kind: 'advising' }).select('status courses updatedAt') : null,
     term ? Preferences.findOne({ student: sid, term: term._id }).select('items updatedAt') : null,
@@ -497,7 +529,6 @@ export async function buildHandover(assignment) {
     RiskCase.findOne({ student: sid, status: { $ne: 'Closed' } }).select('level score reasons status warning acknowledgedAt meetingRequest'),
   ]);
 
-  const note = absence.studentNotes?.get(String(sid)) || absence.generalNote || '';
   return {
     student: {
       _id: student._id,
@@ -511,7 +542,8 @@ export async function buildHandover(assignment) {
       advisingReason: student.advisingReason ?? null,
     },
     status: { workflowStatus: student.workflowStatus, blockingStep: student.blockingStep ?? null },
-    note,
+    note: noteFor(absence, sid),
+    earlierNotes,
     deadline: term?.advisingDeadline ?? null,
     draft: draft ? { status: draft.status, courses: draft.courses?.length ?? 0, updatedAt: draft.updatedAt } : null,
     preferences: prefs ? { count: prefs.items.length, updatedAt: prefs.updatedAt } : null,

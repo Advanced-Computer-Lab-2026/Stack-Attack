@@ -29,6 +29,7 @@ import {
   declineCover,
   moveCover,
   buildHandover,
+  coverChain,
   dayDate,
   untilText,
 } from '../utils/advisorCover.js';
@@ -261,7 +262,9 @@ const assertCovering = (c, user) => {
 // GET /api/cover/assignments/:id — the handover pack
 export const getAssignment = async (req, res) => {
   const c = await loadAssignment(req);
-  const absence = await AdvisorAbsence.findById(c.absence).populate('advisor', 'fullName email');
+  // the REAL advisor's absence, also when a covering advisor went away too and handed the student on
+  const root = (await coverChain(c)).at(-1);
+  const absence = await AdvisorAbsence.findById(root.absence).populate('advisor', 'fullName email');
   await c.populate(POP_ASSIGNMENT);
   res.json({
     assignment: assignmentResponse(c),
